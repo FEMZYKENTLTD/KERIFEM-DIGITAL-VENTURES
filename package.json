@@ -18,7 +18,8 @@
     "test:admin-permissions": "tsx scripts/admin-permissions-check.ts",
     "test:manager-db": "node scripts/manager-db-check.mjs",
     "test:hunter": "tsx scripts/hunter-check.ts",
-    "test:gmail-oauth": "tsx scripts/gmail-oauth-check.ts"
+    "test:gmail-oauth": "tsx scripts/gmail-oauth-check.ts",
+    "test:hunter-contacts-db": "node scripts/hunter-contacts-db-check.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "4.1.3",

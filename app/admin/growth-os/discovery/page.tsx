@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { requireOwner } from '@/lib/admin-auth';
 import { DiscoveryForm } from './DiscoveryForm';
 
@@ -28,12 +29,16 @@ export default async function DiscoveryPage() {
           function.
         </p>
         <p className="field-hint">
-          This is company discovery only. It does not find or verify email addresses, save
-          prospects, grant consent, or send messages. Only an owner can request a search. Limit: one
-          request per minute and twenty in any rolling 31 days. Hunter may impose its own limits,
-          including usage from outside GrowthOS.
+          Each successful search automatically saves new names, websites and the search context as
+          unverified prospects. Possible duplicates are skipped, not overwritten. Email lookup is
+          separate on each saved prospect; nothing is sent. Only an owner can request a search.
+          Limit: one request per minute and twenty in any rolling 31 days. Hunter may impose its own
+          limits, including usage from outside GrowthOS.
         </p>
         <DiscoveryForm configured={configured} />
+        <p>
+          <Link href="/admin/growth-os/prospects">Open saved prospects →</Link>
+        </p>
       </section>
     </div>
   );

@@ -113,8 +113,9 @@ export default async function SettingsPage({
             <p>
               Service matching can use OpenAI after server-side setup. Hunter company discovery
               requires its server key, explicit enablement and a reviewed database limiter; access
-              remains unverified until tested. Email finding, verification and reply classification
-              are not implemented.
+              remains unverified until tested. An owner can request a credit-using Hunter domain
+              contact search on saved prospects when the contact migration is installed. Fresh email
+              verification and reply classification are not implemented.
             </p>
           </div>
         </section>

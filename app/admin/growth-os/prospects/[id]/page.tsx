@@ -4,8 +4,22 @@ import { z } from 'zod';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { requireOwner } from '@/lib/admin-auth';
 import { stageLabel, stages, type Prospect } from '@/lib/growthos';
+import { findHunterContacts } from '../../contact-actions';
 import { changeStage, deleteProspect, saveProspect } from '../../actions';
 
+type Contact = {
+  id: string;
+  email: string;
+  name: string;
+  position: string;
+  kind: string;
+  provenance: string;
+  confidence: number | null;
+  verification_status: string;
+  verification_date: string;
+  source_url: string;
+  created_at: string;
+};
 type Entry = { detail: string; id: number; created_at: string };
 export default async function ProspectPage({
   params,
@@ -21,6 +35,8 @@ export default async function ProspectPage({
   let prospect: Prospect | null = null;
   let events: Entry[] = [];
   let activityError = false;
+  let contacts: Contact[] = [];
+  let contactsError = false;
   if (id !== 'new') {
     const result = await db.from('growth_prospects').select('*').eq('id', id).maybeSingle();
     if (result.error)
@@ -41,6 +57,14 @@ export default async function ProspectPage({
       .limit(20);
     events = (log.data || []) as Entry[];
     activityError = Boolean(log.error);
+    const contactResult = await db
+      .from('growth_hunter_contacts')
+      .select('*')
+      .eq('prospect_id', id)
+      .order('created_at', { ascending: false })
+      .limit(100);
+    contacts = (contactResult.data || []) as Contact[];
+    contactsError = Boolean(contactResult.error);
   }
   return (
     <div className="growth-content">
@@ -65,16 +89,39 @@ export default async function ProspectPage({
         {prospect && <span className="badge large">{stageLabel(prospect.stage)}</span>}
       </div>
       {notice && (
-        <div role="status" className={notice === 'saved' ? 'success-alert' : 'alert'}>
-          {notice === 'saved'
-            ? 'Your changes were saved.'
-            : notice === 'invalid'
-              ? 'Please check your entries. URLs must start with http:// or https:// and email addresses must be valid.'
-              : notice === 'delete-confirm'
-                ? 'Type DELETE exactly to confirm removal.'
-                : notice === 'delete-failed'
-                  ? 'Could not delete this prospect. Suppressed prospects cannot be deleted; otherwise check the database connection and migration.'
-                  : 'Could not save. Check the database connection and try again.'}
+        <div
+          role="status"
+          className={
+            ['saved', 'contacts-saved', 'contact-empty'].includes(notice)
+              ? 'success-alert'
+              : 'alert'
+          }
+        >
+          {notice === 'contacts-saved'
+            ? 'Hunter contacts saved for review. Existing contacts were not overwritten.'
+            : notice === 'contact-empty'
+              ? 'Hunter returned no contacts for this domain.'
+              : notice === 'contact-confirm'
+                ? 'Confirm the credit and review notice before searching.'
+                : notice === 'contact-config'
+                  ? 'Hunter is not configured.'
+                  : notice === 'contact-website'
+                    ? 'Add a valid public website first. Suppressed prospects cannot be searched.'
+                    : notice === 'contact-limit'
+                      ? 'Lookup unavailable or rate limited. Check the contact migration or try later.'
+                      : notice === 'contact-error'
+                        ? 'Hunter lookup failed. A request may still have used credits; check Hunter before retrying.'
+                        : notice === 'contact-save-failed'
+                          ? 'Hunter returned contacts but they could not be saved. Check the database; the request may have used credits.'
+                          : notice === 'saved'
+                            ? 'Your changes were saved.'
+                            : notice === 'invalid'
+                              ? 'Please check your entries. URLs must start with http:// or https:// and email addresses must be valid.'
+                              : notice === 'delete-confirm'
+                                ? 'Type DELETE exactly to confirm removal.'
+                                : notice === 'delete-failed'
+                                  ? 'Could not delete this prospect. Suppressed prospects cannot be deleted; otherwise check the database connection and migration.'
+                                  : 'Could not save. Check the database connection and try again.'}
         </div>
       )}
       <div className="profile-grid">
@@ -183,6 +230,73 @@ export default async function ProspectPage({
               )}
             </section>
           )}
+          {prospect && (
+            <section className="growth-panel">
+              <div className="kicker">HUNTER CONTACTS</div>
+              <h2>Find business contacts</h2>
+              <p className="muted">
+                Search this website domain on Hunter and save up to 10 returned contacts here.
+                Results may include personal business addresses. They are provider claims, not
+                permission to contact or a fresh verification.
+              </p>
+              <p className="field-hint">
+                A search may use Hunter credits. Limit: one lookup per minute and 10 per rolling 31
+                days in GrowthOS; Hunter account usage elsewhere also counts. No email is sent.
+              </p>
+              <form className="profile-form" action={findHunterContacts.bind(null, id)}>
+                <label className="discovery-consent">
+                  <input type="checkbox" name="confirm" value="yes" required /> I authorise this
+                  lookup and understand it may use credits.
+                </label>
+                <button
+                  className="outline-button"
+                  disabled={
+                    !process.env.HUNTER_API_KEY ||
+                    process.env.HUNTER_FREE_DISCOVERY_ENABLED !== 'true' ||
+                    prospect.stage === 'suppressed' ||
+                    contactsError
+                  }
+                >
+                  Search Hunter contacts
+                </button>
+              </form>
+              {contactsError ? (
+                <p className="alert">Contacts unavailable. Check the database migration.</p>
+              ) : contacts.length ? (
+                <div className="timeline">
+                  {contacts.map((c) => (
+                    <div key={c.id}>
+                      <span className="timeline-dot" />
+                      <p>
+                        <b>{c.email}</b>
+                        <br />
+                        {[c.name, c.position].filter(Boolean).join(' · ')}
+                        <small>
+                          Hunter: {c.kind || 'type unknown'} ·{' '}
+                          {c.provenance || 'provenance unknown'} · confidence{' '}
+                          {c.confidence ?? 'unknown'} · status {c.verification_status || 'unknown'}
+                          {c.verification_date ? ` (${c.verification_date})` : ''} · saved{' '}
+                          {new Date(c.created_at).toLocaleDateString('en-GB')}
+                        </small>
+                        {c.source_url && (
+                          <a
+                            className="external-link"
+                            href={c.source_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            Provider source ↗
+                          </a>
+                        )}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="muted">No saved Hunter contacts yet.</p>
+              )}
+            </section>
+          )}
           <section className="growth-panel">
             <div className="kicker">RESEARCH PRINCIPLES</div>
             <h2>Lead with context</h2>
@@ -192,8 +306,8 @@ export default async function ProspectPage({
             </p>
             <div className="mini-divider" />
             <p className="muted">
-              Outreach and contact verification are not connected. AI service matching requires a
-              configured provider and human review. This workspace will not send email.
+              Outreach and fresh email verification are not connected. AI service matching requires
+              a configured provider and human review. This workspace will not send email.
             </p>
           </section>
           {prospect && (
@@ -201,9 +315,9 @@ export default async function ProspectPage({
               <div className="kicker">REMOVE PROSPECT</div>
               <h2>Delete permanently</h2>
               <p className="muted">
-                This permanently deletes the prospect, research, tasks, agent runs and profile
-                activity. A minimal deletion audit is retained. Suppressed prospects cannot be
-                deleted.
+                This permanently deletes the prospect, research, saved Hunter contacts, tasks, agent
+                runs and profile activity. A minimal deletion audit is retained. Suppressed
+                prospects cannot be deleted.
               </p>
               {prospect.stage !== 'suppressed' && (
                 <form action={deleteProspect.bind(null, id)} className="profile-form">

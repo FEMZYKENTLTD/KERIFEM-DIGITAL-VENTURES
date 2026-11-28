@@ -25,7 +25,7 @@ export function DiscoveryForm({ configured }: { configured: boolean }) {
         </p>
         <label className="discovery-consent">
           <input type="checkbox" name="confirm" value="yes" required /> I am authorised to use this
-          information and want to search Hunter.
+          information and want to search Hunter and save new results to GrowthOS.
         </label>
         <button className="gold-button" disabled={!configured || pending}>
           {pending ? 'Searching…' : 'Search Hunter companies'}
