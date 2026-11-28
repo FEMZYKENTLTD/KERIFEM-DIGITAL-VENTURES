@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { requireOwner } from '@/lib/admin-auth';
 import { services } from '@/lib/services';
 import { snapshotSchema, validateMatch } from '@/lib/growth/service-match';
+import { paidProvidersAllowed } from '@/lib/growth/cost-policy';
+import { analyseProspect, type AnalysisProspect } from '@/lib/growth/free-analysis';
 import { addEvidence, matchService } from '../../../intelligence-actions';
 
 type Evidence = { id: string; kind: string; claim: string; source_url: string; created_at: string };
@@ -21,6 +23,7 @@ type Run = {
 };
 const notices: Record<string, string> = {
   evidence: 'Evidence saved.',
+  free_only: 'OpenAI service matching is disabled in free-only mode.',
   matched: 'Service match generated. Review every claim before acting.',
   invalid:
     'Check your entries. Observed and provider claims need a valid http or https source URL.',
@@ -45,7 +48,11 @@ export default async function IntelligencePage({
   const { id } = await params;
   if (!z.string().uuid().safeParse(id).success) notFound();
   const { notice } = await searchParams;
-  const prospect = await db.from('growth_prospects').select('id,name').eq('id', id).maybeSingle();
+  const prospect = await db
+    .from('growth_prospects')
+    .select('id,name,website,industry,location,email,notes,stage')
+    .eq('id', id)
+    .maybeSingle();
   if (prospect.error)
     return (
       <div className="growth-content">
@@ -71,6 +78,7 @@ export default async function IntelligencePage({
   ]);
   const evidence = (research.data || []) as Evidence[];
   const history = (runs.data || []) as Run[];
+  const freeAnalysis = analyseProspect(prospect.data as AnalysisProspect, evidence);
   const latest = history.find((r) => r.status === 'completed');
   let matched: ReturnType<typeof validateMatch> | null = null;
   let snap: z.infer<typeof snapshotSchema> | null = null;
@@ -199,6 +207,55 @@ export default async function IntelligencePage({
         </div>
         <div className="profile-aside">
           <section className="growth-panel">
+            <div className="kicker">FREE LOCAL REVIEW</div>
+            <h2>{freeAnalysis.reviewCategory}</h2>
+            <p className="muted">{freeAnalysis.reason}</p>
+            <p className="field-hint">
+              This automatic checklist uses saved fields and evidence only. It makes no external
+              requests and does not inspect the website, verify contacts, or establish consent.
+            </p>
+            <h3>Recorded context</h3>
+            {freeAnalysis.known.length ? (
+              <ul className="unknown-list">
+                {freeAnalysis.known.map((item, index) => (
+                  <li key={index}>{item}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted">No website or industry is recorded.</p>
+            )}
+            <h3>Unknowns to check</h3>
+            <ul className="unknown-list">
+              {freeAnalysis.unknowns.map((item, index) => (
+                <li key={index}>{item}</li>
+              ))}
+            </ul>
+            <p className="muted">
+              {research.error
+                ? 'Evidence could not be loaded; this review may be incomplete.'
+                : `${freeAnalysis.evidence.length} recent evidence records available below for review.`}
+            </p>
+            <div className="mini-divider" />
+            <h3>Editable starting draft</h3>
+            <p className="field-hint">
+              Generic template only—not personalised research. Check the recipient, evidence,
+              applicable rules and opt-out requirements before any outreach. This workspace cannot
+              send it.
+            </p>
+            {freeAnalysis.draft ? (
+              <textarea
+                aria-label="Email starting draft"
+                rows={11}
+                defaultValue={freeAnalysis.draft}
+              />
+            ) : (
+              <p className="muted">Draft unavailable for a suppressed prospect.</p>
+            )}
+            <p className="field-hint">
+              The draft is generated on this page and edits here are not saved.
+            </p>
+          </section>
+          <section className="growth-panel">
             <div className="kicker">SERVICE-MATCHING AGENT</div>
             <h2>Find a relevant fit</h2>
             <p className="muted">
@@ -214,15 +271,22 @@ export default async function IntelligencePage({
             <form action={matchService.bind(null, id)}>
               <button
                 className="gold-button"
-                disabled={!evidence.length || !!research.error || !process.env.OPENAI_API_KEY}
+                disabled={
+                  !paidProvidersAllowed() ||
+                  !evidence.length ||
+                  !!research.error ||
+                  !process.env.OPENAI_API_KEY
+                }
               >
                 <Sparkles size={16} /> Generate service match
               </button>
             </form>
             <p className="field-hint">
-              {process.env.OPENAI_API_KEY
-                ? 'Configured key detected; provider connectivity not yet verified.'
-                : 'OpenAI key not configured.'}{' '}
+              {!paidProvidersAllowed()
+                ? 'Disabled in free-only mode.'
+                : process.env.OPENAI_API_KEY
+                  ? 'Configured key detected; provider connectivity not yet verified.'
+                  : 'OpenAI key not configured.'}{' '}
               Limit: one run per minute, ten per 24 hours.
             </p>
           </section>

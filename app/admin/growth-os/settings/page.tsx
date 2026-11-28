@@ -111,11 +111,11 @@ export default async function SettingsPage({
                 : 'OpenAI key not configured'}
             </span>
             <p>
-              Service matching can use OpenAI after server-side setup. Hunter company discovery
-              requires its server key, explicit enablement and a reviewed database limiter; access
-              remains unverified until tested. An owner can request a credit-using Hunter domain
-              contact search on saved prospects when the contact migration is installed. Fresh email
-              verification and reply classification are not implemented.
+              Potentially chargeable Hunter contact searches and OpenAI matching are disabled by
+              default in free-only mode. Hunter company discovery requires its server key, explicit
+              enablement and a reviewed database limiter; access remains unverified until tested.
+              The local review checklist does not call a provider. Fresh email verification and
+              reply classification are not implemented.
             </p>
           </div>
         </section>

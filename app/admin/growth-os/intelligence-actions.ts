@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
+import { paidProvidersAllowed } from '@/lib/growth/cost-policy';
 import { requireOwner } from '@/lib/admin-auth';
 import { services } from '@/lib/services';
 import {
@@ -26,6 +27,7 @@ export async function addEvidence(id: string, fields: FormData) {
 export async function matchService(id: string) {
   const db = await requireOwner();
   if (!validId(id)) redirect('/admin/growth-os/prospects');
+  if (!paidProvidersAllowed()) redirect(`${path(id)}?notice=free_only`);
   const key = process.env.OPENAI_API_KEY;
   const model = process.env.GROWTHOS_OPENAI_MODEL || 'gpt-4o-mini';
   if (!key) redirect(`${path(id)}?notice=not_configured`);
