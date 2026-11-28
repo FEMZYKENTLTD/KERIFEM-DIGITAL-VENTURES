@@ -45,7 +45,10 @@ const OWNER_QUESTIONS = [
 ];
 for (const q of OWNER_QUESTIONS) {
   const match = classifyIntent(q);
-  check(match?.intent.id === 'owner_identity', `${q} → ${match?.intent.id ?? 'null'} (expected owner_identity)`);
+  check(
+    match?.intent.id === 'owner_identity',
+    `${q} → ${match?.intent.id ?? 'null'} (expected owner_identity)`,
+  );
   check(
     !!match && /Olufemi Benua Keripe/.test(match.intent.answer),
     `${q} must answer with the founder's name`,
@@ -63,10 +66,18 @@ check(intentId('who started femzyk') === 'femzyk_history', 'who started femzyk')
 check(intentId('femzyk enterprises') === 'femzyk_history', 'femzyk enterprises');
 const smedan = classifyIntent('what is smedan registration');
 check(smedan?.intent.id === 'registration_credentials', 'smedan registration');
-check(!!smedan && /FEMZYK ENTERPRISES LTD/.test(smedan.intent.answer) && /CAC/.test(smedan.intent.answer), 'SMEDAN answer keeps the CAC/SMEDAN distinction');
+check(
+  !!smedan &&
+    /FEMZYK ENTERPRISES LTD/.test(smedan.intent.answer) &&
+    /CAC/.test(smedan.intent.answer),
+  'SMEDAN answer keeps the CAC/SMEDAN distinction',
+);
 const cac = classifyIntent('what is the cac certificate');
 check(cac?.intent.id === 'registration_credentials', 'cac certificate');
-check(!!cac && /KERIFEM DIGITAL VENTURES/.test(cac.intent.answer), 'CAC answer names KERIFEM DIGITAL VENTURES');
+check(
+  !!cac && /KERIFEM DIGITAL VENTURES/.test(cac.intent.answer),
+  'CAC answer names KERIFEM DIGITAL VENTURES',
+);
 
 /* 3. Brand overview. */
 check(intentId('What is KERIFEM DIGITAL VENTURES?') === 'brand_kerifem', 'brand question');
@@ -82,7 +93,10 @@ check(intentId('do you have a wordpress developer') === 'service_web', 'wordpres
 check(intentId('do you design social media graphics') === 'service_design', 'graphics');
 check(intentId('can you write my business proposal') === 'service_writing', 'proposal writing');
 check(intentId('do you tutor python') === 'service_training', 'python tutor');
-check(intentId('do you offer website maintenance') === 'website_maintenance', 'website maintenance');
+check(
+  intentId('do you offer website maintenance') === 'website_maintenance',
+  'website maintenance',
+);
 
 /* 5. Budget questions. */
 check(intentId('What is the minimum budget?') === 'budget_minimum', 'minimum budget');
@@ -115,7 +129,11 @@ check(intentId('where are you based') === 'location_base', 'location');
 /* 9. Typos still resolve. */
 check(intentId('who is the onwer of this website') === 'owner_identity', 'typo onwer → owner');
 check(intentId('what serivces do you offer') === 'services_overview', 'typo serivces → services');
-check(intentId('can I get a qote') === null || classifyIntent('can I get a qote')!.intent.id === 'quote_request', 'typo tolerance does not invent answers');
+check(
+  intentId('can I get a qote') === null ||
+    classifyIntent('can I get a qote')!.intent.id === 'quote_request',
+  'typo tolerance does not invent answers',
+);
 
 /* 10. Unknown questions must NOT be answered with a guess. */
 for (const q of [
@@ -130,20 +148,38 @@ for (const q of [
 
 /* 11. Search engine sanity + source references. */
 const founder = searchGuide('What university did the founder attend?');
-check(founder.some((r) => r.href === '/about'), 'search finds the founder education on /about');
+check(
+  founder.some((r) => r.href === '/about'),
+  'search finds the founder education on /about',
+);
 const resumerank = searchGuide('What does ResumeRank do?');
-check(resumerank.some((r) => r.href === '/portfolio/resumerank'), 'search finds the ResumeRank case study');
+check(
+  resumerank.some((r) => r.href === '/portfolio/resumerank'),
+  'search finds the ResumeRank case study',
+);
 const web = searchGuide('What do I receive with WordPress website development?');
-check(web.some((r) => r.href === '/services/web'), 'search finds the web funnel');
+check(
+  web.some((r) => r.href === '/services/web'),
+  'search finds the web funnel',
+);
 const cookie = searchGuide('Where is the cookie policy?');
-check(cookie.some((r) => r.href === '/cookie-policy'), 'search finds the cookie policy');
+check(
+  cookie.some((r) => r.href === '/cookie-policy'),
+  'search finds the cookie policy',
+);
 check(searchGuide('astronaut Neptune trajectory').length === 0, 'search refuses nonsense');
 
 /* 12. Token normalisation. */
 check(normalizeQuestion('  Héllo,   WORLD!! ') === 'hello world', 'normalisation strips noise');
 
 /* 13. Employment/account pricing is never treated as a project budget. */
-check(isAccountOrEmploymentPricing('What is the minimum pay for employees?'), 'employment pay detected');
-check(!isAccountOrEmploymentPricing('What is the minimum project budget?'), 'project budget allowed');
+check(
+  isAccountOrEmploymentPricing('What is the minimum pay for employees?'),
+  'employment pay detected',
+);
+check(
+  !isAccountOrEmploymentPricing('What is the minimum project budget?'),
+  'project budget allowed',
+);
 
 console.log(`\nAll assistant checks passed: ${passed} assertions.`);

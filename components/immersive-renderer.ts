@@ -96,7 +96,12 @@ export function createImmersiveRenderer(container: HTMLElement) {
   const pointCount = lowPower ? 70 : 150;
   const points = new Float32Array(pointCount * 3);
   const pointColors = new Float32Array(pointCount * 3);
-  const palette = [new THREE.Color(0x00e5ff), new THREE.Color(0xa855f7), new THREE.Color(0xffb547), new THREE.Color(0x3478ff)];
+  const palette = [
+    new THREE.Color(0x00e5ff),
+    new THREE.Color(0xa855f7),
+    new THREE.Color(0xffb547),
+    new THREE.Color(0x3478ff),
+  ];
   let seed = 121;
   const random = () => {
     seed = (seed * 16807) % 2147483647;

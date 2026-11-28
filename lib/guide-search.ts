@@ -131,7 +131,8 @@ function fuzzyFrequency(tokens: string[], token: string) {
 
 function bm25(doc: DocEntry, token: string) {
   const bodyTf = termFrequency(doc.bodyTokens, token) + 0.6 * fuzzyFrequency(doc.bodyTokens, token);
-  const titleTf = termFrequency(doc.titleTokens, token) + 0.6 * fuzzyFrequency(doc.titleTokens, token);
+  const titleTf =
+    termFrequency(doc.titleTokens, token) + 0.6 * fuzzyFrequency(doc.titleTokens, token);
   const norm = K1 * (1 - B + (B * doc.bodyTokens.length) / Math.max(1, avgBodyLength));
   const bodyScore = (bodyTf * (K1 + 1)) / (bodyTf + norm);
   const titleScore = titleTf > 0 ? ((titleTf * (K1 + 1)) / (titleTf + K1)) * 2.6 : 0;

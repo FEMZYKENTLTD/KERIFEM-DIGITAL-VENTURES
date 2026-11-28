@@ -315,7 +315,11 @@ export default function ContactForm({ initialService = '' }: { initialService?: 
           <p className="-mt-1 mb-2.5 max-w-2xl text-[0.72rem] leading-relaxed text-white/55">
             {BUDGET_DISCLAIMER}
           </p>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label="Budget range">
+          <div
+            className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3"
+            role="radiogroup"
+            aria-label="Budget range"
+          >
             {BUDGET_BANDS.map((band) => {
               const selected = watch('budget') === band.value;
               const spotlight = band.value === 'Undecided';

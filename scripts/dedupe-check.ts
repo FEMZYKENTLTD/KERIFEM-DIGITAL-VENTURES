@@ -31,7 +31,11 @@ check(
   'suffixes stripped',
 );
 check(normalizeName('FEMZYK ENTERPRISES LTD').join(' ') === 'femzyk', 'femzyk normalises');
-check(normalizeName('The Resume Rank').includes('resumerank') || normalizeName('The Resume Rank').join(' ').includes('resume'), 'tokenise');
+check(
+  normalizeName('The Resume Rank').includes('resumerank') ||
+    normalizeName('The Resume Rank').join(' ').includes('resume'),
+  'tokenise',
+);
 
 /* Email + phone */
 check(normalizeEmail('  FemZyk@Gmail.com ') === 'femzyk@gmail.com', 'email lower-trimmed');
@@ -45,7 +49,10 @@ const strong = matchCandidate(
   { name: 'Knowledge Land CBT', website: 'https://www.knowledgeland.ng' },
   { name: 'Completely Different Name', website: 'https://knowledgeland.ng/about' },
 );
-check(strong && strong.severity === 'likely' && strong.reasons.some((r) => r.includes('domain')), 'domain match is likely');
+check(
+  strong && strong.severity === 'likely' && strong.reasons.some((r) => r.includes('domain')),
+  'domain match is likely',
+);
 
 const emailMatch = matchCandidate(
   { name: 'X', email: 'ceo@example.com' },
@@ -57,7 +64,10 @@ const phoneMatch = matchCandidate(
   { name: 'X', phone: '+234 902 115 6310' },
   { name: 'Y', phone: '09021156310' },
 );
-check(phoneMatch && phoneMatch.reasons.some((r) => r.includes('phone')), 'phone local vs intl matches');
+check(
+  phoneMatch && phoneMatch.reasons.some((r) => r.includes('phone')),
+  'phone local vs intl matches',
+);
 
 /* Fuzzy name matching */
 const fuzzy = matchCandidate(
@@ -81,15 +91,15 @@ const noMatch = matchCandidate(
 check(noMatch === null, 'unrelated businesses produce no match');
 
 /* List ranking + limit */
-const matches = findPossibleDuplicates(
+const matches = findPossibleDuplicates({ name: 'FEMZYK', website: 'https://femzyk.com' }, [
   { name: 'FEMZYK', website: 'https://femzyk.com' },
-  [
-    { name: 'FEMZYK', website: 'https://femzyk.com' },
-    { name: 'FEMZYK Digital Ventures', website: 'https://unrelated.io' },
-    { name: 'Different Co', website: 'https://different.io' },
-  ],
+  { name: 'FEMZYK Digital Ventures', website: 'https://unrelated.io' },
+  { name: 'Different Co', website: 'https://different.io' },
+]);
+check(
+  matches.length >= 1 && matches[0].score >= matches[matches.length - 1].score,
+  'ranked matches',
 );
-check(matches.length >= 1 && matches[0].score >= matches[matches.length - 1].score, 'ranked matches');
 check(matches[0].severity === 'likely', 'exact duplicate ranked first');
 
 console.log(`\nAll dedupe checks passed: ${passed} assertions.`);

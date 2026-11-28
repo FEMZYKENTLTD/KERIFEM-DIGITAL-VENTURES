@@ -230,7 +230,9 @@ export default function SiteGuide() {
             ))}
             {thinking && (
               <div className="kv-guide-thinking" role="status" aria-live="polite">
-                <span /><span /><span />
+                <span />
+                <span />
+                <span />
                 <span className="sr-only">Searching the website…</span>
               </div>
             )}

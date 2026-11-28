@@ -3,11 +3,7 @@ import { Megaphone, Plus } from 'lucide-react';
 import { requireOwner } from '@/lib/admin-auth';
 import { enquiryStore } from '@/lib/enquiry-store';
 import { SERVICES_FOR_CAMPAIGN } from '@/lib/campaign-services';
-import {
-  CAMPAIGN_STATUSES,
-  campaignStatusLabel,
-  type Campaign,
-} from '@/lib/campaigns';
+import { CAMPAIGN_STATUSES, campaignStatusLabel, type Campaign } from '@/lib/campaigns';
 import { SITE_URL } from '@/lib/site';
 import { changeCampaignStatus, saveCampaign } from './actions';
 
@@ -133,8 +129,15 @@ export default async function CampaignsPage({
                         Share link: <code>{link}</code>
                       </p>
                     )}
-                    <form action={changeCampaignStatus.bind(null, campaign.id)} className="stage-form">
-                      <select name="status" defaultValue={campaign.status} aria-label="Campaign status">
+                    <form
+                      action={changeCampaignStatus.bind(null, campaign.id)}
+                      className="stage-form"
+                    >
+                      <select
+                        name="status"
+                        defaultValue={campaign.status}
+                        aria-label="Campaign status"
+                      >
                         {CAMPAIGN_STATUSES.map((status) => (
                           <option key={status} value={status}>
                             {campaignStatusLabel(status)}
@@ -163,7 +166,12 @@ export default async function CampaignsPage({
             <form action={saveCampaign} className="profile-form">
               <label>
                 Campaign name <span>*</span>
-                <input name="name" required maxLength={160} placeholder="e.g. AI integrations — Lagos retail" />
+                <input
+                  name="name"
+                  required
+                  maxLength={160}
+                  placeholder="e.g. AI integrations — Lagos retail"
+                />
               </label>
               <label>
                 Slug <span>*</span>
@@ -190,7 +198,11 @@ export default async function CampaignsPage({
               </label>
               <label>
                 Target audience
-                <input name="audience" maxLength={500} placeholder="e.g. Independent retailers in Lagos" />
+                <input
+                  name="audience"
+                  maxLength={500}
+                  placeholder="e.g. Independent retailers in Lagos"
+                />
               </label>
               <label>
                 Geographic market
@@ -198,7 +210,11 @@ export default async function CampaignsPage({
               </label>
               <label>
                 Source
-                <input name="source" maxLength={120} placeholder="e.g. google, newsletter, direct" />
+                <input
+                  name="source"
+                  maxLength={120}
+                  placeholder="e.g. google, newsletter, direct"
+                />
               </label>
               <label>
                 Medium
@@ -240,7 +256,12 @@ export default async function CampaignsPage({
               </label>
               <label>
                 Owner notes
-                <textarea name="owner_notes" maxLength={5000} rows={4} placeholder="Budget, intent, constraints, review dates" />
+                <textarea
+                  name="owner_notes"
+                  maxLength={5000}
+                  rows={4}
+                  placeholder="Budget, intent, constraints, review dates"
+                />
               </label>
               <button type="submit" className="gold-button">
                 <Megaphone size={16} /> Save campaign

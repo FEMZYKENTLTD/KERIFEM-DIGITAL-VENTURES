@@ -1,13 +1,7 @@
 import { z } from 'zod';
 import { services } from './services';
 
-export const CAMPAIGN_STATUSES = [
-  'draft',
-  'live',
-  'paused',
-  'completed',
-  'archived',
-] as const;
+export const CAMPAIGN_STATUSES = ['draft', 'live', 'paused', 'completed', 'archived'] as const;
 export type CampaignStatus = (typeof CAMPAIGN_STATUSES)[number];
 
 export const SERVICE_SLUGS = services.map(([slug]) => slug) as string[];
@@ -28,7 +22,10 @@ export const campaignSchema = z.object({
     .string()
     .trim()
     .max(500)
-    .refine((value) => !value || value.startsWith('/'), 'Landing page must be a site path like /services/ai')
+    .refine(
+      (value) => !value || value.startsWith('/'),
+      'Landing page must be a site path like /services/ai',
+    )
     .default(''),
   creative_ref: z.string().trim().max(500).default(''),
   utm_source: z.string().trim().max(120).default(''),

@@ -130,9 +130,7 @@ export default async function ProspectPage({
       {notice === 'duplicate' && id === 'new' && (
         <div className="alert" role="alert">
           <strong>Possible duplicate — nothing was saved.</strong>{' '}
-          {reasons
-            ? `Signals: ${decodeURIComponent(reasons)}. `
-            : ''}
+          {reasons ? `Signals: ${decodeURIComponent(reasons)}. ` : ''}
           This business looks close to one already in GrowthOS.{' '}
           {match ? (
             <Link href={`/admin/growth-os/prospects/${match}`}>Open the existing record →</Link>

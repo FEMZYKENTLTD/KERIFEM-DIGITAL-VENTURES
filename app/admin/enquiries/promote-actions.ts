@@ -22,9 +22,7 @@ export async function promoteEnquiryToProspect(id: string, formData: FormData) {
 
   let row: Enquiry | undefined;
   try {
-    const response = await enquiryStore(
-      `?id=eq.${id}&select=id,created_at,payload,deleted_at`,
-    );
+    const response = await enquiryStore(`?id=eq.${id}&select=id,created_at,payload,deleted_at`);
     [row] = (await response.json()) as Enquiry[];
   } catch {
     redirect(`${returnPath}?notice=promote-unavailable`);
@@ -62,9 +60,7 @@ export async function promoteEnquiryToProspect(id: string, formData: FormData) {
     attributionLine,
   ].join('\n');
 
-  const name =
-    payload.projectTitle?.trim() ||
-    `Website enquiry — ${payload.name.trim()}`;
+  const name = payload.projectTitle?.trim() || `Website enquiry — ${payload.name.trim()}`;
   const website =
     payload.reference && /^https?:\/\//i.test(payload.reference) ? payload.reference : '';
 

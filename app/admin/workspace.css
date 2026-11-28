@@ -1093,7 +1093,9 @@ body:has(.admin-wrap) #main {
 .admin-metrics > div {
   background: linear-gradient(165deg, #101736 0%, #0c1230 100%);
   border: 1px solid rgba(0, 229, 255, 0.15);
-  box-shadow: 0 24px 60px -40px #000, inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  box-shadow:
+    0 24px 60px -40px #000,
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 .admin-wrap button {
   background: linear-gradient(135deg, #00e5ff 0%, #3478ff 100%);

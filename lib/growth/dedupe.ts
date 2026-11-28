@@ -45,9 +45,30 @@ export function normalizeDomain(value?: string | null) {
 }
 
 const COMPANY_SUFFIXES = new Set([
-  'ltd', 'limited', 'llc', 'inc', 'incorporated', 'plc', 'gmbh', 'sarl', 'bv', 'oy', 'ab',
-  'enterprise', 'enterprises', 'company', 'co', 'corp', 'corporation', 'group', 'ventures',
-  'nigeria', 'ng', 'the', '&', 'and',
+  'ltd',
+  'limited',
+  'llc',
+  'inc',
+  'incorporated',
+  'plc',
+  'gmbh',
+  'sarl',
+  'bv',
+  'oy',
+  'ab',
+  'enterprise',
+  'enterprises',
+  'company',
+  'co',
+  'corp',
+  'corporation',
+  'group',
+  'ventures',
+  'nigeria',
+  'ng',
+  'the',
+  '&',
+  'and',
 ]);
 
 export function normalizeName(value?: string | null) {
@@ -121,7 +142,9 @@ function tokenSimilarity(aTokens: string[], bTokens: string[]) {
     }
     if (
       token.length >= 5 &&
-      bTokens.some((other) => Math.abs(other.length - token.length) <= 1 && levenshteinAtMost(token, other, 1))
+      bTokens.some(
+        (other) => Math.abs(other.length - token.length) <= 1 && levenshteinAtMost(token, other, 1),
+      )
     )
       hits += 0.85;
   }
@@ -152,7 +175,11 @@ export function matchCandidate(
 
   const aPhone = normalizePhone(candidate.phone);
   const bPhone = normalizePhone(existing.phone);
-  if (aPhone && bPhone && (aPhone === bPhone || aPhone.endsWith(bPhone) || bPhone.endsWith(aPhone))) {
+  if (
+    aPhone &&
+    bPhone &&
+    (aPhone === bPhone || aPhone.endsWith(bPhone) || bPhone.endsWith(aPhone))
+  ) {
     score += 0.55;
     reasons.push('same phone number');
   }

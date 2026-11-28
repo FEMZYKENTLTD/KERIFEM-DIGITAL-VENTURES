@@ -179,9 +179,10 @@ export default async function EnquiryPage({
         ))}
         {choices.map(([key, label, options, required]) => {
           const current = row?.payload[key] || '';
-          const merged = current && !(options as readonly string[]).includes(current)
-            ? [...options, current]
-            : [...options];
+          const merged =
+            current && !(options as readonly string[]).includes(current)
+              ? [...options, current]
+              : [...options];
           return (
             <label key={key}>
               {label}
@@ -298,7 +299,9 @@ function AttributionPanel({
     return (
       <section className="admin-panel">
         <h2>Campaign attribution</h2>
-        <p className="admin-hint">No campaign data recorded — the visitor arrived directly or storage was unavailable.</p>
+        <p className="admin-hint">
+          No campaign data recorded — the visitor arrived directly or storage was unavailable.
+        </p>
       </section>
     );
   }
@@ -314,7 +317,9 @@ function AttributionPanel({
   return (
     <section className="admin-panel">
       <h2>Campaign attribution</h2>
-      <p className="admin-hint">First-touch UTM data captured when the visitor landed. Preserved when the enquiry is edited.</p>
+      <p className="admin-hint">
+        First-touch UTM data captured when the visitor landed. Preserved when the enquiry is edited.
+      </p>
       <dl className="admin-dl">
         {rows.map(([key, value]) => (
           <div key={key}>

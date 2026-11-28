@@ -974,8 +974,7 @@ body:has(.growth-shell) > .kv-footer {
 body:has(.growth-shell) {
   background:
     radial-gradient(1000px 700px at 75% -10%, rgba(0, 229, 255, 0.09), transparent 60%),
-    radial-gradient(800px 650px at -10% 30%, rgba(124, 58, 237, 0.14), transparent 62%),
-    #05081a;
+    radial-gradient(800px 650px at -10% 30%, rgba(124, 58, 237, 0.14), transparent 62%), #05081a;
 }
 .admin-wrap:has(.growth-shell) {
   color: #e6ecff;
@@ -996,8 +995,7 @@ body:has(.growth-shell) {
   --g-muted: #93a7d4;
   background:
     radial-gradient(1200px 700px at 80% -10%, rgba(0, 229, 255, 0.08), transparent 55%),
-    radial-gradient(900px 700px at -15% 40%, rgba(124, 58, 237, 0.12), transparent 60%),
-    var(--g-bg);
+    radial-gradient(900px 700px at -15% 40%, rgba(124, 58, 237, 0.12), transparent 60%), var(--g-bg);
   color: var(--g-text);
 }
 .growth-shell h1,
@@ -1024,7 +1022,9 @@ body:has(.growth-shell) {
 .brand-mark {
   border-color: rgba(0, 229, 255, 0.55);
   color: #00e5ff;
-  box-shadow: 0 0 26px rgba(0, 229, 255, 0.25), inset 0 0 18px rgba(0, 229, 255, 0.15);
+  box-shadow:
+    0 0 26px rgba(0, 229, 255, 0.25),
+    inset 0 0 18px rgba(0, 229, 255, 0.15);
 }
 .side-label,
 .kicker {
@@ -1036,7 +1036,10 @@ body:has(.growth-shell) {
 .growth-sidebar nav a,
 .side-bottom > a {
   color: #a9b8e2;
-  transition: background 0.18s, color 0.18s, transform 0.18s;
+  transition:
+    background 0.18s,
+    color 0.18s,
+    transform 0.18s;
 }
 .growth-sidebar nav a:hover,
 .side-bottom > a:hover {
@@ -1111,7 +1114,9 @@ body:has(.growth-shell) {
 .pipeline-column {
   border: 1px solid rgba(0, 229, 255, 0.13);
   background: linear-gradient(165deg, var(--g-panel) 0%, #0c1230 100%);
-  box-shadow: 0 24px 60px -40px #000, inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  box-shadow:
+    0 24px 60px -40px #000,
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 .metric {
   position: relative;
@@ -1146,7 +1151,10 @@ body:has(.growth-shell) {
   color: var(--g-amber);
 }
 .action-card {
-  transition: border-color 0.22s, transform 0.22s, box-shadow 0.22s;
+  transition:
+    border-color 0.22s,
+    transform 0.22s,
+    box-shadow 0.22s;
 }
 .action-card:hover {
   border-color: rgba(0, 229, 255, 0.45);
@@ -1282,7 +1290,9 @@ body:has(.growth-shell) {
 .pipeline-item {
   border-color: rgba(0, 229, 255, 0.15);
   background: #0d1534;
-  transition: border-color 0.2s, transform 0.2s;
+  transition:
+    border-color 0.2s,
+    transform 0.2s;
 }
 .pipeline-item:hover {
   border-color: rgba(0, 229, 255, 0.4);
@@ -1371,18 +1381,56 @@ body:has(.growth-shell) {
 }
 
 /* ── Campaigns ─────────────────────────────────────────────────────────────── */
-.campaign-list { display: grid; gap: 18px; }
-.campaign-card {
-  padding: 20px 22px; border-radius: 14px;
-  background: linear-gradient(160deg, rgba(28,39,68,0.92), rgba(16,23,43,0.92));
-  border: 1px solid rgba(0,229,255,0.16);
+.campaign-list {
+  display: grid;
+  gap: 18px;
 }
-.campaign-card-head { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; }
-.campaign-card h3 { margin: 0 0 4px; color: #eaf2ff; font-size: 1.05rem; }
-.campaign-facts { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin: 14px 0; }
-.campaign-facts dd { color: #eaf2ff; }
-.campaign-link code { word-break: break-all; color: #7deeff; }
-.campaign-status-live { background: rgba(49,196,107,0.18); color: #4ade80; border: 1px solid rgba(49,196,107,0.4); }
-.campaign-status-paused { background: rgba(255,181,71,0.16); color: #ffd166; border: 1px solid rgba(255,181,71,0.4); }
-.campaign-status-draft { background: rgba(147,167,212,0.16); color: #bcc9e8; border: 1px solid rgba(147,167,212,0.35); }
-.campaign-status-completed, .campaign-status-archived { background: rgba(52,120,255,0.16); color: #9fc2ff; border: 1px solid rgba(52,120,255,0.4); }
+.campaign-card {
+  padding: 20px 22px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(28, 39, 68, 0.92), rgba(16, 23, 43, 0.92));
+  border: 1px solid rgba(0, 229, 255, 0.16);
+}
+.campaign-card-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-start;
+}
+.campaign-card h3 {
+  margin: 0 0 4px;
+  color: #eaf2ff;
+  font-size: 1.05rem;
+}
+.campaign-facts {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  margin: 14px 0;
+}
+.campaign-facts dd {
+  color: #eaf2ff;
+}
+.campaign-link code {
+  word-break: break-all;
+  color: #7deeff;
+}
+.campaign-status-live {
+  background: rgba(49, 196, 107, 0.18);
+  color: #4ade80;
+  border: 1px solid rgba(49, 196, 107, 0.4);
+}
+.campaign-status-paused {
+  background: rgba(255, 181, 71, 0.16);
+  color: #ffd166;
+  border: 1px solid rgba(255, 181, 71, 0.4);
+}
+.campaign-status-draft {
+  background: rgba(147, 167, 212, 0.16);
+  color: #bcc9e8;
+  border: 1px solid rgba(147, 167, 212, 0.35);
+}
+.campaign-status-completed,
+.campaign-status-archived {
+  background: rgba(52, 120, 255, 0.16);
+  color: #9fc2ff;
+  border: 1px solid rgba(52, 120, 255, 0.4);
+}
