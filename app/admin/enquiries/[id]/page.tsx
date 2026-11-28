@@ -153,15 +153,23 @@ export default async function EnquiryPage({
                     ? 'Brevo reports that the message was delivered to the mailbox provider. Confirm the inbox separately.'
                     : notice === 'delivery-unknown'
                       ? 'Delivery could not be confirmed yet. Check Brevo logs and the business inbox.'
-                      : notice === 'status'
-                        ? 'Order status updated.'
-                        : notice === 'restored'
-                          ? 'Enquiry restored to the inbox.'
-                          : notice === 'invalid'
-                            ? 'Some fields did not meet the quote form requirements. Check the required fields and project description.'
-                            : notice === 'confirm'
-                              ? 'Confirm the recycle bin or permanent deletion step before continuing.'
-                              : 'The change could not be confirmed. Check the inbox before retrying.'}
+                      : notice === 'promoted'
+                        ? 'Added to the GrowthOS pipeline as a prospect.'
+                        : notice === 'promote-failed'
+                          ? 'Could not create the prospect. Check the GrowthOS connection and try again.'
+                          : notice === 'promote-unavailable'
+                            ? 'Could not read this enquiry to promote it.'
+                            : notice === 'duplicate'
+                              ? `Possible duplicate — nothing was created.${match ? ` Open the existing record: /admin/growth-os/prospects/${match}` : ''}${reasons ? ` Signals: ${decodeURIComponent(reasons)}` : ''}`
+                              : notice === 'status'
+                                ? 'Order status updated.'
+                                : notice === 'restored'
+                                  ? 'Enquiry restored to the inbox.'
+                                  : notice === 'invalid'
+                                    ? 'Some fields did not meet the quote form requirements. Check the required fields and project description.'
+                                    : notice === 'confirm'
+                                      ? 'Confirm the recycle bin or permanent deletion step before continuing.'
+                                      : 'The change could not be confirmed. Check the inbox before retrying.'}
         </p>
       )}
       <form action={saveEnquiry.bind(null, id)} className="admin-editor">
