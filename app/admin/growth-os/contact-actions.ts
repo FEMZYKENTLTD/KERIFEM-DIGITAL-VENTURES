@@ -2,6 +2,7 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import { paidProvidersAllowed } from '@/lib/growth/cost-policy';
 import { requireOwner } from '@/lib/admin-auth';
 import { hunterDomain, searchDomainContacts } from '@/lib/growth/hunter';
 
@@ -9,6 +10,7 @@ export async function findHunterContacts(id: string, fields: FormData) {
   const db = await requireOwner();
   if (!z.string().uuid().safeParse(id).success) redirect('/admin/growth-os/prospects');
   const path = `/admin/growth-os/prospects/${id}`;
+  if (!paidProvidersAllowed()) redirect(`${path}?notice=contact-free-only`);
   if (fields.get('confirm') !== 'yes') redirect(`${path}?notice=contact-confirm`);
   if (!process.env.HUNTER_API_KEY || process.env.HUNTER_FREE_DISCOVERY_ENABLED !== 'true')
     redirect(`${path}?notice=contact-config`);

@@ -19,7 +19,9 @@
     "test:manager-db": "node scripts/manager-db-check.mjs",
     "test:hunter": "tsx scripts/hunter-check.ts",
     "test:gmail-oauth": "tsx scripts/gmail-oauth-check.ts",
-    "test:hunter-contacts-db": "node scripts/hunter-contacts-db-check.mjs"
+    "test:hunter-contacts-db": "node scripts/hunter-contacts-db-check.mjs",
+    "test:free-analysis": "tsx scripts/free-analysis-check.ts",
+    "test:osm-import": "tsx scripts/osm-import-check.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "4.1.3",

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
+import { paidProvidersAllowed } from '@/lib/growth/cost-policy';
 import { requireOwner } from '@/lib/admin-auth';
 import { stageLabel, stages, type Prospect } from '@/lib/growthos';
 import { findHunterContacts } from '../../contact-actions';
@@ -97,31 +98,33 @@ export default async function ProspectPage({
               : 'alert'
           }
         >
-          {notice === 'contacts-saved'
-            ? 'Hunter contacts saved for review. Existing contacts were not overwritten.'
-            : notice === 'contact-empty'
-              ? 'Hunter returned no contacts for this domain.'
-              : notice === 'contact-confirm'
-                ? 'Confirm the credit and review notice before searching.'
-                : notice === 'contact-config'
-                  ? 'Hunter is not configured.'
-                  : notice === 'contact-website'
-                    ? 'Add a valid public website first. Suppressed prospects cannot be searched.'
-                    : notice === 'contact-limit'
-                      ? 'Lookup unavailable or rate limited. Check the contact migration or try later.'
-                      : notice === 'contact-error'
-                        ? 'Hunter lookup failed. A request may still have used credits; check Hunter before retrying.'
-                        : notice === 'contact-save-failed'
-                          ? 'Hunter returned contacts but they could not be saved. Check the database; the request may have used credits.'
-                          : notice === 'saved'
-                            ? 'Your changes were saved.'
-                            : notice === 'invalid'
-                              ? 'Please check your entries. URLs must start with http:// or https:// and email addresses must be valid.'
-                              : notice === 'delete-confirm'
-                                ? 'Type DELETE exactly to confirm removal.'
-                                : notice === 'delete-failed'
-                                  ? 'Could not delete this prospect. Suppressed prospects cannot be deleted; otherwise check the database connection and migration.'
-                                  : 'Could not save. Check the database connection and try again.'}
+          {notice === 'contact-free-only'
+            ? 'Hunter contact lookup is disabled in free-only mode because it can use billable credits.'
+            : notice === 'contacts-saved'
+              ? 'Hunter contacts saved for review. Existing contacts were not overwritten.'
+              : notice === 'contact-empty'
+                ? 'Hunter returned no contacts for this domain.'
+                : notice === 'contact-confirm'
+                  ? 'Confirm the credit and review notice before searching.'
+                  : notice === 'contact-config'
+                    ? 'Hunter is not configured.'
+                    : notice === 'contact-website'
+                      ? 'Add a valid public website first. Suppressed prospects cannot be searched.'
+                      : notice === 'contact-limit'
+                        ? 'Lookup unavailable or rate limited. Check the contact migration or try later.'
+                        : notice === 'contact-error'
+                          ? 'Hunter lookup failed. A request may still have used credits; check Hunter before retrying.'
+                          : notice === 'contact-save-failed'
+                            ? 'Hunter returned contacts but they could not be saved. Check the database; the request may have used credits.'
+                            : notice === 'saved'
+                              ? 'Your changes were saved.'
+                              : notice === 'invalid'
+                                ? 'Please check your entries. URLs must start with http:// or https:// and email addresses must be valid.'
+                                : notice === 'delete-confirm'
+                                  ? 'Type DELETE exactly to confirm removal.'
+                                  : notice === 'delete-failed'
+                                    ? 'Could not delete this prospect. Suppressed prospects cannot be deleted; otherwise check the database connection and migration.'
+                                    : 'Could not save. Check the database connection and try again.'}
         </div>
       )}
       <div className="profile-grid">
@@ -240,8 +243,10 @@ export default async function ProspectPage({
                 permission to contact or a fresh verification.
               </p>
               <p className="field-hint">
-                A search may use Hunter credits. Limit: one lookup per minute and 10 per rolling 31
-                days in GrowthOS; Hunter account usage elsewhere also counts. No email is sent.
+                Disabled in free-only mode unless the owner separately enables potentially
+                chargeable providers. A search may use Hunter credits. Limit: one lookup per minute
+                and 10 per rolling 31 days in GrowthOS; Hunter account usage elsewhere also counts.
+                No email is sent.
               </p>
               <form className="profile-form" action={findHunterContacts.bind(null, id)}>
                 <label className="discovery-consent">
@@ -251,6 +256,7 @@ export default async function ProspectPage({
                 <button
                   className="outline-button"
                   disabled={
+                    !paidProvidersAllowed() ||
                     !process.env.HUNTER_API_KEY ||
                     process.env.HUNTER_FREE_DISCOVERY_ENABLED !== 'true' ||
                     prospect.stage === 'suppressed' ||

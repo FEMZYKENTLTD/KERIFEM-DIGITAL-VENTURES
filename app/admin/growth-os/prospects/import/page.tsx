@@ -1,11 +1,20 @@
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { requireOwner } from '@/lib/admin-auth';
+import { importOsm } from '../../osm-actions';
 import { importProspects } from '../../import-actions';
 export default async function ImportPage({
   searchParams,
 }: {
-  searchParams: Promise<{ notice?: string; imported?: string; skipped?: string }>;
+  searchParams: Promise<{
+    notice?: string;
+    imported?: string;
+    skipped?: string;
+    osm?: string;
+    added?: string;
+    duplicates?: string;
+    eligible?: string;
+  }>;
 }) {
   await requireOwner();
   const p = await searchParams;
@@ -34,6 +43,53 @@ export default async function ImportPage({
               : 'Import failed. Check the migration and database connection; nothing was imported.'}
         </div>
       )}
+      {p.osm && (
+        <div role="status" className={p.osm === 'done' ? 'success-alert' : 'alert'}>
+          {p.osm === 'done'
+            ? `OpenStreetMap import: ${Number(p.added) || 0} added, ${Number(p.duplicates) || 0} possible duplicates skipped. ${Number(p.eligible) || 0} matched; only the first 100 were considered.`
+            : p.osm === 'empty'
+              ? 'No matching records found. Missing listing data does not prove a website is absent.'
+              : p.osm === 'invalid'
+                ? 'Invalid extract, missing confirmation or file too large; nothing imported.'
+                : 'Import failed; nothing imported.'}
+        </div>
+      )}
+      <section className="growth-panel">
+        <div className="kicker">NO WEBSITE LISTED</div>
+        <h2>Import an OpenStreetMap extract</h2>
+        <p className="muted">
+          Use an Overpass JSON extract you are permitted to use, from your chosen US city. This free
+          local import selects supported real estate, construction, legal and medical tags when a
+          website is missing or a social/listing URL is supplied. It does not search the web or call
+          Overpass. Coverage and tags may be incomplete: a missing website is not proof of absence.
+        </p>
+        <p className="field-hint">
+          Maximum 1 MB, 2,000 elements; the first 100 eligible records are imported without
+          overwriting possible duplicates. Names, category, location, listed email/phone, website
+          and an OpenStreetMap source link are stored when available. Review all details. Data ©
+          OpenStreetMap contributors under ODbL; attribution and applicable sharing obligations
+          apply.{' '}
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            OpenStreetMap licence
+          </a>
+          .
+        </p>
+        <form className="profile-form" action={importOsm}>
+          <label>
+            Overpass JSON extract
+            <input type="file" name="osm_file" accept=".json,application/json" required />
+          </label>
+          <label className="discovery-consent">
+            <input type="checkbox" name="osm_confirm" value="yes" required /> I am entitled to use
+            the data and will review its licence and accuracy.
+          </label>
+          <button className="gold-button">Import candidates</button>
+        </form>
+      </section>
       <div className="profile-grid">
         <section className="growth-panel">
           <div className="kicker">CSV IMPORT</div>
