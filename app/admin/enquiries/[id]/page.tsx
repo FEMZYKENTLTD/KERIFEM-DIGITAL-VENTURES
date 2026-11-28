@@ -23,6 +23,7 @@ import {
   saveEnquiry,
   setWorkflowStatus,
 } from '../../actions';
+import { promoteEnquiryToProspect } from '../promote-actions';
 import { WORKFLOW_STATUSES, workflowLabel } from '@/lib/workflow';
 
 const fields = [
@@ -45,11 +46,11 @@ export default async function EnquiryPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ notice?: string }>;
+  searchParams: Promise<{ notice?: string; match?: string; reasons?: string }>;
 }) {
   await requireOwner();
   const { id } = await params;
-  const { notice } = await searchParams;
+  const { notice, match, reasons } = await searchParams;
   let row: Enquiry | undefined;
   if (id !== 'new') {
     if (!z.string().uuid().safeParse(id).success) notFound();
@@ -105,6 +106,18 @@ export default async function EnquiryPage({
         </form>
       )}
       {row && <AttributionPanel attribution={row.payload.attribution} />}
+      {row && !row.deleted_at && (
+        <form action={promoteEnquiryToProspect.bind(null, id)} className="admin-workflow">
+          <p className="admin-hint">
+            Add this enquiry to the GrowthOS pipeline as a prospect. Attribution travels with it.
+          </p>
+          <label style={{ display: 'flex', gap: '8px', alignItems: 'center', fontWeight: 400 }}>
+            <input type="checkbox" name="confirmDuplicate" value="yes" />
+            This is a different business — create it anyway if duplicates are flagged.
+          </label>
+          <button className="admin-secondary">Add to GrowthOS pipeline</button>
+        </form>
+      )}
       {row && <AlertDiagnostics enquiry={row} />}
       {row && ['failed', 'not_configured', 'ambiguous'].includes(row.notification) && (
         <form action={retryAlert.bind(null, id)}>
