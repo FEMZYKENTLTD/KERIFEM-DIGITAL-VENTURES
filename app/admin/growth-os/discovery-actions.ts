@@ -1,4 +1,5 @@
 'use server';
+import { revalidatePath } from 'next/cache';
 import { requireOwner } from '@/lib/admin-auth';
 import {
   discoverCompanies,
@@ -26,10 +27,43 @@ export async function searchHunter(
     return empty('Discovery is unavailable or rate limited. Check setup or try later.');
   try {
     const companies = await discoverCompanies(query.data, process.env.HUNTER_API_KEY);
+    if (!companies.length) return empty('No companies returned. Try a different search.');
+    // Atomic import skips possible duplicates without overwriting existing research or suppression.
+    let saved;
+    try {
+      saved = await db.rpc('growth_import_prospects', {
+        p_rows: companies.map((c) => ({
+          name: c.name.slice(0, 160),
+          website: `https://${c.domain}`,
+          industry: '',
+          location: '',
+          email: '',
+          email_source: '',
+          notes: `Hunter Discover result (unverified). Search: ${query.data}. Review the business and its website independently.`,
+        })),
+      });
+    } catch {
+      return {
+        message:
+          'Results could not be saved. Copy these names and domains before leaving this page; do not repeat the search just to save them.',
+        companies,
+      };
+    }
+    if (
+      saved.error ||
+      !saved.data ||
+      typeof saved.data.imported !== 'number' ||
+      typeof saved.data.skipped !== 'number'
+    ) {
+      return {
+        message:
+          'Results could not be saved. Copy these names and domains before leaving this page; do not repeat the search just to save them.',
+        companies,
+      };
+    }
+    revalidatePath('/admin/growth-os', 'layout');
     return {
-      message: companies.length
-        ? 'Provider results need independent review. No contacts were verified or saved.'
-        : 'No companies returned. Try a different search.',
+      message: `Saved ${saved.data.imported} prospects; ${saved.data.skipped} possible duplicates skipped without changes. Review provider claims independently.`,
       companies,
     };
   } catch (error) {
