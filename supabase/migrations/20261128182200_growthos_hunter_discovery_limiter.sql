@@ -1,4 +1,4 @@
--- STAGED ONLY. Review and test on an isolated Supabase project before using.
+-- Applied to production; protects company discovery with a conservative rolling limit.
 -- Stores no search term or provider result; protects quota across application instances.
 create table public.growth_discovery_requests (
   id bigint generated always as identity primary key,
@@ -17,7 +17,7 @@ begin
   if not public.growth_is_owner() then raise exception 'not authorized'; end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('growth_discovery'), pg_catalog.hashtext(auth.uid()::text));
   if exists(select 1 from public.growth_discovery_requests where actor_id=auth.uid() and created_at > now() - interval '1 minute')
-     or (select count(*) from public.growth_discovery_requests where actor_id=auth.uid() and created_at > now() - interval '24 hours') >= 20 then
+     or (select count(*) from public.growth_discovery_requests where actor_id=auth.uid() and created_at > now() - interval '31 days') >= 20 then
     raise exception 'rate limited';
   end if;
   insert into public.growth_discovery_requests(actor_id) values (auth.uid());
