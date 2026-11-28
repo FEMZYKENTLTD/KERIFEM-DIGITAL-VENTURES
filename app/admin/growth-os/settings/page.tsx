@@ -3,7 +3,11 @@ import { Database, Mail, Sparkles, ShieldCheck } from 'lucide-react';
 import { requireOwner } from '@/lib/admin-auth';
 import { gmailConfig } from '@/lib/growth/gmail-oauth';
 import { disconnectGmail } from '../gmail/actions';
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ gmail?: string }> }) {
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ gmail?: string }>;
+}) {
   const db = await requireOwner();
   const { gmail: notice } = await searchParams;
   const [foundation, intelligence, gmail] = await Promise.all([
@@ -26,7 +30,20 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <p>Know what is connected, what is not, and what needs attention.</p>
         </div>
       </div>
-      {notice && <div role="status" className={notice === 'connected' || notice === 'disconnected' ? 'success-alert' : 'alert'}>{notice === 'connected' ? 'Gmail authorization stored. Sending is not implemented.' : notice === 'disconnected' ? 'The local Gmail credential was removed. Revoke access in Google account security to revoke the provider grant.' : 'Gmail authorization could not be completed. Check setup and try again.'}</div>}
+      {notice && (
+        <div
+          role="status"
+          className={
+            notice === 'connected' || notice === 'disconnected' ? 'success-alert' : 'alert'
+          }
+        >
+          {notice === 'connected'
+            ? 'Gmail authorization stored. Sending is not implemented.'
+            : notice === 'disconnected'
+              ? 'The local Gmail credential was removed. Revoke access in Google account security to revoke the provider grant.'
+              : 'Gmail authorization could not be completed. Check setup and try again.'}
+        </div>
+      )}
       <div className="settings-grid">
         <section className="growth-panel setting-card">
           <Database className="gold" size={22} />
@@ -46,15 +63,42 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <Mail className="gold" size={22} />
           <div>
             <h2>Gmail for GrowthOS</h2>
-            <span className={gmail.error ? 'status-warning' : gmail.data ? 'status-good' : 'status-warning'}>
-              {gmail.error ? 'Connection storage unavailable' : gmail.data ? 'Authorization stored; sending disabled' : 'Not connected'}
+            <span
+              className={
+                gmail.error ? 'status-warning' : gmail.data ? 'status-good' : 'status-warning'
+              }
+            >
+              {gmail.error
+                ? 'Connection storage unavailable'
+                : gmail.data
+                  ? 'Authorization stored; sending disabled'
+                  : 'Not connected'}
             </span>
             <p>
-              Connect only kerifemdigitalventures@gmail.com. Google consent requests email identity and Gmail send permission; it does not grant inbox reading. The application cannot send yet: approval, suppression and delivery controls must come first. The Arena Gmail connector and Brevo are separate.
+              Connect only kerifemdigitalventures@gmail.com. Google consent requests email identity
+              and Gmail send permission; it does not grant inbox reading. The application cannot
+              send yet: approval, suppression and delivery controls must come first. The Arena Gmail
+              connector and Brevo are separate.
             </p>
-            {gmailReady ? <Link className="gold-button" prefetch={false} href="/admin/growth-os/gmail/connect">{gmail.data ? 'Reconnect Gmail' : 'Connect Gmail'}</Link> : <p className="field-hint">Google OAuth server settings and the reviewed database storage are required before connecting.</p>}
-            {!gmail.error && gmail.data && <form action={disconnectGmail}><button className="outline-button">Remove local credential</button></form>}
-            <p className="field-hint">Removing the local credential does not revoke Google’s grant; revoke it in your Google account security settings too.</p>
+            {gmailReady ? (
+              <Link className="gold-button" prefetch={false} href="/admin/growth-os/gmail/connect">
+                {gmail.data ? 'Reconnect Gmail' : 'Connect Gmail'}
+              </Link>
+            ) : (
+              <p className="field-hint">
+                Google OAuth server settings and the reviewed database storage are required before
+                connecting.
+              </p>
+            )}
+            {!gmail.error && gmail.data && (
+              <form action={disconnectGmail}>
+                <button className="outline-button">Remove local credential</button>
+              </form>
+            )}
+            <p className="field-hint">
+              Removing the local credential does not revoke Google’s grant; revoke it in your Google
+              account security settings too.
+            </p>
           </div>
         </section>
         <section className="growth-panel setting-card">
