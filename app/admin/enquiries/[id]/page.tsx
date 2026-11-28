@@ -5,7 +5,8 @@ import { z } from 'zod';
 import { requireOwner } from '@/lib/admin-auth';
 import { categoryHint } from '@/lib/brevo';
 import { enquiryStore, type Enquiry } from '@/lib/enquiry-store';
-import { BUDGET_OPTIONS, CONTACT_METHODS, SERVICE_OPTIONS, TIMELINES } from '@/lib/content';
+import { CONTACT_METHODS, SERVICE_OPTIONS, TIMELINES } from '@/lib/content';
+import { BUDGET_OPTIONS, budgetDetail } from '@/lib/budget';
 import {
   DELIVERY_LABELS,
   notificationLabel,
@@ -103,6 +104,7 @@ export default async function EnquiryPage({
           ))}
         </form>
       )}
+      {row && <AttributionPanel attribution={row.payload.attribution} />}
       {row && <AlertDiagnostics enquiry={row} />}
       {row && ['failed', 'not_configured', 'ambiguous'].includes(row.notification) && (
         <form action={retryAlert.bind(null, id)}>
@@ -162,17 +164,26 @@ export default async function EnquiryPage({
             />
           </label>
         ))}
-        {choices.map(([key, label, options, required]) => (
-          <label key={key}>
-            {label}
-            <select name={key} required={required} defaultValue={row?.payload[key] || ''}>
-              <option value="">{required ? 'Select an option' : 'Not specified'}</option>
-              {options.map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
-          </label>
-        ))}
+        {choices.map(([key, label, options, required]) => {
+          const current = row?.payload[key] || '';
+          const merged = current && !(options as readonly string[]).includes(current)
+            ? [...options, current]
+            : [...options];
+          return (
+            <label key={key}>
+              {label}
+              {key === 'budget' && row ? (
+                <span className="admin-hint">{budgetDetail(current)}</span>
+              ) : null}
+              <select name={key} required={required} defaultValue={current}>
+                <option value="">{required ? 'Select an option' : 'Not specified'}</option>
+                {merged.map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
+              </select>
+            </label>
+          );
+        })}
         <label className="admin-span">
           Project description
           <textarea
@@ -254,5 +265,51 @@ function AlertDiagnostics({ enquiry }: { enquiry: Enquiry }) {
       </dl>
       {category ? <p className="admin-hint">{categoryHint(category)}</p> : null}
     </div>
+  );
+}
+
+function AttributionPanel({
+  attribution,
+}: {
+  attribution?: {
+    source?: string;
+    medium?: string;
+    campaign?: string;
+    content?: string;
+    term?: string;
+    landing?: string;
+    capturedAt?: string;
+  };
+}) {
+  if (!attribution || (!attribution.source && !attribution.landing)) {
+    return (
+      <section className="admin-panel">
+        <h2>Campaign attribution</h2>
+        <p className="admin-hint">No campaign data recorded — the visitor arrived directly or storage was unavailable.</p>
+      </section>
+    );
+  }
+  const rows = [
+    ['Source', attribution.source ?? 'Direct'],
+    ['Medium', attribution.medium ?? '—'],
+    ['Campaign', attribution.campaign ?? '—'],
+    ['Content', attribution.content ?? '—'],
+    ['Term', attribution.term ?? '—'],
+    ['Landing page', attribution.landing ?? '—'],
+    ['Captured (first touch)', attribution.capturedAt ?? '—'],
+  ];
+  return (
+    <section className="admin-panel">
+      <h2>Campaign attribution</h2>
+      <p className="admin-hint">First-touch UTM data captured when the visitor landed. Preserved when the enquiry is edited.</p>
+      <dl className="admin-dl">
+        {rows.map(([key, value]) => (
+          <div key={key}>
+            <dt>{key}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }

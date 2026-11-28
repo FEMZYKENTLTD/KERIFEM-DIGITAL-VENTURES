@@ -1047,3 +1047,28 @@ body:has(.admin-wrap) #main {
     min-height: 44px;
   }
 }
+
+/* Attribution detail list */
+.admin-dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin: 10px 0 0;
+}
+.admin-dl > div {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 10px 12px;
+  min-width: 0;
+}
+.admin-dl dt {
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #8ff0ff;
+}
+.admin-dl dd {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+}
