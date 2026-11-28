@@ -1072,3 +1072,66 @@ body:has(.admin-wrap) #main {
   margin: 6px 0 0;
   overflow-wrap: anywhere;
 }
+
+/* ========================================================================== */
+/* LUMINOUS OWNER WORKSPACE                                                    */
+/* ========================================================================== */
+.admin-wrap {
+  color: #e6ecff;
+}
+.admin-eyebrow {
+  color: #00e5ff;
+  letter-spacing: 0.2em;
+}
+.admin-wrap h1 {
+  color: #f2f7ff;
+}
+.admin-wrap a {
+  color: #7deeff;
+}
+.admin-panel,
+.admin-metrics > div {
+  background: linear-gradient(165deg, #101736 0%, #0c1230 100%);
+  border: 1px solid rgba(0, 229, 255, 0.15);
+  box-shadow: 0 24px 60px -40px #000, inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.admin-wrap button {
+  background: linear-gradient(135deg, #00e5ff 0%, #3478ff 100%);
+  color: #04101c;
+  box-shadow: 0 10px 28px -12px rgba(0, 229, 255, 0.5);
+  border: none;
+}
+.admin-wrap button:hover {
+  filter: brightness(1.13);
+}
+.admin-wrap .admin-secondary {
+  background: #16204a;
+  color: #d8e4ff;
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  box-shadow: none;
+}
+.admin-metrics dd {
+  color: #f2fbff;
+  text-shadow: 0 0 22px rgba(0, 229, 255, 0.35);
+}
+.admin-hint {
+  color: #93a7d4;
+}
+.admin-notice {
+  background: rgba(52, 120, 255, 0.14);
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  color: #cfe6ff;
+}
+.admin-wrap :is(input:not([type='checkbox']), select, textarea) {
+  border-color: #22305a;
+  background: #080d24;
+  color: #e6ecff;
+}
+.admin-wrap :is(input:not([type='checkbox']), select, textarea):focus {
+  border-color: #00e5ff;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(0, 229, 255, 0.15);
+}
+.admin-chip {
+  border-radius: 999px;
+}

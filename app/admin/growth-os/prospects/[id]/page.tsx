@@ -27,11 +27,11 @@ export default async function ProspectPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ notice?: string }>;
+  searchParams: Promise<{ notice?: string; match?: string; reasons?: string }>;
 }) {
   const db = await requireOwner();
   const { id } = await params;
-  const { notice } = await searchParams;
+  const { notice, match, reasons } = await searchParams;
   if (id !== 'new' && !z.string().uuid().safeParse(id).success) notFound();
   let prospect: Prospect | null = null;
   let events: Entry[] = [];
@@ -127,6 +127,21 @@ export default async function ProspectPage({
                                     : 'Could not save. Check the database connection and try again.'}
         </div>
       )}
+      {notice === 'duplicate' && id === 'new' && (
+        <div className="alert" role="alert">
+          <strong>Possible duplicate — nothing was saved.</strong>{' '}
+          {reasons
+            ? `Signals: ${decodeURIComponent(reasons)}. `
+            : ''}
+          This business looks close to one already in GrowthOS.{' '}
+          {match ? (
+            <Link href={`/admin/growth-os/prospects/${match}`}>Open the existing record →</Link>
+          ) : null}
+          <br />
+          If this is genuinely a different business, tick “This is a different business” below and
+          save again — we will not merge or delete anything automatically.
+        </div>
+      )}
       <div className="profile-grid">
         <section className="growth-panel">
           <div className="panel-heading">
@@ -190,6 +205,12 @@ export default async function ProspectPage({
                 placeholder="Record observations, sources, and distinguish facts from assumptions."
               />
             </label>
+            {id === 'new' && (
+              <label className="discovery-consent">
+                <input type="checkbox" name="confirmDuplicate" value="yes" />
+                This is a different business — create it anyway if duplicates are flagged.
+              </label>
+            )}
             <button className="gold-button">{prospect ? 'Save changes' : 'Create prospect'}</button>
           </form>
         </section>

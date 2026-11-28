@@ -10,6 +10,7 @@ import {
   Settings2,
   ShieldCheck,
   Workflow,
+  Megaphone,
 } from 'lucide-react';
 import { requireOwner } from '@/lib/admin-auth';
 import './growth.css';
@@ -23,6 +24,7 @@ export default async function GrowthLayout({ children }: { children: React.React
     ['/admin/growth-os/discovery', 'Company discovery', Search],
     ['/admin/growth-os/pipeline', 'Pipeline', Workflow],
     ['/admin/growth-os/tasks', 'Follow-up tasks', ListTodo],
+    ['/admin/growth-os/campaigns', 'Campaigns', Megaphone],
     ['/admin/growth-os/analytics', 'Analytics', BarChart3],
     ['/admin/growth-os/settings', 'Connections & safety', Settings2],
   ] as const;

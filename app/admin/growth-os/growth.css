@@ -966,3 +966,423 @@ body:has(.growth-shell) > .kv-footer {
   flex: none;
   margin: 2px 0 0;
 }
+
+/* ========================================================================== */
+/* LUMINOUS COMMAND CENTRE (owner workspace)                                   */
+/* Deep navy foundations · electric cyan/blue data · violet/magenta status     */
+/* ========================================================================== */
+body:has(.growth-shell) {
+  background:
+    radial-gradient(1000px 700px at 75% -10%, rgba(0, 229, 255, 0.09), transparent 60%),
+    radial-gradient(800px 650px at -10% 30%, rgba(124, 58, 237, 0.14), transparent 62%),
+    #05081a;
+}
+.admin-wrap:has(.growth-shell) {
+  color: #e6ecff;
+}
+.growth-shell {
+  --gold: #ffb547;
+  --g-bg: #05081a;
+  --g-surface: #0a1024;
+  --g-panel: #101736;
+  --g-panel-2: #141d42;
+  --g-line: #22305a;
+  --g-cyan: #00e5ff;
+  --g-blue: #3478ff;
+  --g-violet: #a855f7;
+  --g-magenta: #ec4899;
+  --g-amber: #ffb547;
+  --g-text: #e6ecff;
+  --g-muted: #93a7d4;
+  background:
+    radial-gradient(1200px 700px at 80% -10%, rgba(0, 229, 255, 0.08), transparent 55%),
+    radial-gradient(900px 700px at -15% 40%, rgba(124, 58, 237, 0.12), transparent 60%),
+    var(--g-bg);
+  color: var(--g-text);
+}
+.growth-shell h1,
+.growth-shell h2,
+.growth-shell h3 {
+  color: #f2f7ff;
+}
+.growth-shell a {
+  color: inherit;
+}
+
+/* Sidebar */
+.growth-sidebar {
+  background: rgba(8, 12, 30, 0.92);
+  backdrop-filter: blur(12px);
+  border-right: 1px solid rgba(0, 229, 255, 0.18);
+}
+.growth-brand b {
+  color: #8ff0ff;
+}
+.growth-brand small {
+  color: #6d80b8;
+}
+.brand-mark {
+  border-color: rgba(0, 229, 255, 0.55);
+  color: #00e5ff;
+  box-shadow: 0 0 26px rgba(0, 229, 255, 0.25), inset 0 0 18px rgba(0, 229, 255, 0.15);
+}
+.side-label,
+.kicker {
+  color: #00e5ff;
+}
+.side-label {
+  color: #55689a;
+}
+.growth-sidebar nav a,
+.side-bottom > a {
+  color: #a9b8e2;
+  transition: background 0.18s, color 0.18s, transform 0.18s;
+}
+.growth-sidebar nav a:hover,
+.side-bottom > a:hover {
+  background: rgba(0, 229, 255, 0.08);
+  color: #aeefff;
+  transform: translateX(3px);
+}
+.side-note {
+  border-color: rgba(168, 85, 247, 0.4);
+  background: linear-gradient(150deg, rgba(124, 58, 237, 0.16), rgba(0, 229, 255, 0.06));
+  color: #d9b8ff;
+}
+.side-note strong {
+  color: #f2ecff;
+}
+.side-note p {
+  color: #9aa5cf;
+}
+
+/* Top bar */
+.growth-top {
+  background: rgba(8, 12, 30, 0.75);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(0, 229, 255, 0.16);
+  color: #7f92bd;
+}
+.growth-top strong {
+  color: #eafcff;
+}
+.top-separator {
+  color: #3a4a7a;
+}
+.owner-chip {
+  color: #8ff0ff;
+  border-color: rgba(0, 229, 255, 0.4);
+  background: rgba(0, 229, 255, 0.06);
+}
+.owner-chip i {
+  background: #31c46b;
+  box-shadow: 0 0 8px #31c46b;
+}
+
+/* Buttons */
+.growth-shell .gold-button,
+.growth-shell .outline-button {
+  border-radius: 10px;
+}
+.growth-shell .gold-button {
+  background: linear-gradient(135deg, #00e5ff 0%, #3478ff 100%);
+  color: #04101c;
+  box-shadow: 0 12px 32px -10px rgba(0, 229, 255, 0.5);
+  border: none;
+}
+.growth-shell .gold-button:hover {
+  filter: brightness(1.15);
+  background: linear-gradient(135deg, #00e5ff 0%, #3478ff 100%);
+}
+.growth-shell .outline-button {
+  border: 1px solid rgba(0, 229, 255, 0.4);
+  color: #aeefff;
+  background: rgba(0, 229, 255, 0.05);
+}
+.growth-shell .outline-button:hover {
+  border-color: #00e5ff;
+  background: rgba(0, 229, 255, 0.12);
+}
+
+/* Cards + metrics */
+.metric,
+.growth-panel,
+.action-card,
+.pipeline-column {
+  border: 1px solid rgba(0, 229, 255, 0.13);
+  background: linear-gradient(165deg, var(--g-panel) 0%, #0c1230 100%);
+  box-shadow: 0 24px 60px -40px #000, inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.metric {
+  position: relative;
+  overflow: hidden;
+}
+.metric::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 90% at 0% 0%, rgba(0, 229, 255, 0.09), transparent 55%);
+  pointer-events: none;
+}
+.metric-top {
+  color: #9db1de;
+}
+.metric-top svg {
+  color: #00e5ff;
+  filter: drop-shadow(0 0 6px rgba(0, 229, 255, 0.5));
+}
+.metric strong {
+  color: #f2fbff;
+  text-shadow: 0 0 24px rgba(0, 229, 255, 0.3);
+}
+.metric small {
+  color: #6f82b4;
+}
+.kicker span {
+  background: #00e5ff;
+  box-shadow: 0 0 8px #00e5ff;
+}
+.gold {
+  color: var(--g-amber);
+}
+.action-card {
+  transition: border-color 0.22s, transform 0.22s, box-shadow 0.22s;
+}
+.action-card:hover {
+  border-color: rgba(0, 229, 255, 0.45);
+  transform: translateY(-3px);
+  box-shadow: 0 18px 50px -25px rgba(0, 229, 255, 0.35);
+}
+.action-card > svg {
+  color: #00e5ff;
+}
+.action-icon {
+  background: linear-gradient(140deg, rgba(0, 229, 255, 0.16), rgba(124, 58, 237, 0.22));
+  color: #00e5ff;
+  border: 1px solid rgba(0, 229, 255, 0.3);
+}
+.action-card b {
+  color: #eafcff;
+}
+.action-card small {
+  color: #7f92bd;
+}
+
+/* Panels, badges, lists */
+.panel-heading a,
+.external-link,
+.pagination div,
+.profile-form label span,
+.setup-note a,
+.recommendation li a {
+  color: #00e5ff;
+}
+.page-heading p,
+.section-heading p,
+.panel-heading p,
+.muted,
+.field-hint,
+.setting-card p,
+.recommendation p,
+.recommendation li,
+.unknown-list li {
+  color: #93a7d4;
+}
+.badge {
+  background: rgba(0, 229, 255, 0.09);
+  border: 1px solid rgba(0, 229, 255, 0.4);
+  color: #aeefff;
+}
+.avatar {
+  background: linear-gradient(140deg, rgba(0, 229, 255, 0.18), rgba(124, 58, 237, 0.25));
+  color: #8ff0ff;
+  border: 1px solid rgba(0, 229, 255, 0.25);
+}
+.prospect-list > a,
+.timeline > div,
+.analytics-list > div,
+.growth-filters,
+.recommendation,
+.task-row,
+.prospect-list > a {
+  border-color: rgba(0, 229, 255, 0.12);
+}
+.timeline-dot {
+  background: #00e5ff;
+  box-shadow: 0 0 8px rgba(0, 229, 255, 0.7);
+}
+.timeline b,
+.growth-table td b {
+  color: #eafcff;
+}
+.timeline p {
+  color: #a9b8e2;
+}
+.timeline small {
+  color: #6f82b4;
+}
+.empty-state {
+  border-top-color: rgba(0, 229, 255, 0.12);
+  color: #00e5ff;
+}
+.empty-state b {
+  color: #eafcff;
+}
+.empty-state p {
+  color: #8fa3d0;
+}
+.empty-state a {
+  color: #00e5ff;
+}
+
+/* Forms */
+.admin-wrap .growth-shell input,
+.admin-wrap .growth-shell select,
+.admin-wrap .growth-shell textarea {
+  background: #080d24;
+  border: 1px solid #22305a;
+  color: #e6ecff;
+  border-radius: 8px;
+}
+.growth-shell input:focus,
+.growth-shell select:focus,
+.growth-shell textarea:focus {
+  border-color: #00e5ff;
+  box-shadow: 0 0 0 3px rgba(0, 229, 255, 0.15);
+  outline: none;
+}
+.growth-filters label > span,
+.profile-form label {
+  color: #b9c8ee;
+}
+.search-input svg {
+  color: #55689a;
+}
+
+/* Tables */
+.growth-table th {
+  color: #6f82b4;
+  border-bottom: 1px solid rgba(0, 229, 255, 0.18);
+}
+.growth-table td {
+  border-bottom: 1px solid rgba(0, 229, 255, 0.09);
+  color: #bfcdee;
+}
+.growth-table tbody tr {
+  transition: background 0.18s;
+}
+.growth-table tbody tr:hover {
+  background: rgba(0, 229, 255, 0.05);
+}
+
+/* Pipeline */
+.pipeline-title span {
+  color: #00e5ff;
+}
+.pipeline-item {
+  border-color: rgba(0, 229, 255, 0.15);
+  background: #0d1534;
+  transition: border-color 0.2s, transform 0.2s;
+}
+.pipeline-item:hover {
+  border-color: rgba(0, 229, 255, 0.4);
+  transform: translateY(-2px);
+}
+.pipeline-item span,
+.pipeline-column > a {
+  color: #00e5ff;
+}
+.pipeline-empty {
+  color: #55689a;
+}
+
+/* Analytics bars + statuses */
+.bar-track {
+  background: #131c44;
+}
+.bar-track div {
+  background: linear-gradient(90deg, #00e5ff, #3478ff 55%, #a855f7);
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.4);
+}
+.status-good {
+  background: rgba(49, 196, 107, 0.14);
+  color: #5ee89a;
+  border: 1px solid rgba(49, 196, 107, 0.4);
+}
+.status-warning {
+  background: rgba(255, 181, 71, 0.12);
+  color: #ffd27a;
+  border: 1px solid rgba(255, 181, 71, 0.4);
+}
+.success-alert {
+  background: rgba(49, 196, 107, 0.12);
+  border-color: rgba(49, 196, 107, 0.4);
+  color: #a8f0c6;
+}
+.alert,
+.safety-banner {
+  background: rgba(255, 181, 71, 0.08);
+  border-color: rgba(255, 181, 71, 0.4);
+  color: #ffd9a0;
+}
+.safety-banner b {
+  color: #ffe9c2;
+}
+.safety-banner p {
+  color: #b9a887;
+}
+.setup-note a,
+.back-link {
+  color: #8ff0ff !important;
+}
+.growth-footer {
+  border-top: 1px solid rgba(0, 229, 255, 0.14);
+  color: #55689a;
+}
+
+/* Chart + focus accents */
+.growth-shell :focus-visible {
+  outline: 2px solid #00e5ff;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .metric {
+    animation: lum-metric-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .metric:nth-child(2) {
+    animation-delay: 0.06s;
+  }
+  .metric:nth-child(3) {
+    animation-delay: 0.12s;
+  }
+  .metric:nth-child(4) {
+    animation-delay: 0.18s;
+  }
+  @keyframes lum-metric-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+/* ── Campaigns ─────────────────────────────────────────────────────────────── */
+.campaign-list { display: grid; gap: 18px; }
+.campaign-card {
+  padding: 20px 22px; border-radius: 14px;
+  background: linear-gradient(160deg, rgba(28,39,68,0.92), rgba(16,23,43,0.92));
+  border: 1px solid rgba(0,229,255,0.16);
+}
+.campaign-card-head { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; }
+.campaign-card h3 { margin: 0 0 4px; color: #eaf2ff; font-size: 1.05rem; }
+.campaign-facts { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin: 14px 0; }
+.campaign-facts dd { color: #eaf2ff; }
+.campaign-link code { word-break: break-all; color: #7deeff; }
+.campaign-status-live { background: rgba(49,196,107,0.18); color: #4ade80; border: 1px solid rgba(49,196,107,0.4); }
+.campaign-status-paused { background: rgba(255,181,71,0.16); color: #ffd166; border: 1px solid rgba(255,181,71,0.4); }
+.campaign-status-draft { background: rgba(147,167,212,0.16); color: #bcc9e8; border: 1px solid rgba(147,167,212,0.35); }
+.campaign-status-completed, .campaign-status-archived { background: rgba(52,120,255,0.16); color: #9fc2ff; border: 1px solid rgba(52,120,255,0.4); }
