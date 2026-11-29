@@ -8,6 +8,7 @@ import { serviceFunnel } from '@/lib/service-funnel';
 import { serviceThemes } from '@/lib/service-themes';
 import ServiceMotif from '@/components/ServiceMotif';
 import { pageMetadata } from '@/lib/metadata';
+import { SITE_URL } from '@/lib/site';
 
 type Props = { params: Promise<{ service: string }> };
 export const generateStaticParams = () => services.map(([service]) => ({ service }));
@@ -21,11 +22,24 @@ export async function generateMetadata({ params }: Props) {
   return pageMetadata(title, copy, `/services/${id}`);
 }
 export default async function ServiceDetail({ params }: Props) {
-  const [id, , title, copy, value, tools, items] = findService((await params).service);
+  const [id, label, title, copy, value, tools, items] = findService((await params).service);
   const [promise, discovery, delivery, output, example] = serviceDetails[id];
   const funnel = serviceFunnel[id];
   const theme = serviceThemes[id];
   const sec = (n: number) => String(n - (funnel.evidence.length ? 0 : 1)).padStart(2, '0');
+  const serviceJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Service',
+    name: title,
+    serviceType: label,
+    description: copy,
+    provider: {
+      '@type': 'Organization',
+      name: 'KERIFEM DIGITAL VENTURES',
+      url: SITE_URL || 'https://kerifem-digital-ventures.vercel.app',
+    },
+    areaServed: ['US', 'EU', 'NG', 'Worldwide'],
+  };
   const faqJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
@@ -37,6 +51,10 @@ export default async function ServiceDetail({ params }: Props) {
   };
   return (
     <div className="kv-bottom">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(serviceJsonLd) }}
+      />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
