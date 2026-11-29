@@ -321,7 +321,11 @@ export default async function IntelligencePage({
                   </option>
                 ))}
               </select>
-              <select name="band" defaultValue={band ?? '$500–$999'} aria-label="Indicative band">
+              <select
+                name="band"
+                defaultValue={band ?? '$1,000–$2,499'}
+                aria-label="Indicative band"
+              >
                 {BUDGET_BANDS.map((b) => (
                   <option key={b.value} value={b.value}>
                     {b.value} · {b.level}

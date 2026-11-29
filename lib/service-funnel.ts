@@ -170,9 +170,9 @@ export const serviceFunnel: Record<string, ServiceFunnel> = {
         a: 'We scope data handling explicitly — what is sent where, retention, and redaction where required. Sensitive data never enters a demo.',
       },
     ],
-    budgetBand: '$500–$999',
+    budgetBand: '$500–$10,000+',
     budgetNote:
-      'A scoped prototype lands in Professional; production integrations move into Advanced once evaluation proves value.',
+      'Engagements span $500–$10,000+: scoped prototypes start at the lower end; production integrations with evaluation and human-review workflows land higher. Scope, not wishful thinking, sets the number.',
   },
   automation: {
     problems: [
@@ -213,9 +213,9 @@ export const serviceFunnel: Record<string, ServiceFunnel> = {
         a: 'We include monitoring notes and, if you want it, a lightweight heartbeat report. Silent breakage is a design failure, not a fact of life.',
       },
     ],
-    budgetBand: '$500–$999',
+    budgetBand: '$500–$10,000+',
     budgetNote:
-      'Single-direction syncs start in Professional; bidirectional, monitored pipelines usually land in Advanced or Enterprise.',
+      'Engagements span $500–$10,000+: single-direction syncs start at the lower end; bidirectional, monitored multi-system pipelines usually land in the Enterprise range or beyond.',
   },
   design: {
     problems: [
