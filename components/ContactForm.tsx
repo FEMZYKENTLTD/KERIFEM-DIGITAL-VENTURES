@@ -6,12 +6,14 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { schema, MIN_MESSAGE, MAX_MESSAGE, type FormValues } from '@/lib/enquiry';
 import { AlertTriangle, Loader2, Send } from 'lucide-react';
 
-import { BUDGET_OPTIONS, CONTACT_METHODS, SERVICE_OPTIONS, TIMELINES } from '@/lib/content';
+import { CONTACT_METHODS, SERVICE_OPTIONS, TIMELINES } from '@/lib/content';
+import { BUDGET_BANDS, BUDGET_DISCLAIMER, serviceBudgetNote } from '@/lib/budget';
+import { cn } from '@/lib/utils';
 import { CONTACT } from '@/lib/site';
 import { useRouter } from 'next/navigation';
 import { quoteReceiptPath } from '@/lib/quote-editions';
+import { readClientAttribution } from '@/lib/attribution';
 import { useReceiptSession } from './QuoteReceiptSession';
-import { cn } from '@/lib/utils';
 
 /* -------------------------------------------------------------------------- */
 /* Validation                                                                  */
@@ -85,7 +87,7 @@ export default function ContactForm({ initialService = '' }: { initialService?: 
       const response = await fetch('/api/enquiry', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(values),
+        body: JSON.stringify({ ...values, attribution: readClientAttribution() }),
         signal: AbortSignal.timeout(22000),
       });
       const result = await response.json().catch(() => null);
@@ -306,26 +308,67 @@ export default function ContactForm({ initialService = '' }: { initialService?: 
           </p>
         </Field>
 
-        <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Budget Range (USD)" htmlFor={fieldId('budget')} error={undefined}>
-            <div className="relative">
-              <select
-                id={fieldId('budget')}
-                autoComplete="off"
-                className={cn(inputClass('budget'), 'appearance-none pr-10')}
-                {...register('budget')}
-              >
-                <option value="">Select a range (optional)…</option>
-                {BUDGET_OPTIONS.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-              <Chevron />
-            </div>
-          </Field>
+        <fieldset>
+          <legend className="field-label">
+            Budget Range (USD) <span className="text-white/45">(optional)</span>
+          </legend>
+          <p className="-mt-1 mb-2.5 max-w-2xl text-[0.72rem] leading-relaxed text-white/55">
+            {BUDGET_DISCLAIMER}
+          </p>
+          <div
+            className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3"
+            role="radiogroup"
+            aria-label="Budget range"
+          >
+            {BUDGET_BANDS.map((band) => {
+              const selected = watch('budget') === band.value;
+              const spotlight = band.value === 'Undecided';
+              return (
+                <label
+                  key={band.value}
+                  className={cn(
+                    'group flex min-h-[84px] cursor-pointer flex-col justify-between gap-1.5 rounded-xl border p-3 text-left transition-all duration-200',
+                    'has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-gold',
+                    selected
+                      ? 'border-cyan-400/70 bg-cyan-400/[0.08] shadow-[0_0_0_1px_rgba(0,229,255,0.25),0_18px_45px_-25px_rgba(0,229,255,0.45)]'
+                      : 'border-white/10 bg-charcoal/50 hover:border-cyan-400/40 hover:bg-charcoal/80',
+                  )}
+                >
+                  <input
+                    type="radio"
+                    value={band.value}
+                    className="peer sr-only"
+                    aria-checked={selected}
+                    {...register('budget')}
+                  />
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-[0.95rem] font-semibold text-white">{band.value}</span>
+                    <span
+                      className={cn(
+                        'rounded-full border px-2 py-0.5 text-[0.62rem] font-semibold uppercase tracking-wider',
+                        spotlight
+                          ? 'border-amber-400/50 text-amber-300'
+                          : 'border-cyan-400/40 text-cyan-300',
+                      )}
+                    >
+                      {band.level}
+                    </span>
+                  </span>
+                  <span className="text-[0.68rem] leading-snug text-white/55">
+                    {band.description}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          {serviceBudgetNote(watch('service')) ? (
+            <p className="mt-2 max-w-2xl text-[0.72rem] leading-relaxed text-cyan-200/80">
+              {serviceBudgetNote(watch('service'))}
+            </p>
+          ) : null}
+        </fieldset>
 
+        <div className="grid gap-5 sm:grid-cols-2">
           <fieldset>
             <legend className="field-label">
               Preferred Contact Method <span className="text-gold">*</span>

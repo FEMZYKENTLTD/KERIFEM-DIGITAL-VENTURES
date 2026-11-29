@@ -12,11 +12,14 @@ export function createImmersiveRenderer(container: HTMLElement) {
   } catch {
     return null;
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  const lowPower =
+    (window.matchMedia && window.matchMedia('(max-width: 560px)').matches) ||
+    (typeof navigator !== 'undefined' && (navigator.hardwareConcurrency ?? 8) <= 4);
+  renderer.setPixelRatio(lowPower ? 1 : Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.35;
+  renderer.toneMappingExposure = 1.5;
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -42,24 +45,27 @@ export function createImmersiveRenderer(container: HTMLElement) {
     track(new THREE.IcosahedronGeometry(1.12, 1)),
     material(
       new THREE.MeshPhysicalMaterial({
-        color: 0x9dbde0,
-        metalness: 0.72,
-        roughness: 0.21,
+        color: 0x66d9ff,
+        metalness: 0.55,
+        roughness: 0.16,
         flatShading: true,
-        clearcoat: 0.8,
+        clearcoat: 1,
+        clearcoatRoughness: 0.18,
+        emissive: 0x00e5ff,
+        emissiveIntensity: 0.38,
       }),
     ),
   );
   core.add(gem);
   const wire = new THREE.LineSegments(
     track(new THREE.EdgesGeometry(track(new THREE.IcosahedronGeometry(1.14, 1)))),
-    material(new THREE.LineBasicMaterial({ color: 0xeed4a8, transparent: true, opacity: 0.52 })),
+    material(new THREE.LineBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.85 })),
   );
   core.add(wire);
   const rings = [
-    { radius: 1.7, tilt: [1.12, 0.2, 0.2], color: 0xe1c38b },
-    { radius: 2.05, tilt: [0.35, 1.15, 0.35], color: 0x84a9d3 },
-    { radius: 2.38, tilt: [0.8, -0.65, 0.1], color: 0x9db2c7 },
+    { radius: 1.7, tilt: [1.12, 0.2, 0.2], color: 0x00e5ff },
+    { radius: 2.05, tilt: [0.35, 1.15, 0.35], color: 0xa855f7 },
+    { radius: 2.38, tilt: [0.8, -0.65, 0.1], color: 0xec4899 },
   ];
   rings.forEach(({ radius, tilt, color }, index) => {
     const group = new THREE.Group();
@@ -87,34 +93,55 @@ export function createImmersiveRenderer(container: HTMLElement) {
     objects.push(group);
   });
   // Seeded points avoid layout-changing randomness between scene instances.
-  const points = new Float32Array(110 * 3);
+  const pointCount = lowPower ? 70 : 150;
+  const points = new Float32Array(pointCount * 3);
+  const pointColors = new Float32Array(pointCount * 3);
+  const palette = [
+    new THREE.Color(0x00e5ff),
+    new THREE.Color(0xa855f7),
+    new THREE.Color(0xffb547),
+    new THREE.Color(0x3478ff),
+  ];
   let seed = 121;
   const random = () => {
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
-  for (let i = 0; i < points.length; i += 3) {
-    points[i] = (random() - 0.5) * 9;
-    points[i + 1] = (random() - 0.5) * 7;
-    points[i + 2] = (random() - 0.5) * 3 - 2;
+  for (let i = 0; i < pointCount; i += 1) {
+    points[i * 3] = (random() - 0.5) * 10;
+    points[i * 3 + 1] = (random() - 0.5) * 7.5;
+    points[i * 3 + 2] = (random() - 0.5) * 3.5 - 2;
+    const tint = palette[Math.floor(random() * palette.length)];
+    pointColors[i * 3] = tint.r;
+    pointColors[i * 3 + 1] = tint.g;
+    pointColors[i * 3 + 2] = tint.b;
   }
   const pointsGeometry = track(new THREE.BufferGeometry());
   pointsGeometry.setAttribute('position', new THREE.BufferAttribute(points, 3));
+  pointsGeometry.setAttribute('color', new THREE.BufferAttribute(pointColors, 3));
   scene.add(
     new THREE.Points(
       pointsGeometry,
       material(
-        new THREE.PointsMaterial({ color: 0xbdd2e6, size: 0.024, transparent: true, opacity: 0.6 }),
+        new THREE.PointsMaterial({
+          size: 0.035,
+          transparent: true,
+          opacity: 0.85,
+          vertexColors: true,
+        }),
       ),
     ),
   );
-  scene.add(new THREE.AmbientLight(0x90b6e2, 1.4));
-  const warm = new THREE.PointLight(0xffcb82, 55, 20);
-  warm.position.set(3, 4, 4);
-  scene.add(warm);
-  const blue = new THREE.PointLight(0x6fa8ff, 40, 18);
-  blue.position.set(-4, -2, 3);
-  scene.add(blue);
+  scene.add(new THREE.AmbientLight(0x5f7cff, 1.1));
+  const cyan = new THREE.PointLight(0x00e5ff, 70, 22);
+  cyan.position.set(3.5, 4, 4.5);
+  scene.add(cyan);
+  const violet = new THREE.PointLight(0xa855f7, 55, 20);
+  violet.position.set(-4, -2.5, 3);
+  scene.add(violet);
+  const amber = new THREE.PointLight(0xffb547, 34, 16);
+  amber.position.set(0.5, 3.4, -2.6);
+  scene.add(amber);
 
   let frame = 0;
   let running = false;

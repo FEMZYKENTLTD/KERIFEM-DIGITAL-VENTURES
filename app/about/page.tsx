@@ -73,16 +73,32 @@ export default function AboutPage() {
           <h2>{aboutContent.identity.title}</h2>
           <p>{aboutContent.identity.answer}</p>
         </section>
-        <section>
-          <p className="kv-label">FOUNDER</p>
-          <h2>{aboutContent.founder.title}</h2>
-          <h3 className="mt-3 text-xl">Olufemi Benua Keripe · Founder & Lead Developer</h3>
-          <p>{aboutContent.founder.answer}</p>
-          <ul className="mt-5 list-disc pl-5">
-            {founderStudies.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
+        <section className="about-founder">
+          <div className="about-founder-copy">
+            <p className="kv-label">FOUNDER</p>
+            <h2>{aboutContent.founder.title}</h2>
+            <h3 className="mt-3 text-xl">Olufemi Benua Keripe · Founder & Lead Developer</h3>
+            <p>{aboutContent.founder.answer}</p>
+            <ul className="mt-5 list-disc pl-5">
+              {founderStudies.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+          <figure className="about-founder-portrait">
+            <Image
+              src="/founder/studio-portrait.webp"
+              width={832}
+              height={1248}
+              sizes="(max-width: 900px) 78vw, 340px"
+              priority
+              alt="Portrait of Olufemi Benua Keripe, founder and lead developer of KERIFEM DIGITAL VENTURES, wearing a white shirt against a dark studio backdrop."
+            />
+            <figcaption>
+              <span>FOUNDER / KERIFEM DIGITAL VENTURES</span>
+              <strong>Olufemi Benua Keripe</strong>
+            </figcaption>
+          </figure>
         </section>
         <section>
           <p className="kv-label">ENGINEERING TOOLKIT</p>

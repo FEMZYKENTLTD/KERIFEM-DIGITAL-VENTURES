@@ -2,17 +2,17 @@
 
 import { useEffect, useState } from 'react';
 
-const PALETTES = ['midnight', 'obsidian', 'champagne'] as const;
+const PALETTES = ['luminous', 'obsidian', 'champagne'] as const;
 type Palette = (typeof PALETTES)[number];
 
 const LABELS: Record<Palette, string> = {
-  midnight: 'Midnight',
+  luminous: 'Luminous',
   obsidian: 'Obsidian',
   champagne: 'Champagne',
 };
 
 export default function ThemeToggle() {
-  const [palette, setPalette] = useState<Palette>('midnight');
+  const [palette, setPalette] = useState<Palette>('luminous');
 
   useEffect(() => {
     const current = document.documentElement.dataset.palette;
@@ -26,7 +26,7 @@ export default function ThemeToggle() {
     document.documentElement.dataset.palette = next;
     setPalette(next);
     try {
-      localStorage.setItem('kerifem-palette-v2', next);
+      localStorage.setItem('kerifem-palette-v3', next);
     } catch {
       // The palette remains available when storage is blocked.
     }

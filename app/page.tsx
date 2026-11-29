@@ -1,36 +1,59 @@
 import { faq, processSteps } from '@/lib/commercial';
-import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, Globe2 } from 'lucide-react';
+import { ArrowRight, ChevronDown, Globe2, Sparkles } from 'lucide-react';
 import { Capabilities, Quote, SectionTitle, Work } from '@/components/Corporate';
-import Workstation from '@/components/Workstation';
 import ImmersiveScene from '@/components/ImmersiveScene';
 
 export default function HomePage() {
   return (
     <>
-      <section className="kv-wrap kv-hero">
-        <div className="kv-hero-copy">
-          <p className="kv-label">
+      <section className="studio-hero" aria-labelledby="hero-title">
+        <div className="studio-hero-space" aria-hidden="true">
+          <div className="studio-aurora studio-aurora-a" />
+          <div className="studio-aurora studio-aurora-b" />
+          <div className="studio-aurora studio-aurora-c" />
+          <div className="studio-grid-floor" />
+          <div className="studio-beam studio-beam-a" />
+          <div className="studio-beam studio-beam-b" />
+          <div className="studio-scanline" />
+        </div>
+        <ImmersiveScene />
+        <div className="kv-wrap studio-hero-content">
+          <p className="kv-label studio-hero-label">
             <span className="kv-dot" /> TECHNOLOGY & DIGITAL SOLUTIONS
           </p>
-          <h1>
+          <h1 id="hero-title" className="studio-hero-title">
             Digital solutions.
             <br />
-            <em>Intelligent systems.</em>
+            <span className="studio-gradient-text">Intelligent systems.</span>
+            <br />
+            <span className="studio-amber-text">Real-world impact.</span>
           </h1>
-          <p>
-            KERIFEM DIGITAL VENTURES builds software, websites and connected workflows that help
-            teams work better and serve their customers.
+          <p className="studio-hero-copy">
+            KERIFEM DIGITAL VENTURES is a remote-first digital technology studio building software,
+            websites, AI integration and automation for teams across the US, Europe, Africa and
+            beyond — engineered to do real work, not just look good in a screenshot.
           </p>
-          <div className="kv-actions">
+          <div className="kv-actions studio-hero-actions">
             <Quote />
             <Link className="kv-secondary" href="/portfolio">
               Explore Our Work <ArrowRight size={16} aria-hidden />
             </Link>
           </div>
+          <ul className="studio-hero-points" aria-label="What we do">
+            {['Software', 'Web', 'AI & Automation', 'Design', 'Writing', 'Training'].map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+          <p className="studio-hero-meta">
+            <Sparkles size={14} aria-hidden /> FEMZYK since 2023 · KERIFEM DIGITAL VENTURES today ·
+            Replies within 24 hours
+          </p>
         </div>
-        <Workstation />
+        <a className="studio-scroll" href="#services" aria-label="Scroll to services">
+          <ChevronDown size={18} aria-hidden />
+          <span>Scroll</span>
+        </a>
       </section>
       <div className="kv-strip">
         <div className="kv-wrap">
@@ -74,38 +97,6 @@ export default function HomePage() {
           </span>
         </div>
       </div>
-      <section className="kv-wrap immersive-section" aria-labelledby="immersive-heading">
-        <div className="immersive-copy">
-          <p className="kv-label">THE DIGITAL STUDIO / AN INTERACTIVE STUDY</p>
-          <h2 id="immersive-heading">
-            Ideas are just the <em>beginning.</em>
-          </h2>
-          <p>
-            We connect creative thinking with the technology to bring it to life — from a clear idea
-            to a useful digital experience.
-          </p>
-          <div className="immersive-actions">
-            <Link className="kv-button" href="/services">
-              Explore our capabilities <ArrowRight size={16} aria-hidden />
-            </Link>
-            <Link className="kv-text-link" href="/portfolio">
-              See the work <ArrowRight size={16} aria-hidden />
-            </Link>
-          </div>
-          <div className="immersive-index" aria-hidden="true">
-            <span>01 / THINK</span>
-            <span>02 / BUILD</span>
-            <span>03 / CONNECT</span>
-          </div>
-        </div>
-        <div className="immersive-visual">
-          <ImmersiveScene />
-          <div className="immersive-visual-label" aria-hidden="true">
-            <span>KERIFEM / DIGITAL FORM</span>
-            <span>INTERACTIVE STUDY — 01</span>
-          </div>
-        </div>
-      </section>
       <section className="kv-wrap kv-section" id="services">
         <SectionTitle
           label="01 / CAPABILITIES"
@@ -138,20 +129,6 @@ export default function HomePage() {
           <Link className="kv-text-link" href="/about">
             Read our story <ArrowRight size={16} aria-hidden />
           </Link>
-          <a
-            className="kv-founder-inline"
-            href="/founder/studio-portrait.webp"
-            target="_blank"
-            rel="noopener"
-            aria-label="Open the full-size portrait of founder Olufemi Benua Keripe in a new tab"
-          >
-            <Image src="/founder/studio-portrait.webp" width={72} height={72} alt="" sizes="72px" />
-            <span>
-              <small>FOUNDER / KERIFEM</small>
-              <strong>Olufemi Benua Keripe</strong>
-              <span>View portrait ↗</span>
-            </span>
-          </a>
         </div>
       </section>
       <section className="kv-wrap kv-section">

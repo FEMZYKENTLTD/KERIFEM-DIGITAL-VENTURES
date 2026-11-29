@@ -4,6 +4,7 @@ import { requireOwner, OWNER_EMAIL } from '@/lib/admin-auth';
 import { brevoHealth } from '@/lib/brevo';
 import { enquiryStore, type Enquiry } from '@/lib/enquiry-store';
 import { SERVICE_OPTIONS } from '@/lib/content';
+import { budgetLabel } from '@/lib/budget';
 import { NOTIFICATION_STATUSES, notificationLabel } from '@/lib/notification';
 import {
   ACTIVE_ENQUIRIES,
@@ -237,7 +238,7 @@ export default async function InboxPage({
                       <small>{row.payload.name}</small>
                     </td>
                     <td>{row.payload.service}</td>
-                    <td>{row.payload.budget || '—'}</td>
+                    <td>{budgetLabel(row.payload.budget)}</td>
                     <td>
                       <time dateTime={row.created_at}>{formatSubmissionTime(row.created_at)}</time>
                     </td>

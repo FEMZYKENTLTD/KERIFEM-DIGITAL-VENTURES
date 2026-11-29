@@ -1,4 +1,5 @@
-import { BUDGET_OPTIONS, SERVICE_OPTIONS } from '@/lib/content';
+import { SERVICE_OPTIONS } from '@/lib/content';
+import { BUDGET_BANDS, BUDGET_OPTIONS } from '@/lib/budget';
 import { enquiryMetrics } from '@/lib/enquiry-store';
 import { WORKFLOW_STATUSES, workflowLabel } from '@/lib/workflow';
 
@@ -30,10 +31,17 @@ export async function DashboardCharts() {
     label,
     data.services[label] || 0,
   ]).sort((a, b) => b[1] - a[1]);
-  const budgets = [...BUDGET_OPTIONS, 'Not provided'].map((label): [string, number] => [
-    label,
-    data.budgets[label] || 0,
-  ]);
+  const legacyBudgets = Object.entries(data.budgets)
+    .filter(([key]) => key && key !== 'Not provided' && !BUDGET_OPTIONS.includes(key))
+    .reduce((sum, [, count]) => sum + count, 0);
+  const budgets = [
+    ...BUDGET_BANDS.map((band): [string, number] => [
+      `${band.value} · ${band.level}`,
+      data.budgets[band.value] || 0,
+    ]),
+    ['Legacy ranges', legacyBudgets] as [string, number],
+    ['Not provided', data.budgets['Not provided'] || 0] as [string, number],
+  ];
   const orders = WORKFLOW_STATUSES.map((status): [string, number] => [
     workflowLabel(status),
     data.orders?.[status] || 0,
