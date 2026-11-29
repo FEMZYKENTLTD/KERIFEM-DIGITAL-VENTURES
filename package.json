@@ -15,6 +15,7 @@
     "test:guide": "node scripts/guide-check.mjs",
     "test:assistant": "tsx scripts/assistant-check.ts",
     "test:dedupe": "tsx scripts/dedupe-check.ts",
+    "test:qualify": "tsx scripts/qualify-check.ts",
     "test:supabase-config": "tsx scripts/supabase-config-check.ts",
     "test:growthos": "tsx scripts/growthos-intelligence-check.ts && node scripts/growthos-db-check.mjs",
     "test:admin-permissions": "tsx scripts/admin-permissions-check.ts",

@@ -8,6 +8,9 @@ import { snapshotSchema, validateMatch } from '@/lib/growth/service-match';
 import { paidProvidersAllowed } from '@/lib/growth/cost-policy';
 import { analyseProspect, type AnalysisProspect } from '@/lib/growth/free-analysis';
 import { addEvidence, matchService } from '../../../intelligence-actions';
+import { qualifyProspect } from '@/lib/growth/qualify';
+import { buildProposalOutline } from '@/lib/growth/proposal';
+import { BUDGET_BANDS } from '@/lib/budget';
 
 type Evidence = { id: string; kind: string; claim: string; source_url: string; created_at: string };
 type Run = {
@@ -42,12 +45,12 @@ export default async function IntelligencePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ notice?: string }>;
+  searchParams: Promise<{ notice?: string; proposal?: string; band?: string }>;
 }) {
   const db = await requireOwner();
   const { id } = await params;
   if (!z.string().uuid().safeParse(id).success) notFound();
-  const { notice } = await searchParams;
+  const { notice, proposal, band } = await searchParams;
   const prospect = await db
     .from('growth_prospects')
     .select('id,name,website,industry,location,email,notes,stage')
@@ -79,6 +82,20 @@ export default async function IntelligencePage({
   const evidence = (research.data || []) as Evidence[];
   const history = (runs.data || []) as Run[];
   const freeAnalysis = analyseProspect(prospect.data as AnalysisProspect, evidence);
+  const hasCompletedRun = history.some((r) => r.status === 'completed');
+  const qualification = qualifyProspect(
+    prospect.data as AnalysisProspect,
+    evidence,
+    hasCompletedRun,
+  );
+  const proposalOutline =
+    proposal && band
+      ? buildProposalOutline({
+          prospectName: prospect.data.name,
+          serviceSlug: proposal,
+          bandValue: band,
+        })
+      : null;
   const latest = history.find((r) => r.status === 'completed');
   let matched: ReturnType<typeof validateMatch> | null = null;
   let snap: z.infer<typeof snapshotSchema> | null = null;
@@ -207,6 +224,39 @@ export default async function IntelligencePage({
         </div>
         <div className="profile-aside">
           <section className="growth-panel">
+            <div className="kicker">QUALIFICATION SCORECARD</div>
+            <h2>
+              {qualification.score}
+              <span className="muted">/100 · {qualification.band}</span>
+            </h2>
+            <p className="field-hint">
+              Data-completeness only — a judgement aid for you, never an automatic decision and
+              never a claim about the business. Stage changes only through the pipeline controls.
+            </p>
+            {qualification.reasons.length > 0 && (
+              <>
+                <h3>What supports a decision</h3>
+                <ul className="unknown-list">
+                  {qualification.reasons.map((r) => (
+                    <li key={r.detail}>
+                      +{r.points} · {r.detail}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {qualification.checklist.length > 0 && (
+              <>
+                <h3>To gather next</h3>
+                <ul className="unknown-list">
+                  {qualification.checklist.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+          <section className="growth-panel">
             <div className="kicker">FREE LOCAL REVIEW</div>
             <h2>{freeAnalysis.reviewCategory}</h2>
             <p className="muted">{freeAnalysis.reason}</p>
@@ -254,6 +304,49 @@ export default async function IntelligencePage({
             <p className="field-hint">
               The draft is generated on this page and edits here are not saved.
             </p>
+          </section>
+          <section className="growth-panel">
+            <div className="kicker">DRAFT PROPOSAL OUTLINE</div>
+            <h2>Commercial draft, owner-reviewed</h2>
+            <p className="muted">
+              Generates a first-draft outline from the service catalogue and your recorded prospect.
+              Nothing is stored or sent — copy it, edit it, and approve every external step
+              yourself.
+            </p>
+            <form method="get" className="stage-form">
+              <select name="proposal" defaultValue={proposal ?? 'software'} aria-label="Service">
+                {services.map(([slug, label]) => (
+                  <option key={slug} value={slug}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <select name="band" defaultValue={band ?? '$500–$999'} aria-label="Indicative band">
+                {BUDGET_BANDS.map((b) => (
+                  <option key={b.value} value={b.value}>
+                    {b.value} · {b.level}
+                  </option>
+                ))}
+              </select>
+              <button className="outline-button">Draft outline</button>
+            </form>
+            {proposal && band && !proposalOutline && (
+              <p className="alert">
+                Could not build that combination — check the selected service and band.
+              </p>
+            )}
+            {proposalOutline && (
+              <>
+                <p className="field-hint">Copy below. Edit before any external use.</p>
+                <textarea
+                  className="proposal-draft"
+                  aria-label="Draft proposal outline"
+                  rows={22}
+                  readOnly
+                  defaultValue={proposalOutline}
+                />
+              </>
+            )}
           </section>
           <section className="growth-panel">
             <div className="kicker">SERVICE-MATCHING AGENT</div>

@@ -21,6 +21,7 @@ export default async function ServiceDetail({ params }: Props) {
   const [id, label, title, copy, value, tools, items] = findService((await params).service);
   const [promise, discovery, delivery, output, example] = serviceDetails[id];
   const funnel = serviceFunnel[id];
+  const sec = (n: number) => String(n - (funnel.evidence.length ? 0 : 1)).padStart(2, '0');
   const faqJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
@@ -137,7 +138,7 @@ export default async function ServiceDetail({ params }: Props) {
       )}
 
       <section className="kv-section" aria-labelledby="service-depth">
-        <p className="kv-label">06 / A CLOSER LOOK</p>
+        <p className="kv-label">{sec(6)} / A CLOSER LOOK</p>
         <h2 id="service-depth">What this service can mean for you</h2>
         <p className="mt-5 max-w-3xl">{serviceExpanded[id].introduction}</p>
         <div className="kv-grid mt-6">
@@ -151,7 +152,7 @@ export default async function ServiceDetail({ params }: Props) {
       </section>
 
       <section className="kv-section" aria-labelledby="budget-guidance">
-        <p className="kv-label">07 / BUDGET GUIDANCE</p>
+        <p className="kv-label">{sec(7)} / BUDGET GUIDANCE</p>
         <h2 id="budget-guidance">Indicative starting point</h2>
         <div className="kv-split mt-6">
           <p className="text-3xl font-semibold">
@@ -172,7 +173,7 @@ export default async function ServiceDetail({ params }: Props) {
       </section>
 
       <section className="kv-section" aria-labelledby="service-faq">
-        <p className="kv-label">08 / QUESTIONS</p>
+        <p className="kv-label">{sec(8)} / QUESTIONS</p>
         <h2 id="service-faq">Frequently asked questions</h2>
         <div className="mt-6 grid gap-4">
           {funnel.faqs.map(({ q, a }) => (
@@ -186,7 +187,7 @@ export default async function ServiceDetail({ params }: Props) {
 
       <section className="kv-section kv-split">
         <div>
-          <p className="kv-label">09 / NEXT STEP</p>
+          <p className="kv-label">{sec(9)} / NEXT STEP</p>
           <h2>Get a scoped quote</h2>
         </div>
         <div>

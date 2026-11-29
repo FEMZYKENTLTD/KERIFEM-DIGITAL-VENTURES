@@ -1434,3 +1434,10 @@ body:has(.growth-shell) {
   color: #9fc2ff;
   border: 1px solid rgba(52, 120, 255, 0.4);
 }
+
+.proposal-draft {
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  border-radius: 12px;
+}
