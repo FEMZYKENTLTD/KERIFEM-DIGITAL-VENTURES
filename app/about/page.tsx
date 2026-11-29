@@ -15,7 +15,7 @@ export default function AboutPage() {
         title="The story behind KERIFEM DIGITAL VENTURES"
         copy="We build practical digital systems for teams worldwide."
       />
-      <section className="kv-credentials" aria-labelledby="registration-title">
+      <section className="kv-credentials" aria-labelledby="registration-title" data-reveal>
         <p className="kv-label">BUSINESS RECORDS</p>
         <h2 id="registration-title">Business Registration & Official Credentials</h2>
         <div className="kv-credential-grid">
@@ -54,7 +54,7 @@ export default function AboutPage() {
         </p>
       </section>
       <div className="kv-story">
-        <section>
+        <section data-reveal>
           <p className="kv-label">2023 / FEMZYK</p>
           <h2>{aboutContent.history.title}</h2>
           <Image
@@ -68,12 +68,12 @@ export default function AboutPage() {
           />
           <p>{aboutContent.history.answer}</p>
         </section>
-        <section>
+        <section data-reveal>
           <p className="kv-label">TODAY / KERIFEM</p>
           <h2>{aboutContent.identity.title}</h2>
           <p>{aboutContent.identity.answer}</p>
         </section>
-        <section className="about-founder">
+        <section className="about-founder" data-reveal>
           <div className="about-founder-copy">
             <p className="kv-label">FOUNDER</p>
             <h2>{aboutContent.founder.title}</h2>
@@ -100,17 +100,17 @@ export default function AboutPage() {
             </figcaption>
           </figure>
         </section>
-        <section>
+        <section data-reveal>
           <p className="kv-label">ENGINEERING TOOLKIT</p>
           <h2>{aboutContent.toolkit.title}</h2>
           <p>{aboutContent.toolkit.answer}</p>
         </section>
-        <section>
+        <section data-reveal>
           <p className="kv-label">MISSION & VISION</p>
           <h2>{aboutContent.mission.title}</h2>
           <p>{aboutContent.mission.answer}</p>
         </section>
-        <section>
+        <section data-reveal>
           <p className="kv-label">HOW WE WORK</p>
           <h2>{aboutContent.approach.title}</h2>
           <p>{aboutContent.approach.answer}</p>

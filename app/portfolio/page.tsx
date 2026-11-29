@@ -9,7 +9,7 @@ export const metadata = pageMetadata(
 export default function PortfolioPage() {
   return (
     <div className="kv-wrap">
-      <aside className="kv-portfolio-origin" aria-label="Our portfolio beginnings">
+      <aside className="kv-portfolio-origin" aria-label="Our portfolio beginnings" data-reveal>
         <div>
           <p className="kv-label">WHERE WE STARTED</p>
           <h2>The FEMZYK portfolio</h2>
@@ -32,7 +32,7 @@ export default function PortfolioPage() {
         title="Explore the work behind the claims"
         copy="Explore education software, fleet operations, document processing and desktop applications through real project captures and case studies."
       />
-      <div className="kv-bottom">
+      <div className="kv-bottom" data-reveal>
         <Work expanded />
       </div>
     </div>
