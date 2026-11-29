@@ -1,22 +1,41 @@
 # Acceptance report — KERIFEM DIGITAL VENTURES + GrowthOS
 
-Date: 2026-11-28 · Branch: `arena/5c8774ef-kerifem-digital-ventures` (2 commits ahead of `main`)
+Date: 2026-11-29 · Branch: `arena/5c8774ef-kerifem-digital-ventures` (5 commits ahead of `main`)
 Status: IN PROGRESS — nothing here declares the master mandate complete; it states exactly what
 is verified, what is partial, and what is unverified.
+Updated 2026-11-29 for the visual/product-experience mandate (studio image, service environments,
+motion system).
 
 ## Mandate area by area
 
-### 1. Visual transformation — PARTIAL / UNVERIFIED AT PIXEL LEVEL
+### 1. Visual transformation — SIGNIFICANTLY IMPLEMENTED / UNVERIFIED AT PIXEL LEVEL
 
-- Verified in this environment: production build renders (40/40 static pages); homepage, About,
-  service funnels and contact pages fetch successfully and contain expected markup on the branch
-  preview and local dev server; hero (CSS/canvas studio scene) markup present; nav/CTAs/FAQ all
-  render as text; all image assets (portrait, credentials, og.png, hero jpg) resolve (HTTP 200).
-- NOT verified: pixel-level appearance, animation quality, responsiveness across real devices.
-  No browser automation or screenshot tool is available in this sandbox. The preview build for
-  HEAD is what the owner must judge visually: branch alias on Vercel.
+- The attached KERIFEM Digital Studio image is now a tracked asset
+  (`public/studio/kerifem-digital-studio.{png,webp}`) and is wired into the homepage hero as the
+  right-hand composition: responsive two-column stage, luminous aura, orbit badge, monospace
+  caption, `next/image` priority loading, alt text, transform-only parallax gated behind
+  prefers-reduced-motion.
+- Sitewide progressive reveal system (`components/Reveal.tsx`, IntersectionObserver, 2.5s
+  fail-safe, reduced-motion safe) applied to homepage sections, process steps, capability/work
+  cards, service funnel sections, About storytelling sections and the Portfolio origin/gallery.
+- Service pages rebuilt as seven specialist environments: per-service accent themes + CSS grid
+  motif panel (Engineering Floor with animated terminal/architecture flow; Browser Bay with
+  viewport cross-fade; Intelligence Desk with pulsing AI network; Orchestration Layer with
+  animated flow paths and pulses; Creative Canvas with breathing swatches/type drift; Editorial
+  Suite with writing-line reveal and checkmarks; Learning Lab with path/level progression).
+- Footer signal strip; admin chart bars grow on mount; GrowthOS calm rise-in + hover transitions;
+  every new animation disabled under prefers-reduced-motion.
+- Verified in this environment: format, typecheck, lint, unit suites (assistant 119 / qualify 21 /
+  dedupe 21), production build 40/40, local production server renders hero + all seven themed
+  environments (HTTP 200, expected markup strings), branch preview text-fetch confirms homepage
+  studio-image markup + caption; CI green on HEAD (.quality + Vercel) after push.
+- NOT verified: pixel-level appearance, animation smoothness, real-device responsiveness.
+  No browser automation or screenshot tool is available in this sandbox; `fetch_page` returns
+  markdown and strips `<header>` elements (so service heroes are not visible through it — the
+  previous header hero was likewise absent from its output). The owner must judge pixels on the
+  branch preview; see "What the owner must do next".
 
-### 2. Service conversion funnels — COMPLETE (implementation; content honest)
+### 2. Service conversion funnels — COMPLETE + THEMED (implementation; content honest)
 
 - All seven services render: problems → solves → deliverables/benefits → process → portfolio
   evidence (only where it exists; automation/design/writing/training correctly show none) →
@@ -24,8 +43,12 @@ is verified, what is partial, and what is unverified.
   quote CTA with forced-service preselect.
 - Every page is directly linkable as a campaign target (`/services/<slug>?utm_…`); UTM flows to
   the enquiry via first-touch capture.
-- Verified: build, typecheck, dev-server render of all seven pages, preview render of software
-  and automation funnels (fetched and confirmed).
+- New (2026-11-29): each page now opens as its own specialist environment with distinct accent
+  palette, animated motif, environment kicker ("THE ENGINEERING FLOOR" … "THE LEARNING LAB") and
+  indicative budget chip; layout stacks to a single column on ≤980px; hero/motif motion is
+  CSS/SVG-only and reduced-motion guarded.
+- Verified: build, typecheck, dev/prod-server render of all seven pages (HTTP 200 + markup),
+  preview render of software and automation funnels (fetched and confirmed).
 
 ### 3. AI assistant — MOSTLY COMPLETE (engine + tests; widget unverified visually)
 
@@ -73,16 +96,17 @@ business operating system; completing it is multi-phase work.
 
 ### 8. Final acceptance — THIS DOCUMENT; PR #32 merged (owner), PR for this branch pending
 
-- CI green on the merged PR; new branch CI pending.
-- Production: owner merged PR #32 → main; production promotion observed as owner-managed Vercel
-  redeploys; this session did not deploy.
+- CI green on the merged PR; branch CI green for the visual commits (quality + Vercel pass).
+- Production: owner merged PR #32 → main; the Vercel project shows a READY production deployment
+  for `efcc935` (main) created by that merge. This session did not deploy and will not merge
+  PR #33 without the owner's explicit approval.
 - Deployment-readiness checklist updated (`docs/deployment-readiness.md`).
 
 ## What the owner must do next
 
-1. Merge the follow-up PR for this branch (2 commits: funnels + assistant/GrowthOS/docs).
-2. Walk the preview: home hero, all 7 funnels, assistant open/close + follow-ups, About portrait,
-   admin sign-in.
+1. Merge PR #33 (5 commits: funnels, assistant/GrowthOS/docs, visual transformation, motion).
+2. Walk the preview: home hero + studio image (desktop/tablet/mobile), all 7 service environments,
+   assistant open/close + follow-ups, About portrait, Portfolio, admin sign-in + GrowthOS.
 3. Decide on Houston (verify-or-drop) and on any paid provider — none are enabled.
 4. Confirm Supabase backup availability before any further database change.
 5. Visual QA on a real device; report issues — I cannot see pixels from this environment.
