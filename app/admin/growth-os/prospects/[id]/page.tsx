@@ -7,6 +7,16 @@ import { requireOwner } from '@/lib/admin-auth';
 import { stageLabel, stages, type Prospect } from '@/lib/growthos';
 import { findHunterContacts } from '../../contact-actions';
 import { changeStage, deleteProspect, saveProspect } from '../../actions';
+import {
+  addCommunication,
+  addContact,
+  addNote,
+  addOpportunity,
+  addProposal,
+  setOpportunityStage,
+  setProposalStatus,
+  createProjectFromProposal,
+} from '../../crm-actions';
 
 type Contact = {
   id: string;
@@ -38,6 +48,53 @@ export default async function ProspectPage({
   let activityError = false;
   let contacts: Contact[] = [];
   let contactsError = false;
+  let crmContacts: Array<{
+    id: string;
+    name: string;
+    role: string;
+    email: string;
+    phone: string;
+    source: string;
+    confidence: number;
+    notes: string;
+  }> = [];
+  let communications: Array<{
+    id: string;
+    direction: string;
+    channel: string;
+    summary: string;
+    body: string;
+    occurred_at: string;
+  }> = [];
+  let notes: Array<{ id: string; body: string; created_at: string }> = [];
+  let opportunities: Array<{
+    id: string;
+    name: string;
+    service: string;
+    currency: string;
+    budget_min: number | null;
+    budget_max: number | null;
+    probability: number;
+    stage: string;
+    expected_close: string | null;
+    notes: string;
+  }> = [];
+  let proposals: Array<{
+    id: string;
+    title: string;
+    service: string;
+    currency: string;
+    budget_min: number | null;
+    budget_max: number | null;
+    status: string;
+    version: number;
+    valid_until: string | null;
+    scope: string;
+    deliverables: string;
+    assumptions: string;
+    opportunity_id: string | null;
+  }> = [];
+  let crmError = false;
   if (id !== 'new') {
     const result = await db.from('growth_prospects').select('*').eq('id', id).maybeSingle();
     if (result.error)
@@ -66,6 +123,44 @@ export default async function ProspectPage({
       .limit(100);
     contacts = (contactResult.data || []) as Contact[];
     contactsError = Boolean(contactResult.error);
+    const [c, comm, n, opp, prop] = await Promise.all([
+      db
+        .from('growth_contacts')
+        .select('*')
+        .eq('prospect_id', id)
+        .order('created_at', { ascending: false })
+        .limit(50),
+      db
+        .from('growth_communications')
+        .select('*')
+        .eq('prospect_id', id)
+        .order('occurred_at', { ascending: false })
+        .limit(50),
+      db
+        .from('growth_notes')
+        .select('*')
+        .eq('prospect_id', id)
+        .order('created_at', { ascending: false })
+        .limit(50),
+      db
+        .from('growth_opportunities')
+        .select('*')
+        .eq('prospect_id', id)
+        .order('created_at', { ascending: false })
+        .limit(50),
+      db
+        .from('growth_proposals')
+        .select('*')
+        .eq('prospect_id', id)
+        .order('created_at', { ascending: false })
+        .limit(50),
+    ]);
+    crmContacts = (c.data || []) as typeof crmContacts;
+    communications = (comm.data || []) as typeof communications;
+    notes = (n.data || []) as typeof notes;
+    opportunities = (opp.data || []) as typeof opportunities;
+    proposals = (prop.data || []) as typeof proposals;
+    crmError = Boolean(c.error || comm.error || n.error || opp.error || prop.error);
   }
   return (
     <div className="growth-content">
@@ -382,6 +477,441 @@ export default async function ProspectPage({
           )}
         </div>
       </div>
+      {prospect && (
+        <section className="crm-section" aria-label="Client relationship records">
+          <div className="section-heading">
+            <div>
+              <div className="kicker">CRM · RELATIONSHIP RECORDS</div>
+              <h2>People, conversations and opportunities</h2>
+              <p>
+                Everything recorded here is yours — no external sending happens from this page.
+                Budgets are indicative ranges, never fixed quotes.
+              </p>
+            </div>
+          </div>
+          {crmError && (
+            <div className="alert" role="alert">
+              Some CRM records are unavailable. Check the lifecycle migration and database
+              connection. Existing records were not changed.
+            </div>
+          )}
+          <div className="crm-grid">
+            <div className="growth-panel">
+              <div className="kicker">CONTACTS</div>
+              <h2>People at this business</h2>
+              {crmContacts.length ? (
+                <div className="timeline">
+                  {crmContacts.map((contact) => (
+                    <div key={contact.id}>
+                      <span className="timeline-dot" />
+                      <p>
+                        <b>{contact.name}</b>
+                        {contact.role ? ` · ${contact.role}` : ''}
+                        <br />
+                        {contact.email && (
+                          <a className="external-link" href={`mailto:${contact.email}`}>
+                            {contact.email}
+                          </a>
+                        )}
+                        {contact.phone ? ` · ${contact.phone}` : ''}
+                        <small>
+                          Source: {contact.source || 'not recorded'} · confidence{' '}
+                          {contact.confidence}/100
+                          {contact.notes ? ` — ${contact.notes}` : ''}
+                        </small>
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="muted">No contacts recorded yet.</p>
+              )}
+              <form action={addContact.bind(null, id)} className="profile-form crm-form">
+                <div className="form-row">
+                  <label>
+                    Name *<input name="name" required maxLength={160} />
+                  </label>
+                  <label>
+                    Role
+                    <input name="role" maxLength={120} placeholder="e.g. Operations Manager" />
+                  </label>
+                </div>
+                <div className="form-row">
+                  <label>
+                    Email
+                    <input name="email" type="email" maxLength={254} />
+                  </label>
+                  <label>
+                    Phone
+                    <input name="phone" maxLength={40} />
+                  </label>
+                </div>
+                <label>
+                  Source (where you found them)
+                  <input
+                    name="source"
+                    maxLength={300}
+                    placeholder="Website contact page, conference, referral…"
+                  />
+                </label>
+                <label>
+                  Confidence{' '}
+                  <input name="confidence" type="number" min={0} max={100} defaultValue={50} />
+                </label>
+                <label>
+                  Notes
+                  <input name="notes" maxLength={2000} />
+                </label>
+                <button className="outline-button" type="submit">
+                  Add contact
+                </button>
+              </form>
+            </div>
+
+            <div className="growth-panel">
+              <div className="kicker">COMMUNICATION LOG</div>
+              <h2>Every touch, recorded</h2>
+              {communications.length ? (
+                <div className="timeline">
+                  {communications.map((entry) => (
+                    <div key={entry.id}>
+                      <span className="timeline-dot" />
+                      <p>
+                        <b>
+                          {entry.direction === 'inbound' ? '←' : '→'} {entry.channel}
+                        </b>{' '}
+                        — {entry.summary}
+                        {entry.body ? (
+                          <>
+                            <br />
+                            {entry.body}
+                          </>
+                        ) : null}
+                        <small>{new Date(entry.occurred_at).toLocaleString('en-GB')}</small>
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="muted">No communications logged yet.</p>
+              )}
+              <form action={addCommunication.bind(null, id)} className="profile-form crm-form">
+                <div className="form-row">
+                  <label>
+                    Direction
+                    <select name="direction" defaultValue="outbound">
+                      <option value="outbound">Outbound</option>
+                      <option value="inbound">Inbound</option>
+                    </select>
+                  </label>
+                  <label>
+                    Channel
+                    <select name="channel" defaultValue="email">
+                      <option value="email">Email</option>
+                      <option value="phone">Phone</option>
+                      <option value="whatsapp">WhatsApp</option>
+                      <option value="meeting">Meeting</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </label>
+                </div>
+                <label>
+                  Summary *
+                  <input
+                    name="summary"
+                    required
+                    maxLength={300}
+                    placeholder="e.g. Sent intro deck"
+                  />
+                </label>
+                <label>
+                  Details
+                  <textarea name="body" maxLength={10000} rows={3} />
+                </label>
+                <label>
+                  Date <input name="occurred_at" type="date" />
+                </label>
+                <button className="outline-button" type="submit">
+                  Log communication
+                </button>
+              </form>
+            </div>
+
+            <div className="growth-panel">
+              <div className="kicker">NOTES</div>
+              <h2>Working notes</h2>
+              {notes.length ? (
+                <div className="timeline">
+                  {notes.map((note) => (
+                    <div key={note.id}>
+                      <span className="timeline-dot" />
+                      <p>
+                        {note.body}
+                        <small>{new Date(note.created_at).toLocaleString('en-GB')}</small>
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="muted">No notes yet.</p>
+              )}
+              <form action={addNote.bind(null, id)} className="profile-form crm-form">
+                <label>
+                  Note
+                  <textarea name="body" required maxLength={5000} rows={3} />
+                </label>
+                <button className="outline-button" type="submit">
+                  Add note
+                </button>
+              </form>
+            </div>
+
+            <div className="growth-panel">
+              <div className="kicker">OPPORTUNITIES</div>
+              <h2>Deals in motion</h2>
+              {opportunities.length ? (
+                <div className="crm-opportunities">
+                  {opportunities.map((opportunity) => (
+                    <div key={opportunity.id} className="crm-opportunity">
+                      <div className="crm-opportunity-head">
+                        <b>{opportunity.name}</b>
+                        <span className="badge">{opportunity.stage}</span>
+                      </div>
+                      <small>
+                        {opportunity.service ? `${opportunity.service} · ` : ''}
+                        {opportunity.budget_min != null || opportunity.budget_max != null
+                          ? `${opportunity.currency} ${opportunity.budget_min ?? 0}–${opportunity.budget_max ?? '—'} (indicative) · `
+                          : ''}
+                        probability {opportunity.probability}%
+                        {opportunity.expected_close
+                          ? ` · target ${opportunity.expected_close}`
+                          : ''}
+                      </small>
+                      {opportunity.notes ? <p>{opportunity.notes}</p> : null}
+                      <form
+                        action={setOpportunityStage.bind(null, opportunity.id, id)}
+                        className="stage-form"
+                      >
+                        <select name="stage" defaultValue={opportunity.stage}>
+                          {[
+                            'lead',
+                            'qualified',
+                            'discovery',
+                            'proposal',
+                            'negotiation',
+                            'won',
+                            'lost',
+                          ].map((stage) => (
+                            <option key={stage} value={stage}>
+                              {stage}
+                            </option>
+                          ))}
+                        </select>
+                        <button className="outline-button" type="submit">
+                          Update
+                        </button>
+                      </form>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="muted">No opportunities yet.</p>
+              )}
+              <form action={addOpportunity.bind(null, id)} className="profile-form crm-form">
+                <label>
+                  Opportunity name *
+                  <input
+                    name="name"
+                    required
+                    maxLength={200}
+                    placeholder="e.g. Website rebuild for Q1"
+                  />
+                </label>
+                <div className="form-row">
+                  <label>
+                    Service
+                    <input name="service" maxLength={60} placeholder="web-development" />
+                  </label>
+                  <label>
+                    Currency
+                    <input name="currency" maxLength={3} defaultValue="USD" />
+                  </label>
+                </div>
+                <div className="form-row">
+                  <label>
+                    Budget min
+                    <input name="budget_min" inputMode="decimal" placeholder="2500" />
+                  </label>
+                  <label>
+                    Budget max
+                    <input name="budget_max" inputMode="decimal" placeholder="6000" />
+                  </label>
+                </div>
+                <label>
+                  Probability{' '}
+                  <input name="probability" type="number" min={0} max={100} defaultValue={20} />
+                </label>
+                <label>
+                  Target close
+                  <input name="expected_close" type="date" />
+                </label>
+                <label>
+                  Notes
+                  <input name="notes" maxLength={4000} />
+                </label>
+                <button className="outline-button" type="submit">
+                  Add opportunity
+                </button>
+              </form>
+            </div>
+
+            <div className="growth-panel crm-panel-wide">
+              <div className="kicker">PROPOSALS</div>
+              <h2>Proposals from this relationship</h2>
+              {proposals.length ? (
+                <div className="crm-proposals">
+                  {proposals.map((proposal) => (
+                    <div key={proposal.id} className="crm-opportunity">
+                      <div className="crm-opportunity-head">
+                        <b>{proposal.title}</b>
+                        <span className="badge">
+                          {proposal.status} · v{proposal.version}
+                        </span>
+                      </div>
+                      <small>
+                        {proposal.service ? `${proposal.service} · ` : ''}
+                        {proposal.budget_min != null || proposal.budget_max != null
+                          ? `${proposal.currency} ${proposal.budget_min ?? 0}–${proposal.budget_max ?? '—'} (indicative range, not a fixed quote) · `
+                          : ''}
+                        {proposal.valid_until
+                          ? `valid until ${proposal.valid_until}`
+                          : 'no expiry set'}
+                      </small>
+                      {proposal.scope ? (
+                        <details>
+                          <summary>Scope, deliverables & assumptions</summary>
+                          {proposal.scope ? (
+                            <>
+                              <b>Scope</b>
+                              <p>{proposal.scope}</p>
+                            </>
+                          ) : null}
+                          {proposal.deliverables ? (
+                            <>
+                              <b>Deliverables</b>
+                              <p>{proposal.deliverables}</p>
+                            </>
+                          ) : null}
+                          {proposal.assumptions ? (
+                            <>
+                              <b>Assumptions</b>
+                              <p>{proposal.assumptions}</p>
+                            </>
+                          ) : null}
+                        </details>
+                      ) : null}
+                      <div className="crm-proposal-actions">
+                        <form
+                          action={setProposalStatus.bind(null, proposal.id, id)}
+                          className="stage-form"
+                        >
+                          <select name="status" defaultValue={proposal.status}>
+                            {['draft', 'sent', 'accepted', 'declined', 'expired'].map((status) => (
+                              <option key={status} value={status}>
+                                {status}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            name="revision"
+                            maxLength={2000}
+                            placeholder="Revision note (optional)"
+                          />
+                          <button className="outline-button" type="submit">
+                            Update
+                          </button>
+                        </form>
+                        {proposal.status === 'accepted' && (
+                          <form action={createProjectFromProposal.bind(null, proposal.id, id)}>
+                            <button className="gold-button" type="submit">
+                              Create delivery project →
+                            </button>
+                          </form>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="muted">No proposals yet.</p>
+              )}
+              <form action={addProposal.bind(null, id)} className="profile-form crm-form">
+                <label>
+                  Proposal title *
+                  <input
+                    name="title"
+                    required
+                    maxLength={200}
+                    placeholder="e.g. KERIFEM × … — Website &amp; brand refresh"
+                  />
+                </label>
+                <div className="form-row">
+                  <label>
+                    Service
+                    <input name="service" maxLength={60} />
+                  </label>
+                  <label>
+                    Currency
+                    <input name="currency" maxLength={3} defaultValue="USD" />
+                  </label>
+                </div>
+                <div className="form-row">
+                  <label>
+                    Budget min
+                    <input name="budget_min" inputMode="decimal" />
+                  </label>
+                  <label>
+                    Budget max
+                    <input name="budget_max" inputMode="decimal" />
+                  </label>
+                </div>
+                <label>
+                  Scope
+                  <textarea name="scope" maxLength={10000} rows={3} />
+                </label>
+                <label>
+                  Deliverables
+                  <textarea name="deliverables" maxLength={10000} rows={3} />
+                </label>
+                <label>
+                  Assumptions & exclusions
+                  <textarea name="assumptions" maxLength={10000} rows={3} />
+                </label>
+                <label>
+                  Valid until
+                  <input name="valid_until" type="date" />
+                </label>
+                {opportunities.length > 0 && (
+                  <label>
+                    Link to opportunity
+                    <select name="opportunity_id" defaultValue="">
+                      <option value="">— none —</option>
+                      {opportunities.map((opportunity) => (
+                        <option key={opportunity.id} value={opportunity.id}>
+                          {opportunity.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <button className="outline-button" type="submit">
+                  Draft proposal
+                </button>
+              </form>
+            </div>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

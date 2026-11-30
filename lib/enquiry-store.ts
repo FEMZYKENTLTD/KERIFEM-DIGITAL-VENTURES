@@ -53,6 +53,11 @@ export function enquiryStore(query: string, init: RequestInit = {}) {
   return enquiryApi(`enquiries${query}`, init);
 }
 
+/** Generic REST access to other tables in the same store; additive, same config. */
+export function restStore(path: string, init: RequestInit = {}) {
+  return enquiryApi(path, init);
+}
+
 export async function enquiryMetrics() {
   const response = await enquiryApi('rpc/enquiry_metrics');
   return (await response.json()) as {

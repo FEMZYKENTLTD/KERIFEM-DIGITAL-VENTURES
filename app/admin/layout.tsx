@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import {
   ArrowUpRight,
+  BarChart3,
   Home,
   Inbox,
   LayoutDashboard,
@@ -31,8 +32,31 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     <div className="admin-wrap">
       <header className="admin-shellbar">
         <Link href={isOwner ? '/admin' : '/'} className="admin-shellbrand">
-          <span className="admin-shellmark">
-            K<span>.</span>
+          <span className="admin-shellmark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" focusable="false">
+              <circle
+                cx="12"
+                cy="12"
+                r="9"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                opacity="0.85"
+              />
+              <circle
+                cx="12"
+                cy="12"
+                r="4.5"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                opacity="0.85"
+              />
+              <path
+                d="M12 3v4M12 17v4M3 12h4M17 12h4"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                opacity="0.85"
+              />
+            </svg>
           </span>
           <span>
             KERIFEM <small>OWNER WORKSPACE</small>
@@ -46,6 +70,9 @@ export default async function AdminLayout({ children }: { children: ReactNode })
               </Link>
               <Link href="/admin/enquiries">
                 <Inbox size={16} /> Enquiries
+              </Link>
+              <Link href="/admin/analytics">
+                <BarChart3 size={16} /> Analytics
               </Link>
               <Link href="/admin/growth-os" className="admin-growth-link">
                 <Sparkles size={16} /> GrowthOS <ArrowUpRight size={14} />

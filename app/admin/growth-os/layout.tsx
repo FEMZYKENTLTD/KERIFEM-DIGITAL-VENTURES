@@ -4,6 +4,8 @@ import {
   ArrowLeft,
   BarChart3,
   ContactRound,
+  FileText,
+  HardHat,
   LayoutDashboard,
   ListTodo,
   Search,
@@ -23,6 +25,8 @@ export default async function GrowthLayout({ children }: { children: React.React
     ['/admin/growth-os/prospects', 'Prospects', ContactRound],
     ['/admin/growth-os/discovery', 'Company discovery', Search],
     ['/admin/growth-os/pipeline', 'Pipeline', Workflow],
+    ['/admin/growth-os/proposals', 'Proposals', FileText],
+    ['/admin/growth-os/projects', 'Projects', HardHat],
     ['/admin/growth-os/tasks', 'Follow-up tasks', ListTodo],
     ['/admin/growth-os/campaigns', 'Campaigns', Megaphone],
     ['/admin/growth-os/analytics', 'Analytics', BarChart3],
@@ -32,8 +36,31 @@ export default async function GrowthLayout({ children }: { children: React.React
     <div className="growth-shell">
       <aside className="growth-sidebar">
         <Link href="/admin/growth-os" className="growth-brand">
-          <span className="brand-mark">
-            K<span>.</span>
+          <span className="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" focusable="false">
+              <circle
+                cx="12"
+                cy="12"
+                r="9"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                opacity="0.85"
+              />
+              <circle
+                cx="12"
+                cy="12"
+                r="4.5"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                opacity="0.85"
+              />
+              <path
+                d="M12 3v4M12 17v4M3 12h4M17 12h4"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                opacity="0.85"
+              />
+            </svg>
           </span>
           <span>
             KERIFEM <b>GrowthOS</b>

@@ -3,6 +3,16 @@ import { requireOwner } from '@/lib/admin-auth';
 import { stages } from '@/lib/growthos';
 export default async function AnalyticsPage() {
   const db = await requireOwner();
+  const { data: attribution, error: attributionError } = await db
+    .from('growth_campaign_attribution')
+    .select('*')
+    .limit(25);
+  const attributionRows = (attribution || []) as Array<{
+    campaign: string;
+    enquiries: number;
+    first_enquiry_at: string | null;
+    last_enquiry_at: string | null;
+  }>;
   const results = await Promise.all(
     stages.map(async ([key, label]) => {
       const { count, error } = await db
@@ -52,12 +62,49 @@ export default async function AnalyticsPage() {
           ))}
         </div>
       </section>
+      <section className="growth-panel analytics-panel">
+        <div className="panel-heading">
+          <div>
+            <div className="kicker">CAMPAIGN ATTRIBUTION</div>
+            <h2>Enquiries by campaign</h2>
+            <p>
+              Computed live from enquiry attribution data (first-touch UTM). No counters are
+              maintained by hand. Untagged enquiries are bucketed separately.
+            </p>
+          </div>
+        </div>
+        {attributionError ? (
+          <div className="alert">
+            Campaign attribution is unavailable. Check the lifecycle migration.
+          </div>
+        ) : attributionRows.length ? (
+          <div className="analytics-list">
+            {attributionRows.map((row) => (
+              <div key={row.campaign}>
+                <span>{row.campaign}</span>
+                <div className="bar-track">
+                  <div
+                    style={{
+                      width: `${attributionRows[0].enquiries ? (row.enquiries / attributionRows[0].enquiries) * 100 : 0}%`,
+                    }}
+                  />
+                </div>
+                <b>{row.enquiries}</b>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="muted">
+            No attributable enquiries yet. Tag campaign links with UTM parameters to populate this.
+          </p>
+        )}
+      </section>
       <div className="safety-banner">
         <div>
           <b>More insight requires more data</b>
           <p>
-            Email delivery, replies, conversion rates and revenue are not tracked in this
-            foundation.
+            Email delivery and revenue are not tracked yet. Site traffic, sessions and conversions
+            live under <Link href="/admin/analytics">Owner dashboard → Analytics</Link>.
           </p>
         </div>
       </div>
