@@ -1,3 +1,13 @@
+**STATUS UPDATE (2026-12-01): SUPERSEDED BY IMPLEMENTATION.** This proposal is now implemented in PR #35:
+private bucket `growth-os-documents` (10 MB cap, MIME allow-list, no storage policies — bytes only
+behind owner-checked short-lived signed URLs), `growth_documents` metadata with entity links
+(prospect/project) and categories, soft delete + `growth_document_events` audit history, admin UI
+panels on prospect and project pages. The additive migration
+`supabase/migrations/20261201000003_document_management.sql` is READY but NOT applied
+(owner approval required, including bucket creation). See `docs/acceptance-matrix-2026-12-01.md` items A3/D.
+
+---
+
 # Proposal — GrowthOS document management (needs owner approval)
 
 _Status: PROPOSAL ONLY. Nothing here has been applied. Awaiting owner decisions on storage, scope and cost._

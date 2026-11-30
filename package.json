@@ -28,7 +28,8 @@
     "test:website-research": "tsx scripts/website-research-check.ts",
     "test:analytics": "tsx scripts/analytics-check.ts",
     "test:e2e": "node scripts/e2e/full-workflow-check.mjs",
-    "test:intelligence": "tsx scripts/intelligence-check.ts"
+    "test:intelligence": "tsx scripts/intelligence-check.ts",
+    "test:integration": "node scripts/integration/real-preview-check.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "4.1.3",

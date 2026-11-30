@@ -1,3 +1,13 @@
+**STATUS UPDATE (2026-12-01): SUPERSEDED BY IMPLEMENTATION.** This proposal is now implemented in PR #35:
+extended `growth_tasks` (assignee/priority/closed_at), append-only assignment history, in-app
+notifications with read/unread state, a singleton preferences record (email digest permanently
+off until separately approved), activity records in `growth_activity`, a notifications inbox at
+`/admin/growth-os/notifications`, and a header unread badge. The additive migration
+`supabase/migrations/20261201000002_task_assignment_notifications.sql` is READY but NOT applied
+(owner approval required). See `docs/acceptance-matrix-2026-12-01.md` items A2/D.
+
+---
+
 # Proposal — GrowthOS task assignment & notifications (needs owner approval)
 
 _Status: PROPOSAL ONLY. Nothing here has been applied. Awaiting owner decision before any migration, code or message channel is created._

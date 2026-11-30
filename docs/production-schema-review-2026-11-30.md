@@ -126,3 +126,11 @@ Then mark the two migrations reverted in migration history (dashboard → Databa
 - The 16 new relations are correctly created, indexed, RLS-enabled, and empty of lifecycle data (analytics will populate after PR #35 is merged and the site serves traffic).
 - **One real exposure:** anonymous read access to `growth_campaign_attribution` (Finding A). Minimal, additive fix available; **held for owner approval — not applied.**
 - **Two verification gaps:** backup configuration (dashboard-only) and rollback rehearsal (owner decision). Both called out above.
+
+## 8. Addendum — 2026-12-01 (read-only probes; nothing applied)
+
+- **View `growth_campaign_attribution`:** `reloptions = security_invoker=true` (the lifecycle migration already set it). Grants are nevertheless `anon`/`authenticated`/`service_role`/`postgres` FULL CRUD. Any non-privileged read errors `42501` (permission denied for table `enquiries`) — no business aggregates leak; the PUBLIC grant is still wider than intended. Fix prepared (not applied, Finding A): `supabase/migrations/20261201000001_attribution_view_service_role.sql` + the admin readers were moved to the service role (`lib/growth/attribution.ts`).
+- **Finding B confirmed on live DB:** lifecycle tables have RLS + zero policies ⇒ owner-JWT reads succeed but return **zero rows**. Admin GrowthOS analytics/projects counts therefore render as not-measured/empty for the owner. Fix prepared (not applied): `supabase/migrations/20261201000004_growthos_lifecycle_owner_policies.sql` (owner policies on the 13 lifecycle tables + revoke anon).
+- **Finding A fix is NOT `security_invoker` alone** — grants must also go, hence the combined migration.
+- Migration history re-verified 2026-12-01: still 17 applied, none failed; enquiries 4 (2 active); all lifecycle tables 0 rows.
+- See `docs/production-recovery-2026-12-01.md` for service health, integrity probes, and why backups cannot be claimed here.

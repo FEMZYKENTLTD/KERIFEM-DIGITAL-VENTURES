@@ -1,9 +1,19 @@
 # CTO mandate handover — 2026-11-30
 
-> **Update (later same day):** the owner expanded the mandate (P1–P6). Current, honest
-> statuses live in `docs/completion-matrix-2026-11-30.md`; production-schema findings in
-> `docs/production-schema-review-2026-11-30.md`; P5 proposals in `docs/proposed-*.md`.
-> Where this file and the matrix disagree, the matrix wins.
+> **Update (2026-12-01):** the 7-item release-readiness directive is executed as far as
+> possible without owner approval. Current, authoritative statuses:
+> `docs/acceptance-matrix-2026-12-01.md` (supersedes the 2026-11-30 matrix) ·
+> `docs/qa-2026-12-01.md` (real-browser QA) · `docs/integration-testing.md` (mocked vs REAL,
+> real suite blocked: HTTP 402 branching unavailable) · `docs/production-recovery-2026-12-01.md`
+> (evidence-backed, NO backup claims). Four additive migrations are prepared but **not
+> applied** — `supabase/migrations/20261201000001` attribution service-role hardening,
+> `…000002` task assignment + in-app notifications, `…000003` private document management,
+> `…000004` lifecycle owner policies (owner JWT currently sees 0 rows, silently — Finding B).
+> E2E suite is now 111 checks (was 86), 0 failures, mocked. Nothing was merged, deployed,
+> emailed or applied to production. The live enquiry test remains un-run by design.
+
+> **Update (later on 2026-11-30):** the owner expanded the mandate (P1–P6); see the 2026-12-01
+> banner above for current truth (it supersedes this one).
 
 Scope of this change wave: first-party analytics, admin command-centre hero rebuild,
 GrowthOS CRM/delivery lifecycle (data layer + owner UI). Companion doc: `docs/analytics.md`.
@@ -37,8 +47,9 @@ New relations: `site_analytics_events`, `site_analytics_sessions`, `growth_conta
 `growth_opportunities`, `growth_communications`, `growth_notes`, `growth_tags`,
 `growth_prospect_tags`, `growth_proposals`, `growth_proposal_revisions`, `growth_projects`,
 `growth_milestones`, `growth_project_tasks`, `growth_onboarding_checklist`,
-`growth_retention_reviews`, view `growth_campaign_attribution` (**not** security_invoker — see Finding A in
-`docs/production-schema-review-2026-11-30.md`; fix proposed, held for owner approval),
+`growth_retention_reviews`, view `growth_campaign_attribution` (verified 2026-12-01 via connector: `security_invoker=true`,
+but granted to anon/authenticated — Finding A in `docs/production-schema-review-2026-11-30.md`;
+fix prepared, held for owner approval),
 function `purge_site_analytics(interval)`.
 
 All new tables have RLS enabled and no public/anon policies — owner reads/writes go
