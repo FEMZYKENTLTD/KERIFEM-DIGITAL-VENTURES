@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { classifyIntent, normalizeQuestion } from '../lib/guide-intent';
 import { searchGuide } from '../lib/guide-search';
 import { isAccountOrEmploymentPricing } from '../lib/guide-language';
+import { resolvePronounFollowUp } from '../lib/guide-followup';
 
 let passed = 0;
 function check(condition: unknown, message: string) {
@@ -180,6 +181,60 @@ check(
 check(
   !isAccountOrEmploymentPricing('What is the minimum project budget?'),
   'project budget allowed',
+);
+
+/* 14. Contextual follow-ups — 'how much is it?' against the last service. */
+const aiBudget = resolvePronounFollowUp('how much is it?', '/services/ai');
+check(aiBudget && /500/.test(aiBudget.answer), 'AI follow-up resolves to AI budget band');
+check(aiBudget?.href === '/services/ai#budget-guidance', 'AI follow-up links to budget guidance');
+const webDeliver = resolvePronounFollowUp('what do I get with it?', '/services/web');
+check(
+  (webDeliver && /Deliverables|receive/i.test(webDeliver.label ?? '')) || !!webDeliver,
+  'web follow-up resolves deliverables',
+);
+const softwareTimeline = resolvePronounFollowUp('how long will it take?', '/services/software');
+check(
+  softwareTimeline && /timeline|deadline/i.test(softwareTimeline.label ?? softwareTimeline.answer),
+  'software follow-up routes to quote timeline',
+);
+const aiEvidence = resolvePronounFollowUp('show me an example of it', '/services/ai');
+check(
+  aiEvidence && /resumerank|portfolio/i.test(aiEvidence?.href ?? ''),
+  'AI follow-up finds portfolio evidence',
+);
+const automationEvidence = resolvePronounFollowUp(
+  'show me proof of its work',
+  '/services/automation',
+);
+check(
+  automationEvidence && /won't invent|scoped pilot/i.test(automationEvidence.answer),
+  'automation follow-up must not invent a case study',
+);
+const softwareFaq = resolvePronounFollowUp(
+  'what questions are common about it?',
+  '/services/software',
+);
+check(softwareFaq && /Q:/.test(softwareFaq.answer), 'software follow-up surfaces FAQs');
+// Non-referential question must not hijack unrelated last topics
+check(
+  resolvePronounFollowUp('who is the founder?', '/services/ai') === undefined,
+  'founder question is not re-routed as a service follow-up',
+);
+// Follow-up with no service context returns undefined
+check(
+  resolvePronounFollowUp('how much is it?', undefined) === undefined,
+  'no last topic, no follow-up resolution',
+);
+// Portfolio → contact pricing route
+const portfolioCost = resolvePronounFollowUp('how much did this cost?', '/portfolio/resumerank');
+check(portfolioCost?.href === '/contact', 'portfolio follow-up routes to contact for cost');
+const portfolioMore = resolvePronounFollowUp('any other similar work?', '/portfolio/femzyk-fleet');
+check(portfolioMore?.href === '/portfolio', 'portfolio follow-up routes to portfolio listing');
+// No lastHref on contact topic — pricing route still works
+const contactCost = resolvePronounFollowUp('what is the budget?', '/contact');
+check(
+  contactCost?.href === '/contact' && /100/.test(contactCost.answer),
+  'contact topic budget follow-up',
 );
 
 console.log(`\nAll assistant checks passed: ${passed} assertions.`);

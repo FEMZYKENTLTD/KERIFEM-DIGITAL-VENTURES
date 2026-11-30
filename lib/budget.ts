@@ -87,9 +87,9 @@ export function budgetDetail(value?: string | null) {
 export function serviceBudgetNote(serviceLabel?: string) {
   const label = (serviceLabel ?? '').toLowerCase();
   if (/artificial intelligence|ai integration|ai/.test(label))
-    return 'AI integration is usually scoped from $500 upward — model usage costs, evaluation and human-review workflows add up. $100–$249 rarely covers more than a small proof of concept.';
+    return 'AI integration typically spans $500–$10,000+ — model usage costs, evaluation and human-review workflows add up. $100–$249 rarely covers more than a small proof of concept.';
   if (/api|automation/.test(label))
-    return 'Automation and API work typically starts around $250–$500. Multi-system syncs with retries and duplicate-event handling usually sit in the Professional band or above.';
+    return 'Automation and API engagements typically span $500–$10,000+. Multi-system syncs with retries and duplicate-event handling sit at the upper end of the range.';
   if (/software/.test(label))
     return 'Custom software and internal systems are rarely entry-level. Most engagements land in the Advanced or Enterprise band, depending on scope and integrations.';
   if (/web/.test(label))

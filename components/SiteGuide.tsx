@@ -9,6 +9,7 @@ import { searchGuide, type GuideResult } from '@/lib/guide-search';
 import { serviceDetails } from '@/lib/service-details';
 import { services } from '@/lib/services';
 import { isAccountOrEmploymentPricing } from '@/lib/guide-language';
+import { resolvePronounFollowUp } from '@/lib/guide-followup';
 
 const serviceAliases = {
   software: 'desktop application internal tool approvals spreadsheet permissions',
@@ -101,6 +102,10 @@ export default function SiteGuide() {
       };
     }
     if (serviceContextual) return serviceContextual;
+
+    // 1.5) Contextual follow-up — "how much is it?" against the last service/topic.
+    const followUp = resolvePronounFollowUp(query, lastTopic?.href);
+    if (followUp) return followUp;
 
     // 2) BM25 knowledge search over published content.
     const [primary, ...related] = searchGuide(query, 3);

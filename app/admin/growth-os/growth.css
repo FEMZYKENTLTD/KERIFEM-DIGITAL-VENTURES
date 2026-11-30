@@ -1434,3 +1434,81 @@ body:has(.growth-shell) {
   color: #9fc2ff;
   border: 1px solid rgba(52, 120, 255, 0.4);
 }
+
+.proposal-draft {
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  border-radius: 12px;
+}
+
+/* --- GrowthOS motion layer: calm, professional transitions ------------------ */
+.growth-sidebar nav a,
+.side-bottom > a,
+.gold-button,
+.outline-button,
+.panel-heading a,
+.external-link,
+.prospect-list > a {
+  transition:
+    background 0.22s ease,
+    color 0.22s ease,
+    border-color 0.22s ease,
+    transform 0.22s ease,
+    box-shadow 0.22s ease;
+}
+.prospect-list > a:hover {
+  background: #1b1b16;
+}
+.prospect-list > a:hover > svg {
+  transform: translateX(4px);
+}
+.prospect-list > a > svg {
+  transition: transform 0.22s ease;
+}
+.gold-button:hover {
+  transform: translateY(-1px);
+}
+.outline-button:hover {
+  transform: translateY(-1px);
+}
+.growth-content > * {
+  animation: growth-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.growth-content > *:nth-child(2) {
+  animation-delay: 0.06s;
+}
+.growth-content > *:nth-child(3) {
+  animation-delay: 0.12s;
+}
+.growth-content > *:nth-child(4) {
+  animation-delay: 0.18s;
+}
+.growth-content > *:nth-child(n + 5) {
+  animation-delay: 0.24s;
+}
+@keyframes growth-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .growth-sidebar nav a,
+  .side-bottom > a,
+  .gold-button,
+  .outline-button,
+  .panel-heading a,
+  .external-link,
+  .prospect-list > a,
+  .prospect-list > a > svg {
+    transition: none !important;
+  }
+  .growth-content > * {
+    animation: none !important;
+  }
+}

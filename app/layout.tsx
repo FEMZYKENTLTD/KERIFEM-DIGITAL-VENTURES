@@ -6,6 +6,7 @@ import Attribution from '@/components/Attribution';
 import SiteTelemetry from '@/components/SiteTelemetry';
 import SiteGuide from '@/components/SiteGuide';
 import JsonLd from '@/components/seo/JsonLd';
+import Reveal from '@/components/Reveal';
 import { pageMetadata } from '@/lib/metadata';
 import { BRAND, CONTACT, INDEXABLE, SITE_URL } from '@/lib/site';
 
@@ -49,6 +50,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <CorporateNav />
         <main id="main">{children}</main>
         <CorporateFooter />
+        <Reveal />
         <SiteGuide />
         <JsonLd
           data={{
