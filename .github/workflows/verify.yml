@@ -25,6 +25,7 @@ jobs:
       - run: npm run test:assistant
       - run: npm run test:dedupe
       - run: npm run test:analytics
+      - run: npm run test:intelligence
       - run: npm run test:qualify
       - run: npm run test:free-analysis
       - run: npm run test:osm-import

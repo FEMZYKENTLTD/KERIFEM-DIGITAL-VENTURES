@@ -69,7 +69,7 @@ export default async function ProposalsPage({
             return (
               <Link
                 key={proposal.id}
-                href={`/admin/growth-os/prospects/${proposal.prospect_id}`}
+                href={`/admin/growth-os/proposals/${proposal.id}`}
                 className="project-card"
               >
                 <div className="crm-opportunity-head">
@@ -87,7 +87,7 @@ export default async function ProposalsPage({
                   {proposal.valid_until ? `valid until ${proposal.valid_until}` : 'no expiry'}
                 </small>
                 <span className="project-progress-label">
-                  Manage on prospect page <ArrowRight size={13} aria-hidden="true" />
+                  View detail & revision history <ArrowRight size={13} aria-hidden="true" />
                 </span>
               </Link>
             );

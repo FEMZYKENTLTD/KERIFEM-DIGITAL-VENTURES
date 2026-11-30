@@ -391,6 +391,14 @@ try {
     `location=${accept.location} status=${accept.status}`,
   );
   ok(mock.tables.growth_proposal_revisions.length >= 2, 'revision history recorded');
+  const proposalDetail = await getOwner(`/admin/growth-os/proposals/${proposal.id}`);
+  const proposalDetailHtml = await proposalDetail.text();
+  ok(proposalDetail.status === 200, 'proposal detail page renders');
+  ok(/Revision history/.test(proposalDetailHtml), 'revision history UI renders on proposal detail');
+  const proposalPrint = await getOwner(`/admin/growth-os/proposals/${proposal.id}/print`);
+  const proposalPrintHtml = await proposalPrint.text();
+  ok(proposalPrint.status === 200, 'printable proposal renders');
+  ok(/print-sheet/.test(proposalPrintHtml), 'printable proposal document is print-styled');
 
   console.log('\n— 9. Accepted proposal → delivery project —');
   afterDraft = await getOwner(`/admin/growth-os/prospects/${prospectId}`);
@@ -490,6 +498,14 @@ try {
     /e2e_launch/.test(growthHtml),
     'campaign attribution view surfaces e2e_launch from real enquiry records',
   );
+  ok(/DETERMINISTIC ANALYSIS/.test(growthHtml), 'deterministic campaign analysis panel renders');
+  ok(/BUSINESS PERFORMANCE SUMMARY/.test(growthHtml), 'business performance summary panel renders');
+  const tasksPageE2E = await getOwner('/admin/growth-os/tasks');
+  const tasksHtmlE2E = await tasksPageE2E.text();
+  ok(
+    /RECOMMENDED NEXT ACTIONS/.test(tasksHtmlE2E),
+    'tasks page renders recommended next actions panel',
+  );
   const dashboard = await getOwner('/admin');
   const dashboardHtml = await dashboard.text();
   ok(dashboard.status === 200, 'owner dashboard renders');
@@ -509,10 +525,26 @@ try {
     ['/admin/growth-os/tasks', 'tasks'],
     ['/admin/growth-os/campaigns', 'campaigns'],
     ['/admin/growth-os/discovery', 'discovery'],
+    ['/admin/growth-os/settings', 'settings'],
   ]) {
     const res = path.startsWith('/admin') ? await getOwner(path) : await get(path);
     ok(res.status === 200, `${label} returns 200`);
   }
+  const settings = await getOwner('/admin/growth-os/settings');
+  const settingsHtml = await settings.text();
+  ok(/Integration health/.test(settingsHtml), 'settings renders integration health panel');
+  const csv = await getOwner('/admin/export/business-summary');
+  const csvText = await csv.text();
+  ok(
+    csv.status === 200 && /text\/csv/.test(csv.headers.get('content-type') ?? ''),
+    'business summary CSV exports (owner-only)',
+  );
+  ok(
+    /KERIFEM DIGITAL VENTURES/.test(csvText) && /Campaign/.test(csvText),
+    'CSV contains summary and attribution rows',
+  );
+  const anonymousCsv = await get('/admin/export/business-summary');
+  ok(anonymousCsv.status === 401, 'anonymous CSV export is rejected');
 } catch (error) {
   failures += 1;
   console.error('\nE2E harness error:', error);

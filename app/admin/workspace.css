@@ -1515,3 +1515,104 @@ body:has(.admin-wrap) #main {
   font-weight: 700;
   cursor: pointer;
 }
+/* --- Printable documents (owner-only; browser print → Save as PDF) --- */
+@media print {
+  .admin-shellbar,
+  .admin-eyebrow,
+  .print-hidden,
+  .admin-primary-action,
+  .outline-button,
+  .gold-button,
+  .growth-sidebar,
+  .growth-top {
+    display: none !important;
+  }
+  .growth-shell,
+  .growth-main {
+    display: block !important;
+    background: #fff !important;
+  }
+  .admin-wrap,
+  .admin-shell-content {
+    background: #fff !important;
+    color: #111 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .print-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    max-width: none !important;
+  }
+}
+.print-sheet {
+  background: #fdfcf9;
+  color: #16181d;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 28px 32px;
+  border: 1px solid #e6e2d8;
+  border-radius: 14px;
+  line-height: 1.55;
+}
+.print-sheet h1,
+.print-sheet h2,
+.print-sheet h3 {
+  color: #16181d;
+  margin: 0;
+}
+.print-sheet h2 {
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-bottom: 2px solid #c9a227;
+  padding-bottom: 6px;
+  margin-top: 22px;
+}
+.print-sheet .print-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 28px;
+  font-size: 0.9rem;
+  color: #3f4350;
+  margin-top: 10px;
+}
+.print-sheet ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+.print-status-line {
+  margin-top: 18px;
+  padding: 10px 14px;
+  border: 1px dashed #c9a227;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  color: #4a3c07;
+  background: #fffbe8;
+}
+.print-footer {
+  margin-top: 28px;
+  border-top: 1px solid #e6e2d8;
+  padding-top: 10px;
+  font-size: 0.82rem;
+  color: #5a5e6a;
+}
+.completion-stats {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.completion-stats li {
+  border: 1px solid var(--growth-border, rgba(120, 160, 220, 0.2));
+  border-radius: 10px;
+  padding: 10px 14px;
+  min-width: 150px;
+}
+.completion-stats b {
+  display: block;
+  font-size: 1.15rem;
+}

@@ -1,6 +1,11 @@
 import Link from 'next/link';
 import { requireOwner } from '@/lib/admin-auth';
 import { stages } from '@/lib/growthos';
+import {
+  analyzeCampaignPerformance,
+  buildBusinessPerformanceSummary,
+  INTELLIGENCE_DISCLAIMER,
+} from '@/lib/growth/intelligence';
 export default async function AnalyticsPage() {
   const db = await requireOwner();
   const { data: attribution, error: attributionError } = await db
@@ -13,6 +18,50 @@ export default async function AnalyticsPage() {
     first_enquiry_at: string | null;
     last_enquiry_at: string | null;
   }>;
+  const fourteenDaysOut = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
+  const num = (r: { count: number | null; error: unknown }): number | null =>
+    r.error ? null : (r.count ?? 0);
+  const [enquiriesCount, sentCount, acceptedCount, activeCount, completedCount, retentionCount] =
+    await Promise.all([
+      db.from('enquiries').select('*', { count: 'exact', head: true }).is('deleted_at', null),
+      db.from('growth_proposals').select('*', { count: 'exact', head: true }).eq('status', 'sent'),
+      db
+        .from('growth_proposals')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'accepted'),
+      db
+        .from('growth_projects')
+        .select('*', { count: 'exact', head: true })
+        .in('status', ['planning', 'active', 'on_hold']),
+      db
+        .from('growth_projects')
+        .select('*', { count: 'exact', head: true })
+        .in('status', ['delivered', 'closed']),
+      db
+        .from('growth_retention_reviews')
+        .select('*', { count: 'exact', head: true })
+        .lte('review_on', fourteenDaysOut),
+    ]);
+  const enquiriesTotal = num(enquiriesCount);
+  const proposalsSent = num(sentCount);
+  const proposalsAccepted = num(acceptedCount);
+  const activeProjects = num(activeCount);
+  const completedProjects = num(completedCount);
+  const retentionReviewsDue = num(retentionCount);
+  const analysis = analyzeCampaignPerformance(attributionRows);
+  const summary = buildBusinessPerformanceSummary({
+    periodLabel: 'all recorded time',
+    enquiries: enquiriesTotal,
+    proposalsSent,
+    proposalsAccepted,
+    activeProjects,
+    completedProjects,
+    retentionReviewsDue,
+    website: null,
+    pipelineValue: null,
+  });
   const results = await Promise.all(
     stages.map(async ([key, label]) => {
       const { count, error } = await db
@@ -96,6 +145,62 @@ export default async function AnalyticsPage() {
         ) : (
           <p className="muted">
             No attributable enquiries yet. Tag campaign links with UTM parameters to populate this.
+          </p>
+        )}
+      </section>
+      <section className="growth-panel analytics-panel">
+        <div className="panel-heading">
+          <div>
+            <div className="kicker">DETERMINISTIC ANALYSIS</div>
+            <h2>What the recorded attribution data says</h2>
+            <p>
+              Computed from the figures above — no model, no estimates. UTM attribution shows
+              association, not causation.
+            </p>
+          </div>
+        </div>
+        <ul className="intel-list">
+          {analysis.insights.map((insight) => (
+            <li key={insight.title} data-tone={insight.tone}>
+              <div className="intel-head">
+                <b>{insight.title}</b>
+                <span className="badge">{insight.confidence} confidence</span>
+              </div>
+              <p>{insight.detail}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className="growth-panel analytics-panel">
+        <div className="panel-heading">
+          <div>
+            <div className="kicker">BUSINESS PERFORMANCE SUMMARY</div>
+            <h2>Recorded performance at a glance</h2>
+            <p>{INTELLIGENCE_DISCLAIMER}</p>
+          </div>
+        </div>
+        <p className="intel-headline">
+          <b>{summary.headline}</b> <span className="badge">{summary.confidence} confidence</span>
+        </p>
+        <ul className="intel-list">
+          {summary.lines.map((line) => (
+            <li key={line.heading} data-tone="neutral">
+              <div className="intel-head">
+                <b>{line.heading}</b>
+              </div>
+              <p>{line.text}</p>
+            </li>
+          ))}
+        </ul>
+        <p className="print-hidden" style={{ marginTop: '12px' }}>
+          <a className="gold-button" href="/admin/export/business-summary">
+            Export CSV
+          </a>
+        </p>
+        {summary.gaps.length > 0 && (
+          <p className="muted">
+            Not measured yet: {summary.gaps.join(', ')}. These stay blank until the data exists —
+            they are never estimated.
           </p>
         )}
       </section>

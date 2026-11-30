@@ -91,6 +91,7 @@ function matchesFilter(row, key, rawValues) {
 const EMBEDS = {
   growth_prospects: { table: 'growth_prospects', fk: 'prospect_id', columns: ['name'] },
   growth_proposals: { table: 'growth_proposals', fk: 'proposal_id', columns: ['title', 'status'] },
+  growth_projects: { table: 'growth_projects', fk: 'project_id', columns: ['name'] },
 };
 
 function applyEmbed(db, rows, sourceTable, embedKey, columnList) {

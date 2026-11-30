@@ -125,7 +125,12 @@ export default async function ProjectPage({
             Target: {project.target_on ?? 'not set'}
           </p>
         </div>
-        <span className="badge large">{project.status.replace('_', ' ')}</span>
+        <span style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+          <Link href={`/admin/growth-os/projects/${id}/print`} className="gold-button">
+            Client update (print)
+          </Link>
+          <span className="badge large">{project.status.replace('_', ' ')}</span>
+        </span>
       </div>
       {notice === 'saved' && (
         <div role="status" className="success-alert">
@@ -324,6 +329,44 @@ export default async function ProjectPage({
             </button>
           </form>
         </div>
+
+        {(project.status === 'delivered' || project.status === 'closed') && (
+          <div className="growth-panel crm-panel-wide">
+            <div className="kicker">COMPLETION RECORD</div>
+            <h2>Delivery summary — recorded, not reconstructed</h2>
+            <ul className="completion-stats">
+              <li>
+                <b>
+                  {milestones.filter((m) => m.status === 'done').length}/{milestones.length}
+                </b>
+                milestones done
+              </li>
+              <li>
+                <b>
+                  {tasks.filter((t) => t.status === 'done').length}/{tasks.length}
+                </b>
+                tasks done
+              </li>
+              <li>
+                <b>{onboarding ? onboarding.status.replace('_', ' ') : 'not recorded'}</b>
+                onboarding checklist
+              </li>
+              <li>
+                <b>{reviews.length}</b>
+                retention review{reviews.length === 1 ? '' : 's'} recorded
+              </li>
+              <li>
+                <b>{project.progress}%</b>
+                final recorded progress
+              </li>
+            </ul>
+            <p className="muted" style={{ marginTop: '10px' }}>
+              Handover summary generated from recorded milestones, tasks, onboarding and retention
+              reviews. Nothing above is estimated. Archive the project (status: closed) once
+              handover is complete.
+            </p>
+          </div>
+        )}
 
         <div className="growth-panel crm-panel-wide">
           <div className="kicker">RETENTION</div>
