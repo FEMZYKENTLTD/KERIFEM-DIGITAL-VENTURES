@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { requireOwner } from '@/lib/admin-auth';
+import { enquiriesActiveCount } from '@/lib/enquiry-store';
 import { stages } from '@/lib/growthos';
 import {
   analyzeCampaignPerformance,
@@ -17,7 +18,7 @@ export default async function AnalyticsPage() {
     r.error ? null : (r.count ?? 0);
   const [enquiriesCount, sentCount, acceptedCount, activeCount, completedCount, retentionCount] =
     await Promise.all([
-      db.from('enquiries').select('*', { count: 'exact', head: true }).is('deleted_at', null),
+      enquiriesActiveCount(),
       db.from('growth_proposals').select('*', { count: 'exact', head: true }).eq('status', 'sent'),
       db
         .from('growth_proposals')
@@ -36,7 +37,7 @@ export default async function AnalyticsPage() {
         .select('*', { count: 'exact', head: true })
         .lte('review_on', fourteenDaysOut),
     ]);
-  const enquiriesTotal = num(enquiriesCount);
+  const enquiriesTotal = enquiriesCount;
   const proposalsSent = num(sentCount);
   const proposalsAccepted = num(acceptedCount);
   const activeProjects = num(activeCount);

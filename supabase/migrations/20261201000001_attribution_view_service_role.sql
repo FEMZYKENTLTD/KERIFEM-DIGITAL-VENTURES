@@ -27,6 +27,7 @@
 -- Rollback (restores prior behaviour):
 --   grant all on public.growth_campaign_attribution to public;
 --   grant all on public.growth_campaign_attribution to anon, authenticated;
+--   grant all on public.growth_campaign_attribution to service_role;
 --   -- security_invoker can stay on; it only tightens future accidental grants.
 --   -- then revert the two call sites to the owner-JWT reader.
 --
@@ -35,6 +36,8 @@
 begin;
 
 revoke all on public.growth_campaign_attribution from public, anon, authenticated;
+-- Least privilege: the server only ever reads this view (it is not updatable).
+revoke all on public.growth_campaign_attribution from service_role;
 grant select on public.growth_campaign_attribution to service_role;
 alter view public.growth_campaign_attribution set (security_invoker = on);
 

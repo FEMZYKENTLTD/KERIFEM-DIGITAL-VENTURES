@@ -1,7 +1,7 @@
 -- PROPOSED — NOT APPLIED. Owner approval required (PR #35 review).
 -- Lifecycle owner policies & anon grant hardening (schema-review Finding B).
 --
--- Why: the 2026-11-30 lifecycle migration created 15 tables with RLS enabled
+-- Why: the 2026-11-30 lifecycle migration created 13 tables with RLS enabled
 -- and ZERO policies — correct deny-by-default, but as a side effect the owner
 -- JWT (used by admin pages) sees ZERO rows SILENTLY: GrowthOS lifecycle
 -- surfaces (proposals, projects, analytics counts, …) render empty screens

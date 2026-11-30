@@ -106,14 +106,8 @@ export async function createTask(fields: FormData) {
         taskId: data.id,
       });
     }
-    await logActivity(
-      db,
-      data.prospect_id,
-      'task_created',
-      `Task "${data.title}" → ${assigneeLabel(data.assignee)} (${data.priority} priority${
-        data.due_date ? `, due ${data.due_date}` : ''
-      })`,
-    );
+    // The growth_tasks_audit trigger already records task_created/task_updated.
+    // Only log events the trigger cannot express (assignments) with full detail.
   } catch {
     // Never fail task creation on a notification/history problem.
   }
@@ -147,12 +141,7 @@ export async function setTaskStatus(id: string, fields: FormData) {
       link: '/admin/growth-os/tasks',
       taskId: data.id,
     });
-    await logActivity(
-      db,
-      data.prospect_id,
-      'task_status_changed',
-      `Task "${data.title}" → ${taskStatusLabel(data.status)}`,
-    );
+    // Status changes are recorded by the growth_tasks_audit trigger ('task_updated').
   } catch {
     // Never fail the status change on a notification problem.
   }

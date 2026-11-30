@@ -17,6 +17,10 @@
 --   * RLS owner-only via growth_is_owner(); anon receives nothing.
 --
 -- Rollback:
+--   alter table public.growth_activity drop constraint if exists growth_activity_event_check;
+--   alter table public.growth_activity add constraint growth_activity_event_check
+--     check (event in ('created','updated','stage_changed','research_added','task_created','task_updated','agent_completed','agent_failed'));
+--   (do this step only when BOTH 000002 and 000003 are being rolled back)
 --   drop table if exists public.growth_document_events;
 --   drop table if exists public.growth_documents;
 --   delete from storage.buckets where id = 'growth-os-documents';  -- only when empty
@@ -26,6 +30,12 @@
 -- instead (Storage → New bucket → name growth-os-documents, private, 10 MB,
 -- allowed MIME types as listed) and keep the rest of the migration.
 begin;
+
+-- Widen growth_activity events additively (idempotent). Needed for the app-level
+-- assignment/document events; the intelligence trigger's events stay valid.
+alter table public.growth_activity drop constraint if exists growth_activity_event_check;
+alter table public.growth_activity add constraint growth_activity_event_check
+  check (event in ('created','updated','stage_changed','research_added','task_created','task_updated','agent_completed','agent_failed','task_assigned','document_uploaded','document_deleted'));
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (

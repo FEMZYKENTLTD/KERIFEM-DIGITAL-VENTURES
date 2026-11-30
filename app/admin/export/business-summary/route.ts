@@ -1,4 +1,5 @@
 import { ownerSession } from '@/lib/admin-auth';
+import { enquiriesActiveCount } from '@/lib/enquiry-store';
 import {
   analyzeCampaignPerformance,
   buildBusinessPerformanceSummary,
@@ -35,7 +36,7 @@ export async function GET() {
     retentionCount,
     attributionResult,
   ] = await Promise.all([
-    db.from('enquiries').select('*', { count: 'exact', head: true }).is('deleted_at', null),
+    enquiriesActiveCount(),
     db.from('growth_proposals').select('*', { count: 'exact', head: true }).eq('status', 'sent'),
     db
       .from('growth_proposals')
@@ -58,7 +59,7 @@ export async function GET() {
 
   const summary = buildBusinessPerformanceSummary({
     periodLabel: 'all recorded time',
-    enquiries: num(enquiriesCount),
+    enquiries: enquiriesCount,
     proposalsSent: num(sentCount),
     proposalsAccepted: num(acceptedCount),
     activeProjects: num(activeCount),
