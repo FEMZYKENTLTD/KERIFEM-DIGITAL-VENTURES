@@ -27,11 +27,9 @@ export default function HomePage() {
               <span className="kv-dot" /> TECHNOLOGY & DIGITAL SOLUTIONS
             </p>
             <h1 id="hero-title" className="studio-hero-title">
-              Digital solutions.
-              <br />
-              <span className="studio-gradient-text">Intelligent systems.</span>
-              <br />
-              <span className="studio-amber-text">Real-world impact.</span>
+              <span className="studio-hero-line">Digital solutions.</span>
+              <span className="studio-hero-line studio-gradient-text">Intelligent systems.</span>
+              <span className="studio-hero-line studio-amber-text">Real-world impact.</span>
             </h1>
             <p className="studio-hero-copy">
               KERIFEM DIGITAL VENTURES is a remote-first digital technology studio building
