@@ -3,9 +3,11 @@ import {
   Activity,
   ArrowLeft,
   BarChart3,
+  Bell,
   ContactRound,
   FileText,
   HardHat,
+  Inbox,
   LayoutDashboard,
   ListTodo,
   Search,
@@ -15,10 +17,13 @@ import {
   Megaphone,
 } from 'lucide-react';
 import { requireOwner } from '@/lib/admin-auth';
+import { fetchUnreadNotificationCount } from '@/lib/growth-notifications';
 import './growth.css';
 
 export default async function GrowthLayout({ children }: { children: React.ReactNode }) {
-  await requireOwner();
+  const db = await requireOwner();
+  // null → migration 20261201000002 not applied yet → badge simply hidden.
+  const unread = await fetchUnreadNotificationCount(db);
   const links = [
     ['/admin', 'Owner dashboard', ArrowLeft],
     ['/admin/growth-os', 'Overview', LayoutDashboard],
@@ -28,6 +33,7 @@ export default async function GrowthLayout({ children }: { children: React.React
     ['/admin/growth-os/proposals', 'Proposals', FileText],
     ['/admin/growth-os/projects', 'Projects', HardHat],
     ['/admin/growth-os/tasks', 'Follow-up tasks', ListTodo],
+    ['/admin/growth-os/notifications', 'Notifications', Inbox],
     ['/admin/growth-os/campaigns', 'Campaigns', Megaphone],
     ['/admin/growth-os/analytics', 'Analytics', BarChart3],
     ['/admin/growth-os/settings', 'Connections & safety', Settings2],
@@ -95,8 +101,14 @@ export default async function GrowthLayout({ children }: { children: React.React
             <Activity size={15} /> GROWTH OPERATIONS <span className="top-separator">/</span>{' '}
             <strong>WORKSPACE</strong>
           </span>
-          <span className="owner-chip">
-            <i /> Owner access
+          <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <Link href="/admin/growth-os/notifications" className="bell-link">
+              <Bell size={15} aria-hidden="true" /> ALERTS
+              {unread ? <span className="bell-badge">{unread}</span> : null}
+            </Link>
+            <span className="owner-chip">
+              <i /> Owner access
+            </span>
           </span>
         </header>
         {children}

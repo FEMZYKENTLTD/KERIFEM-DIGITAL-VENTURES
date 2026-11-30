@@ -6,18 +6,10 @@ import {
   buildBusinessPerformanceSummary,
   INTELLIGENCE_DISCLAIMER,
 } from '@/lib/growth/intelligence';
+import { campaignAttribution } from '@/lib/growth/attribution';
 export default async function AnalyticsPage() {
   const db = await requireOwner();
-  const { data: attribution, error: attributionError } = await db
-    .from('growth_campaign_attribution')
-    .select('*')
-    .limit(25);
-  const attributionRows = (attribution || []) as Array<{
-    campaign: string;
-    enquiries: number;
-    first_enquiry_at: string | null;
-    last_enquiry_at: string | null;
-  }>;
+  const { rows: attributionRows, error: attributionError } = await campaignAttribution(25);
   const fourteenDaysOut = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
     .toISOString()
     .slice(0, 10);

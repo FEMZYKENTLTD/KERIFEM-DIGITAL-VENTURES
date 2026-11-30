@@ -13,6 +13,7 @@ import {
   setProjectTaskStatus,
   toggleOnboardingItem,
 } from '../../crm-actions';
+import DocumentsPanel from '../../components/DocumentsPanel';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +28,7 @@ export default async function ProjectPage({
   const { id } = await params;
   const params2 = await searchParams;
   const notice = typeof params2.notice === 'string' ? params2.notice : undefined;
+  const docnotice = typeof params2.docnotice === 'string' ? params2.docnotice : undefined;
   if (!z.string().uuid().safeParse(id).success) notFound();
 
   const [projectResult, milestonesResult, tasksResult, onboardingResult, retentionResult] =
@@ -421,6 +423,10 @@ export default async function ProjectPage({
             </button>
           </form>
         </div>
+      </div>
+
+      <div style={{ marginTop: '1.5rem' }}>
+        <DocumentsPanel db={db} entityType="project" entityId={id} notice={docnotice} />
       </div>
     </div>
   );

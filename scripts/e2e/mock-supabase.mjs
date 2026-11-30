@@ -110,6 +110,21 @@ export function createMockSupabase() {
   const tables = {
     enquiries: [],
     growth_prospects: [],
+    growth_task_assignments: [],
+    growth_notifications: [],
+    growth_notification_preferences: [
+      {
+        id: 1,
+        in_app_enabled: true,
+        assignment_alert: true,
+        due_today_alert: true,
+        overdue_alert: true,
+        email_digest: false,
+        updated_at: nowIso(),
+      },
+    ],
+    growth_documents: [],
+    growth_document_events: [],
     growth_evidence: [],
     growth_activity: [],
     growth_tasks: [],
@@ -138,6 +153,8 @@ export function createMockSupabase() {
     site_analytics_sessions: [],
   };
   const activitySeq = { value: 1 };
+  const tableSeq = { documentsEvents: { value: 1 }, storageTokens: { value: 1 } };
+  const storageObjects = new Map();
 
   const OWNER = {
     id: 'c4bc43b2-d5bd-448e-bac8-02f87df9dcc8',
@@ -214,6 +231,8 @@ export function createMockSupabase() {
         ].includes(table)
       ) {
         row.id = row.id ?? uuid();
+      } else if (table === 'growth_document_events') {
+        row.id = tableSeq.documentsEvents.value++;
       } else if (!row.id && table !== 'enquiries') {
         row.id = row.id ?? uuid();
       }
@@ -345,7 +364,19 @@ export function createMockSupabase() {
       if (req.method === 'PATCH') {
         const rows = query();
         for (const row of rows) Object.assign(row, inputRows[0] ?? {}, { updated_at: nowIso() });
-        if (prefer.includes('return=representation')) return send(200, rows);
+        if (prefer.includes('return=representation')) {
+          const wantsObject = String(req.headers.accept ?? '').includes(
+            'application/vnd.pgrst.object+json',
+          );
+          if (wantsObject) {
+            if (rows.length === 1) return send(200, rows[0]);
+            return send(406, {
+              code: 'PGRST116',
+              message: 'JSON object requested, multiple (or no) rows returned',
+            });
+          }
+          return send(200, rows);
+        }
         return send(204, undefined);
       }
       if (req.method === 'DELETE') {
@@ -427,6 +458,49 @@ export function createMockSupabase() {
       return res.end(JSON.stringify({ message: `function ${fn} does not exist` }));
     }
 
+    // Supabase Storage — in-memory stand-in, private bucket only.
+    if (path.startsWith('/storage/v1/object/')) {
+      const rest = path.slice('/storage/v1/object/'.length);
+      const sendJson = (status, body) => {
+        res.writeHead(status, { 'content-type': 'application/json' });
+        res.end(JSON.stringify(body));
+      };
+      const signMatch = /^sign\/([^/]+)\/(.+)$/.exec(rest);
+      if (req.method === 'POST' && signMatch) {
+        const bucket = decodeURIComponent(signMatch[1]);
+        const objectPath = decodeURIComponent(signMatch[2]);
+        if (!storageObjects.has(`${bucket}/${objectPath}`))
+          return sendJson(404, { message: 'Object not found' });
+        const token = `mock-token-${tableSeq.storageTokens.value++}`;
+        return sendJson(200, { signedURL: `/object/sign/${bucket}/${objectPath}?token=${token}` });
+      }
+      const segments = rest.split('/').map((part) => decodeURIComponent(part));
+      const bucket = segments.shift();
+      const objectPath = segments.join('/');
+      const key = `${bucket}/${objectPath}`;
+      if (req.method === 'POST') {
+        const contentType = String(req.headers['content-type'] ?? 'application/octet-stream');
+        let size = 0;
+        req.on('data', (chunk) => (size += chunk.length));
+        req.on('end', () => {
+          storageObjects.set(key, { contentType, size, uploadedAt: nowIso() });
+          sendJson(200, { Id: objectPath, Key: key });
+        });
+        return;
+      }
+      if (req.method === 'DELETE') {
+        storageObjects.delete(key);
+        return sendJson(200, { message: 'Deleted' });
+      }
+      if (req.method === 'GET') {
+        const entry = storageObjects.get(key);
+        if (!entry) return sendJson(404, { message: 'Object not found' });
+        res.writeHead(200, { 'content-type': entry.contentType });
+        return res.end('mock-object-bytes');
+      }
+      return sendJson(405, { message: 'method not allowed' });
+    }
+
     if (path.startsWith('/rest/v1/')) {
       const handled = handleRest(req, res, url);
       if (handled !== false) return;
@@ -439,6 +513,7 @@ export function createMockSupabase() {
   return {
     server,
     tables,
+    storageObjects,
     listen(port = 4191) {
       return new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
     },

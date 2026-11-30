@@ -1,12 +1,22 @@
 import Link from 'next/link';
 import { requireOwner } from '@/lib/admin-auth';
-import { createTask, toggleTask } from '../task-actions';
+import { createTask, setTaskStatus, assignTask } from '../task-actions';
 import { recommendFollowUps, INTELLIGENCE_DISCLAIMER } from '@/lib/growth/intelligence';
+import {
+  TASK_ASSIGNEES,
+  TASK_PRIORITIES,
+  TASK_STATUSES,
+  assigneeLabel,
+  priorityLabel,
+  taskStatusLabel,
+} from '@/lib/growth-notifications';
 type Task = {
   id: string;
   title: string;
   due_date: string | null;
   status: string;
+  assignee: string;
+  priority: string;
   growth_prospects: { id: string; name: string } | null;
 };
 export default async function TasksPage({
@@ -22,7 +32,7 @@ export default async function TasksPage({
   const [tasks, prospects, retentionReviews, sentProposals] = await Promise.all([
     db
       .from('growth_tasks')
-      .select('id,title,due_date,status,growth_prospects(id,name)')
+      .select('id,title,due_date,status,assignee,priority,growth_prospects(id,name)')
       .order('status', { ascending: false })
       .order('due_date', { ascending: true, nullsFirst: false })
       .order('created_at', { ascending: false })
@@ -147,19 +157,45 @@ export default async function TasksPage({
                         {t.growth_prospects?.name || 'Prospect'}
                       </Link>{' '}
                       · {t.due_date ? `Due ${t.due_date}` : 'No due date'} ·{' '}
-                      {t.status === 'done' ? 'Complete' : 'Open'}
+                      <span className="badge">{assigneeLabel(t.assignee)}</span>{' '}
+                      <span className="badge">{priorityLabel(t.priority)}</span>{' '}
+                      {taskStatusLabel(t.status)}
                     </p>
                   </div>
-                  <form action={toggleTask.bind(null, t.id)}>
-                    <input
-                      type="hidden"
-                      name="status"
-                      value={t.status === 'open' ? 'done' : 'open'}
-                    />
-                    <button className="outline-button">
-                      {t.status === 'open' ? 'Mark done' : 'Reopen'}
-                    </button>
-                  </form>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    <form
+                      action={assignTask.bind(null, t.id)}
+                      style={{ display: 'flex', gap: '6px', alignItems: 'center' }}
+                    >
+                      <label>
+                        <span className="sr-only">Assign to</span>
+                        <select name="assignee" defaultValue={t.assignee} aria-label="Assign to">
+                          {TASK_ASSIGNEES.map((value) => (
+                            <option key={value} value={value}>
+                              {assigneeLabel(value)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <button className="outline-button">Assign</button>
+                    </form>
+                    <form
+                      action={setTaskStatus.bind(null, t.id)}
+                      style={{ display: 'flex', gap: '6px', alignItems: 'center' }}
+                    >
+                      <label>
+                        <span className="sr-only">Status</span>
+                        <select name="status" defaultValue={t.status} aria-label="Status">
+                          {TASK_STATUSES.map((value) => (
+                            <option key={value} value={value}>
+                              {taskStatusLabel(value)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <button className="outline-button">Update</button>
+                    </form>
+                  </div>
                 </div>
               ))}
             </div>
@@ -191,6 +227,26 @@ export default async function TasksPage({
             <label>
               Next step
               <input name="title" required maxLength={180} placeholder="e.g. Review research" />
+            </label>
+            <label>
+              Assignee
+              <select name="assignee" defaultValue="owner">
+                {TASK_ASSIGNEES.map((value) => (
+                  <option key={value} value={value}>
+                    {assigneeLabel(value)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Priority
+              <select name="priority" defaultValue="normal">
+                {TASK_PRIORITIES.map((value) => (
+                  <option key={value} value={value}>
+                    {priorityLabel(value)}
+                  </option>
+                ))}
+              </select>
             </label>
             <label>
               Due date (optional)

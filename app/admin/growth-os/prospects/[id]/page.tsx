@@ -17,6 +17,7 @@ import {
   setProposalStatus,
   createProjectFromProposal,
 } from '../../crm-actions';
+import DocumentsPanel from '../../components/DocumentsPanel';
 
 type Contact = {
   id: string;
@@ -37,11 +38,11 @@ export default async function ProspectPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ notice?: string; match?: string; reasons?: string }>;
+  searchParams: Promise<{ notice?: string; match?: string; reasons?: string; docnotice?: string }>;
 }) {
   const db = await requireOwner();
   const { id } = await params;
-  const { notice, match, reasons } = await searchParams;
+  const { notice, match, reasons, docnotice } = await searchParams;
   if (id !== 'new' && !z.string().uuid().safeParse(id).success) notFound();
   let prospect: Prospect | null = null;
   let events: Entry[] = [];
@@ -911,6 +912,11 @@ export default async function ProspectPage({
             </div>
           </div>
         </section>
+      )}
+      {prospect && (
+        <div style={{ marginTop: '1.5rem' }}>
+          <DocumentsPanel db={db} entityType="prospect" entityId={prospect.id} notice={docnotice} />
+        </div>
       )}
     </div>
   );

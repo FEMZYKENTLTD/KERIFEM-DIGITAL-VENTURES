@@ -3,6 +3,7 @@ import {
   analyzeCampaignPerformance,
   buildBusinessPerformanceSummary,
 } from '@/lib/growth/intelligence';
+import { campaignAttribution } from '@/lib/growth/attribution';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,7 +53,7 @@ export async function GET() {
       .from('growth_retention_reviews')
       .select('*', { count: 'exact', head: true })
       .lte('review_on', fourteenDaysOut),
-    db.from('growth_campaign_attribution').select('*').limit(50),
+    campaignAttribution(50),
   ]);
 
   const summary = buildBusinessPerformanceSummary({
@@ -66,13 +67,7 @@ export async function GET() {
     website: null,
     pipelineValue: null,
   });
-  const attribution = (attributionResult.data ?? []) as Array<{
-    campaign: string;
-    enquiries: number;
-    first_enquiry_at: string | null;
-    last_enquiry_at: string | null;
-  }>;
-  const analysis = analyzeCampaignPerformance(attribution);
+  const analysis = analyzeCampaignPerformance(attributionResult.rows);
 
   const stamp = new Date().toISOString().slice(0, 10);
   const lines = [
@@ -89,7 +84,7 @@ export async function GET() {
     row(['Not measured', summary.gaps.join('; ') || 'none']),
     '',
     row(['Campaign', 'Enquiries', 'First enquiry', 'Last enquiry']),
-    ...attribution.map((r) =>
+    ...attributionResult.rows.map((r) =>
       row([r.campaign, r.enquiries, r.first_enquiry_at ?? '', r.last_enquiry_at ?? '']),
     ),
     '',

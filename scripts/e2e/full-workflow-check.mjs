@@ -556,6 +556,157 @@ try {
   );
   const anonymousCsv = await get('/admin/export/business-summary');
   ok(anonymousCsv.status === 401, 'anonymous CSV export is rejected');
+
+  console.log('\n— 14. Task assignment, in-app notifications, documents —');
+  const tasksBefore = await getOwner('/admin/growth-os/tasks');
+  const tasksBeforeHtml = await tasksBefore.text();
+  const newTaskForm = extractForm(tasksBeforeHtml, 'name="priority"');
+  ok(Boolean(newTaskForm), 'tasks create form carries assignee and priority fields');
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const createdTask = await postBoundForm('/admin/growth-os/tasks', newTaskForm, {
+    prospect_id: prospectId,
+    title: 'e2e assigned task',
+    assignee: 'client',
+    priority: 'high',
+    due_date: todayStr,
+  });
+  ok(
+    (createdTask.location || '').includes('notice=created'),
+    'task with assignee and priority is created',
+    createdTask.location,
+  );
+  const storedTask = mock.tables.growth_tasks.find((row) => row.title === 'e2e assigned task');
+  ok(
+    storedTask && storedTask.assignee === 'client' && storedTask.priority === 'high',
+    'task stored with the chosen assignee and priority',
+    JSON.stringify(storedTask ?? {}),
+  );
+  ok(
+    mock.tables.growth_task_assignments.some((row) => row.task_id === storedTask?.id),
+    'assignment history recorded for the new task',
+  );
+  ok(
+    mock.tables.growth_notifications.some(
+      (row) => row.kind === 'task_assigned' && row.task_id === storedTask?.id,
+    ),
+    'in-app notification recorded for the assignment',
+  );
+  ok(
+    mock.tables.growth_notifications.some(
+      (row) => row.kind === 'task_due' && row.task_id === storedTask?.id,
+    ),
+    'due-today notification recorded for a task due today',
+  );
+  const notificationsPage = await getOwner('/admin/growth-os/notifications');
+  const notificationsHtml = await notificationsPage.text();
+  ok(
+    notificationsPage.status === 200 && /e2e assigned task/.test(notificationsHtml),
+    'notifications inbox renders the new notification',
+  );
+  ok(
+    /ASSIGNMENT HISTORY/.test(notificationsHtml),
+    'notifications page shows the assignment history section',
+  );
+  ok(/bell-badge/.test(notificationsHtml), 'growth header shows an unread badge');
+  const markAllForm = extractForm(notificationsHtml, 'Mark all read');
+  ok(Boolean(markAllForm), 'mark-all-read form is rendered while unread exist');
+  if (markAllForm) {
+    await postBoundForm('/admin/growth-os/notifications', markAllForm, {});
+    ok(
+      mock.tables.growth_notifications.every((row) => Boolean(row.read_at)),
+      'mark-all-read flips every notification to read',
+    );
+  }
+
+  const prospectDocsBefore = await getOwner(`/admin/growth-os/prospects/${prospectId}`);
+  const prospectDocsBeforeHtml = await prospectDocsBefore.text();
+  ok(/DOCUMENTS/.test(prospectDocsBeforeHtml), 'prospect page renders the documents panel');
+  const uploadForm = extractForm(prospectDocsBeforeHtml, 'name="entity_type"');
+  ok(Boolean(uploadForm), 'documents upload form is rendered');
+  if (uploadForm) {
+    const payload = new FormData();
+    for (const [key, value] of hiddenFields(uploadForm)) payload.append(key, value);
+    payload.append('category', 'brief');
+    payload.set(
+      'file',
+      new Blob([new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x65, 0x32, 0x65])], {
+        type: 'application/pdf',
+      }),
+      'evidence-brief.pdf',
+    );
+    const uploadResponse = await fetch(`${APP}/admin/growth-os/prospects/${prospectId}`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { cookie: OWNER_COOKIE },
+      body: payload,
+    });
+    const uploadLocation =
+      uploadResponse.headers.get('location') ??
+      uploadResponse.headers.get('x-action-redirect') ??
+      '';
+    ok(
+      uploadLocation.includes('docnotice=uploaded'),
+      'document upload action succeeds',
+      uploadLocation,
+    );
+    const storedDoc = mock.tables.growth_documents[0];
+    ok(Boolean(storedDoc), 'document metadata row stored');
+    ok(
+      storedDoc &&
+        storedDoc.storage_path.startsWith(`prospect/${prospectId}/`) &&
+        storedDoc.storage_path.endsWith('evidence-brief.pdf'),
+      'storage path is scoped to the entity and sanitised',
+      storedDoc?.storage_path,
+    );
+    ok(
+      mock.storageObjects.size === 1 &&
+        [...mock.storageObjects.keys()][0].startsWith('growth-os-documents/prospect/'),
+      'private bucket object stored via storage API',
+    );
+    const prospectDocsAfter = await getOwner(`/admin/growth-os/prospects/${prospectId}`);
+    const docsAfterHtml = await prospectDocsAfter.text();
+    ok(/evidence-brief\.pdf/.test(docsAfterHtml), 'uploaded document is listed');
+    const downloadForm = extractForm(docsAfterHtml, 'data-form="download"');
+    ok(Boolean(downloadForm), 'download form rendered');
+    if (downloadForm) {
+      const download = await postBoundForm(
+        `/admin/growth-os/prospects/${prospectId}`,
+        downloadForm,
+        {},
+      );
+      ok(
+        (download.location || '').includes('/storage/v1/object/sign/'),
+        'download redirects to a short-lived signed URL',
+        download.location,
+      );
+    }
+    const events = mock.tables.growth_document_events.map((row) => row.event);
+    ok(events.includes('uploaded') && events.includes('downloaded'), 'audit events recorded');
+    const deleteForm = extractForm(docsAfterHtml, 'data-form="delete"');
+    ok(Boolean(deleteForm), 'delete form rendered');
+    if (deleteForm) {
+      const deleted = await postBoundForm(
+        `/admin/growth-os/prospects/${prospectId}`,
+        deleteForm,
+        {},
+      );
+      ok(
+        (deleted.location || '').includes('docnotice=deleted'),
+        'soft delete succeeds',
+        deleted.location,
+      );
+    }
+    ok(
+      Boolean(mock.tables.growth_documents[0]?.deleted_at),
+      'soft-deleted row is retained with deleted_at',
+    );
+    const prospectDocsFinal = await getOwner(`/admin/growth-os/prospects/${prospectId}`);
+    const docsFinalHtml = await prospectDocsFinal.text();
+    ok(
+      !/<b>evidence-brief\.pdf<\/b>/.test(docsFinalHtml),
+      'soft-deleted document is no longer listed as a document (activity log keeps the audit trail)',
+    );
+  }
 } catch (error) {
   failures += 1;
   console.error('\nE2E harness error:', error);
