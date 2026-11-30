@@ -1474,3 +1474,44 @@ body:has(.admin-wrap) #main {
     opacity: 1;
   }
 }
+
+/* ── Owner-entered enquiry form ───────────────────────────────────────── */
+.admin-wrap-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+  max-width: 720px;
+}
+.admin-wrap-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: #c2cfe3;
+}
+.admin-wrap-form :is(input, select, textarea) {
+  border: 1px solid #22305a;
+  background: #080d24;
+  color: #e6ecff;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.9rem;
+}
+.admin-wrap-form :is(input, select, textarea):focus-visible {
+  outline: 2px solid #35e0ff;
+  outline-offset: 1px;
+}
+.form-row-2col {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.admin-primary-action {
+  justify-self: start;
+  background: linear-gradient(135deg, #35e0ff, #1473ff);
+  color: #04181f;
+  border: none;
+  border-radius: 12px;
+  padding: 12px 22px;
+  font-weight: 700;
+  cursor: pointer;
+}

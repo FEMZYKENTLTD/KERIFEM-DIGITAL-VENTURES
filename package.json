@@ -26,7 +26,8 @@
     "test:free-analysis": "tsx scripts/free-analysis-check.ts",
     "test:osm-import": "tsx scripts/osm-import-check.ts",
     "test:website-research": "tsx scripts/website-research-check.ts",
-    "test:analytics": "tsx scripts/analytics-check.ts"
+    "test:analytics": "tsx scripts/analytics-check.ts",
+    "test:e2e": "node scripts/e2e/full-workflow-check.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "4.1.3",
