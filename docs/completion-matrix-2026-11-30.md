@@ -80,19 +80,19 @@ npm run test:e2e         # 84 checks — full visitor→…→retention pipeline
 
 ## P5 — Delivery capability
 
-| Requirement                            | Status                                                                                                                                                                                                |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PDF proposal export                    | ✅ Print-styled proposal page → browser "Save as PDF" (owner-only)                                                                                                                                    |
-| Revision history UI                    | ✅ Proposal detail page — versioned timeline + print view                                                                                                                                             |
-| Client-facing project updates          | ✅ Print-styled status document (`/projects/[id]/print`) — owner shares manually; no public link                                                                                                      |
-| Task assignment + notifications        | ⛔ Blocked — `growth_tasks` has no assignee column; assignment needs an additive migration and notifications need a delivery channel decision (Brevo/email = external comms). Awaiting owner approval |
-| Document management                    | ⛔ Blocked — needs storage bucket/RLS + size-limit decisions; printable documents cover export needs today                                                                                            |
-| Project completion records             | ✅ Completion panel on delivered/closed projects — computed from recorded rows                                                                                                                        |
-| Retention reminders                    | ✅ In-app — surfaced in recommended actions + due-count in business summary; email/push reminders need approval                                                                                       |
-| Exportable reports                     | ✅ `/admin/export/business-summary` CSV — owner-only, no-store, 401 for anonymous                                                                                                                     |
-| Integration health monitoring          | ✅ Settings → Integration health — presence booleans only, never secret values                                                                                                                        |
-| Backup/recovery verification           | ⛔ Not verifiable from repo/DB — dashboard-only; requested from owner (see P6 doc §6)                                                                                                                 |
-| Business-performance summary generator | ✅ Same engine as P3 (panel + CSV)                                                                                                                                                                    |
+| Requirement                            | Status                                                                                                                               |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| PDF proposal export                    | ✅ Print-styled proposal page → browser "Save as PDF" (owner-only)                                                                   |
+| Revision history UI                    | ✅ Proposal detail page — versioned timeline + print view                                                                            |
+| Client-facing project updates          | ✅ Print-styled status document (`/projects/[id]/print`) — owner shares manually; no public link                                     |
+| Task assignment + notifications        | ⛔ Blocked — proposal in `docs/proposed-task-assignment.md` (additive migration + in-app/owner-only digest), awaiting owner approval |
+| Document management                    | ⛔ Blocked — proposal in `docs/proposed-document-management.md` (private bucket + RLS), awaiting owner approval                      |
+| Project completion records             | ✅ Completion panel on delivered/closed projects — computed from recorded rows                                                       |
+| Retention reminders                    | ✅ In-app — surfaced in recommended actions + due-count in business summary; email/push reminders need approval                      |
+| Exportable reports                     | ✅ `/admin/export/business-summary` CSV — owner-only, no-store, 401 for anonymous                                                    |
+| Integration health monitoring          | ✅ Settings → Integration health — presence booleans only, never secret values                                                       |
+| Backup/recovery verification           | ⛔ Not verifiable from repo/DB — dashboard-only; requested from owner (see P6 doc §6)                                                |
+| Business-performance summary generator | ✅ Same engine as P3 (panel + CSV)                                                                                                   |
 
 ## P6 — Production schema report
 
