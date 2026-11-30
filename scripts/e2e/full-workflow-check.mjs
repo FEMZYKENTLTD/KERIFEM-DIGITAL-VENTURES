@@ -530,6 +530,17 @@ try {
     const res = path.startsWith('/admin') ? await getOwner(path) : await get(path);
     ok(res.status === 200, `${label} returns 200`);
   }
+  const newEnquiry = await getOwner('/admin/enquiries/new');
+  const newEnquiryHtml = await newEnquiry.text();
+  ok(
+    newEnquiry.status === 200 && /Log an enquiry/.test(newEnquiryHtml),
+    'owner can open the manual enquiry page',
+  );
+  const anonymousNew = await get('/admin/enquiries/new');
+  ok(
+    [307, 308, 302].includes(anonymousNew.status),
+    'anonymous manual enquiry page redirects to sign-in',
+  );
   const settings = await getOwner('/admin/growth-os/settings');
   const settingsHtml = await settings.text();
   ok(/Integration health/.test(settingsHtml), 'settings renders integration health panel');
