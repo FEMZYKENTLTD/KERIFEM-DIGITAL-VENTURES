@@ -31,14 +31,14 @@ How to respond: reply per migration ID — `000001 approve` / `000001 reject`, `
 
 ## 1. Bottom line
 
-| # | Item | State |
-|---|------|-------|
-| CI | `quality` job at head of `arena/5c8774ef-kerifem-digital-ventures` (…6cb5cf1) | green in pipeline; mocked e2e 111/111 |
-| Preview | Vercel preview of PR #35 | live and available for your review |
-| Prod | No migration applied. No merge/promotion/email/paid action taken | unchanged |
-| Migrations pending | `20261201000001` … `20261201000004` | all four embedded below, each independently approvable |
-| Known prod gaps | (a) attribution view grants wider than needed (hygiene; no leak — reads fail 42501 for non-service roles), (b) owner JWT sees 0 rows on the 13 lifecycle tables (silent; admin lifecycle pages render empty), (c) enquiry counts on two owner-only screens silently showed 0 until this round's code fix | fixes proposed, not applied |
-| Owner approvals required | 4 migrations · PR merge · Vercel promotion · backup confirmation · integration-test decision | see §16 |
+| #                        | Item                                                                                                                                                                                                                                                                                                     | State                                                  |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| CI                       | `quality` job at head of `arena/5c8774ef-kerifem-digital-ventures` (…6cb5cf1)                                                                                                                                                                                                                            | green in pipeline; mocked e2e 111/111                  |
+| Preview                  | Vercel preview of PR #35                                                                                                                                                                                                                                                                                 | live and available for your review                     |
+| Prod                     | No migration applied. No merge/promotion/email/paid action taken                                                                                                                                                                                                                                         | unchanged                                              |
+| Migrations pending       | `20261201000001` … `20261201000004`                                                                                                                                                                                                                                                                      | all four embedded below, each independently approvable |
+| Known prod gaps          | (a) attribution view grants wider than needed (hygiene; no leak — reads fail 42501 for non-service roles), (b) owner JWT sees 0 rows on the 13 lifecycle tables (silent; admin lifecycle pages render empty), (c) enquiry counts on two owner-only screens silently showed 0 until this round's code fix | fixes proposed, not applied                            |
+| Owner approvals required | 4 migrations · PR merge · Vercel promotion · backup confirmation · integration-test decision                                                                                                                                                                                                             | see §16                                                |
 
 The four migrations are **additive-only**: no table is dropped, no column is removed, no data is rewritten (two CHECK constraints are widened; one CHECK rollback note included). Every statement in them was executed against the live database **inside a transaction that was rolled back**, so the evidence below is from the real production schema, not a local copy.
 
@@ -50,32 +50,32 @@ Project `enhvqlqsuulfjyvmqxxv` (“Kerifem Enquiries”), eu-west-1, PostgreSQL 
 
 ### 2.1 Tables with RLS enabled and **zero policies** — complete list (18)
 
-| Table | Why it exists / access path | Fix in this PR |
-|-------|------------------------------|-----------------|
-| `growth_contacts` | lifecycle: prospect contacts | **000004** |
-| `growth_opportunities` | lifecycle: pipeline opportunities | **000004** |
-| `growth_communications` | lifecycle: outreach/communication log | **000004** |
-| `growth_notes` | lifecycle: notes on prospects | **000004** |
-| `growth_tags` | lifecycle: tag catalogue | **000004** |
-| `growth_prospect_tags` | lifecycle: prospect↔tag join | **000004** |
-| `growth_proposals` | lifecycle: proposals | **000004** |
-| `growth_proposal_revisions` | lifecycle: proposal revision history | **000004** |
-| `growth_projects` | lifecycle: delivery projects | **000004** |
-| `growth_milestones` | lifecycle: project milestones | **000004** |
-| `growth_project_tasks` | lifecycle: project tasks | **000004** |
-| `growth_onboarding_checklist` | lifecycle: client onboarding | **000004** |
-| `growth_retention_reviews` | lifecycle: retention cadence | **000004** |
-| `enquiries` | website enquiries; **intentionally not JWT-readable** — admin reads via service role (server actions/REST) | none — by design (see §13 fix) |
-| `growth_gmail_connection` | Gmail OAuth refresh token, encrypted; **all roles revoked incl. service_role**; access only via security-definer RPCs (`growth_gmail_status`, connect/disconnect) | none — by design |
-| `growth_gmail_connection_audit` | audit of connect/disconnect | none — by design |
-| `site_analytics_events` | first-party analytics events; writes + reads via service-role REST (`app/api/analytics/collect`, `lib/analytics/server.ts`) | none — by design |
-| `site_analytics_sessions` | first-party analytics sessions | none — by design |
+| Table                           | Why it exists / access path                                                                                                                                       | Fix in this PR                 |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `growth_contacts`               | lifecycle: prospect contacts                                                                                                                                      | **000004**                     |
+| `growth_opportunities`          | lifecycle: pipeline opportunities                                                                                                                                 | **000004**                     |
+| `growth_communications`         | lifecycle: outreach/communication log                                                                                                                             | **000004**                     |
+| `growth_notes`                  | lifecycle: notes on prospects                                                                                                                                     | **000004**                     |
+| `growth_tags`                   | lifecycle: tag catalogue                                                                                                                                          | **000004**                     |
+| `growth_prospect_tags`          | lifecycle: prospect↔tag join                                                                                                                                     | **000004**                     |
+| `growth_proposals`              | lifecycle: proposals                                                                                                                                              | **000004**                     |
+| `growth_proposal_revisions`     | lifecycle: proposal revision history                                                                                                                              | **000004**                     |
+| `growth_projects`               | lifecycle: delivery projects                                                                                                                                      | **000004**                     |
+| `growth_milestones`             | lifecycle: project milestones                                                                                                                                     | **000004**                     |
+| `growth_project_tasks`          | lifecycle: project tasks                                                                                                                                          | **000004**                     |
+| `growth_onboarding_checklist`   | lifecycle: client onboarding                                                                                                                                      | **000004**                     |
+| `growth_retention_reviews`      | lifecycle: retention cadence                                                                                                                                      | **000004**                     |
+| `enquiries`                     | website enquiries; **intentionally not JWT-readable** — admin reads via service role (server actions/REST)                                                        | none — by design (see §13 fix) |
+| `growth_gmail_connection`       | Gmail OAuth refresh token, encrypted; **all roles revoked incl. service_role**; access only via security-definer RPCs (`growth_gmail_status`, connect/disconnect) | none — by design               |
+| `growth_gmail_connection_audit` | audit of connect/disconnect                                                                                                                                       | none — by design               |
+| `site_analytics_events`         | first-party analytics events; writes + reads via service-role REST (`app/api/analytics/collect`, `lib/analytics/server.ts`)                                       | none — by design               |
+| `site_analytics_sessions`       | first-party analytics sessions                                                                                                                                    | none — by design               |
 
 Tables **with** policies (10): `growth_prospects`, `growth_activity`, `growth_agent_runs`, `growth_deletion_audit`, `growth_discovery_requests`, `growth_hunter_contact_requests`, `growth_tasks`, `growth_evidence` (2 policies), `growth_hunter_contacts` (2), `growth_campaigns` (4) — following the `growth_is_owner()` foundation pattern.
 
 ### 2.2 Pre-fix table grants on the 13 lifecycle tables (labeled probe, 2026-12-01)
 
-`information_schema.role_table_grants` for `growth_projects` returned, for **each** of anon / authenticated / postgres / service_role: `DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE` — i.e. default PUBLIC grants, because the lifecycle migration created tables without explicit revokes. RLS with zero policies was the *only* thing standing between `anon` and the rows. RLS is not a grant substitute, and `TRUNCATE` is never gated by RLS (PostgREST does not expose it, which is why nothing exploded — this is still far wider than necessary).
+`information_schema.role_table_grants` for `growth_projects` returned, for **each** of anon / authenticated / postgres / service*role: `DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE` — i.e. default PUBLIC grants, because the lifecycle migration created tables without explicit revokes. RLS with zero policies was the \_only* thing standing between `anon` and the rows. RLS is not a grant substitute, and `TRUNCATE` is never gated by RLS (PostgREST does not expose it, which is why nothing exploded — this is still far wider than necessary).
 
 ### 2.3 The one and only user
 
@@ -122,7 +122,9 @@ Key invariants, all verified this round:
 6. `anon` has no secrets, no data path, and (after proposed 000004) no table grants on lifecycle tables.
 
 ---
+
 ## 4. Migration 000001 — attribution view service-role hardening
+
 **File:** `supabase/migrations/20261201000001_attribution_view_service_role.sql` · **Risk: very low** · **Data: none** · **Independently approvable: yes**
 
 ### 4.1 Complete SQL (verbatim from the file — this is exactly what would run)
@@ -176,17 +178,17 @@ commit;
 
 ### 4.2 What it changes
 
-| Object | Before | After |
-|--------|--------|-------|
+| Object                               | Before                                                                                                                    | After                                                                                                                                                                                                                    |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `growth_campaign_attribution` (view) | PUBLIC/anon/authenticated/service_role/postgres — all full CRUD (SELECT/INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER) | **anon/authenticated/PUBLIC: nothing.** `service_role`: **SELECT only** (it is a view; nothing writes through it). `postgres`: unchanged (owner of the view). `security_invoker=on` restated (idempotent; already true). |
-| Tables created/altered/dropped | — | none |
-| Data | — | none (privilege change only) |
+| Tables created/altered/dropped       | —                                                                                                                         | none                                                                                                                                                                                                                     |
+| Data                                 | —                                                                                                                         | none (privilege change only)                                                                                                                                                                                             |
 
 ### 4.3 Precise security implications
 
 - Non-privileged roles lose the ability to even receive a `42501` from the view — they get `42501 permission denied for view growth_campaign_attribution` (or `permission denied` at the REST layer), which is strictly better than today’s confusing-but-safe error.
 - `service_role` retains exactly what the server needs (SELECT). The write privileges it had were never used and are dropped.
-- **No data can appear or disappear** because reads still flow through the view’s own `security_invoker=true` semantics: the view reads `enquiries` with the *querying* role’s privileges. `service_role` can read `enquiries`; nobody else can.
+- **No data can appear or disappear** because reads still flow through the view’s own `security_invoker=true` semantics: the view reads `enquiries` with the _querying_ role’s privileges. `service_role` can read `enquiries`; nobody else can.
 - Rollback is a single re-grant block (see §4.6) plus reverting two call sites — both included in the file header.
 
 ### 4.4 Verified evidence (BEGIN … ROLLBACK simulation, 2026-12-01, rolled back, nothing persisted)
@@ -220,6 +222,7 @@ grant all on public.growth_campaign_attribution to service_role;
 ---
 
 ## 5. Migration 000002 — task assignment & in-app notifications
+
 **File:** `supabase/migrations/20261201000002_task_assignment_notifications.sql` · **Risk: low** · **Data: new tables only** · **Independently approvable: yes**
 
 ### 5.1 Complete SQL (verbatim from the file — this is exactly what would run)
@@ -342,22 +345,22 @@ commit;
 
 ### 5.2 What it changes
 
-| Object | Before | After |
-|--------|--------|-------|
-| `growth_tasks` columns | … | + `assignee` (owner/client/partner/contractor, default `owner`), `priority` (low/normal/high/urgent, default `normal`), `closed_at` (timestamptz, null) |
-| `growth_tasks_status_check` | `status in ('open','done')` | widened to `('open','in_progress','done','cancelled')` — additive on an existing value set; all existing rows stay valid |
-| `growth_activity_event_check` | 8 events (no `task_assigned`/`document_*`) | widened additively with 3 new events; existing rows stay valid; **same idempotent widening block is duplicated in 000003** so either migration works alone |
-| new table `growth_task_assignments` | — | append-only assignment/reassignment history (task_id → cascade, assignee, assigned_by, note ≤500 chars, created_at) |
-| new table `growth_notifications` | — | in-app notifications: kind (`task_assigned`/`task_due`/`task_overdue`/`task_status`/`system`), title ≤200, body ≤1000, link ≤500, optional task_id → cascade, `read_at`, `created_by default auth.uid()` |
-| new table `growth_notification_preferences` | — | singleton row (id = 1): in-app + per-event flags, **`email_digest` defaults false and is read by no sending code** — no email path is introduced here |
-| RLS | — | RLS enabled on the 3 new tables; owner-only `*_owner` policies via `growth_is_owner()` (SELECT/INSERT/UPDATE/ALL as appropriate) |
-| Grants | — | `public`/`anon`/`authenticated`: ALL revoked; then `authenticated` granted exactly SELECT/INSERT (`assignments`), SELECT/INSERT/UPDATE (`notifications`, `preferences`). `service_role` keeps default full (bypasses RLS; server-side readers, e.g. due/overdue sweep) |
+| Object                                      | Before                                     | After                                                                                                                                                                                                                                                                  |
+| ------------------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `growth_tasks` columns                      | …                                          | + `assignee` (owner/client/partner/contractor, default `owner`), `priority` (low/normal/high/urgent, default `normal`), `closed_at` (timestamptz, null)                                                                                                                |
+| `growth_tasks_status_check`                 | `status in ('open','done')`                | widened to `('open','in_progress','done','cancelled')` — additive on an existing value set; all existing rows stay valid                                                                                                                                               |
+| `growth_activity_event_check`               | 8 events (no `task_assigned`/`document_*`) | widened additively with 3 new events; existing rows stay valid; **same idempotent widening block is duplicated in 000003** so either migration works alone                                                                                                             |
+| new table `growth_task_assignments`         | —                                          | append-only assignment/reassignment history (task_id → cascade, assignee, assigned_by, note ≤500 chars, created_at)                                                                                                                                                    |
+| new table `growth_notifications`            | —                                          | in-app notifications: kind (`task_assigned`/`task_due`/`task_overdue`/`task_status`/`system`), title ≤200, body ≤1000, link ≤500, optional task_id → cascade, `read_at`, `created_by default auth.uid()`                                                               |
+| new table `growth_notification_preferences` | —                                          | singleton row (id = 1): in-app + per-event flags, **`email_digest` defaults false and is read by no sending code** — no email path is introduced here                                                                                                                  |
+| RLS                                         | —                                          | RLS enabled on the 3 new tables; owner-only `*_owner` policies via `growth_is_owner()` (SELECT/INSERT/UPDATE/ALL as appropriate)                                                                                                                                       |
+| Grants                                      | —                                          | `public`/`anon`/`authenticated`: ALL revoked; then `authenticated` granted exactly SELECT/INSERT (`assignments`), SELECT/INSERT/UPDATE (`notifications`, `preferences`). `service_role` keeps default full (bypasses RLS; server-side readers, e.g. due/overdue sweep) |
 
 ### 5.3 Precise security implications
 
 - **`anon` receives nothing** on the new tables (revoked), and owner RLS means an unrelated `authenticated` user — should one ever exist — passes no rows and cannot insert (`WITH CHECK (growth_is_owner())`).
 - The singleton preferences row is owner-only; `email_digest=false` default is enforced in both schema and code defaults. **No outbound email can be triggered by this migration.**
-- `created_by default auth.uid()` and `assigned_by uuid` are *informational* (nullable for assignments by server), not used to bypass anything; ownership is enforced by RLS alone.
+- `created_by default auth.uid()` and `assigned_by uuid` are _informational_ (nullable for assignments by server), not used to bypass anything; ownership is enforced by RLS alone.
 - In-app notifications are read via owner session through PostgREST — they never leave Supabase.
 
 ### 5.4 Verified evidence (BEGIN … ROLLBACK simulation, 2026-12-01, rolled back, nothing persisted)
@@ -407,6 +410,7 @@ alter table public.growth_tasks add constraint growth_tasks_status_check
 ---
 
 ## 6. Migration 000003 — document management (private bucket)
+
 **File:** `supabase/migrations/20261201000003_document_management.sql` · **Risk: low** · **Data: new tables + new storage bucket** · **Independently approvable: yes**
 
 ### 6.1 Complete SQL (verbatim from the file — this is exactly what would run)
@@ -525,15 +529,15 @@ commit;
 
 ### 6.2 What it changes
 
-| Object | Before | After |
-|--------|--------|-------|
-| `storage.buckets` | bucket `growth-os-documents` does not exist | **private** (`public=false`), 10 MB `file_size_limit` (10485760), 13-type MIME allow-list (PDF, Word, Excel, PowerPoint, PNG/JPEG/WebP/GIF, plain/CSV/Markdown text). `on conflict (id) do nothing` — idempotent. |
-| `storage.objects` policies | zero (verified) | **still zero — deliberately.** No role except `postgres`/`service_role` (server) can read/write objects. Downloads happen exclusively through server-minted signed URLs (120 s). |
-| new table `growth_documents` | — | metadata: `entity_type` (prospect/project), `entity_id` (uuid, no FK — see §6.5 note), `category` (8 values), `file_name` ≤255, `content_type` ≤120, `size_bytes` 1..10485760, `storage_path` unique ≤600, `uploaded_by default auth.uid()`, `created_at`, **soft delete** (`deleted_at`, `deleted_by`) |
-| new table `growth_document_events` | — | append-only audit: `uploaded`/`downloaded`/`deleted`/`restored`, actor, detail ≤500 |
-| indexes | — | `growth_documents_entity_idx` (partial, `deleted_at is null`), `growth_documents_created_idx`, `growth_document_events_document_idx` |
-| `growth_activity_event_check` | 8 events | same idempotent widening as 000002 (see §5.5 rollback caveat) |
-| RLS | — | owner-only policies on both new tables; `public`/`anon`/`authenticated` all revoked; then `authenticated` granted SELECT/INSERT/UPDATE (`growth_documents`) and SELECT/INSERT (`growth_document_events`) |
+| Object                             | Before                                      | After                                                                                                                                                                                                                                                                                                   |
+| ---------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `storage.buckets`                  | bucket `growth-os-documents` does not exist | **private** (`public=false`), 10 MB `file_size_limit` (10485760), 13-type MIME allow-list (PDF, Word, Excel, PowerPoint, PNG/JPEG/WebP/GIF, plain/CSV/Markdown text). `on conflict (id) do nothing` — idempotent.                                                                                       |
+| `storage.objects` policies         | zero (verified)                             | **still zero — deliberately.** No role except `postgres`/`service_role` (server) can read/write objects. Downloads happen exclusively through server-minted signed URLs (120 s).                                                                                                                        |
+| new table `growth_documents`       | —                                           | metadata: `entity_type` (prospect/project), `entity_id` (uuid, no FK — see §6.5 note), `category` (8 values), `file_name` ≤255, `content_type` ≤120, `size_bytes` 1..10485760, `storage_path` unique ≤600, `uploaded_by default auth.uid()`, `created_at`, **soft delete** (`deleted_at`, `deleted_by`) |
+| new table `growth_document_events` | —                                           | append-only audit: `uploaded`/`downloaded`/`deleted`/`restored`, actor, detail ≤500                                                                                                                                                                                                                     |
+| indexes                            | —                                           | `growth_documents_entity_idx` (partial, `deleted_at is null`), `growth_documents_created_idx`, `growth_document_events_document_idx`                                                                                                                                                                    |
+| `growth_activity_event_check`      | 8 events                                    | same idempotent widening as 000002 (see §5.5 rollback caveat)                                                                                                                                                                                                                                           |
+| RLS                                | —                                           | owner-only policies on both new tables; `public`/`anon`/`authenticated` all revoked; then `authenticated` granted SELECT/INSERT/UPDATE (`growth_documents`) and SELECT/INSERT (`growth_document_events`)                                                                                                |
 
 ### 6.3 Precise security implications
 
@@ -585,6 +589,7 @@ delete from storage.buckets where id = 'growth-os-documents';  -- only when empt
 ---
 
 ## 7. Migration 000004 — lifecycle owner policies (Finding B)
+
 **File:** `supabase/migrations/20261201000004_growthos_lifecycle_owner_policies.sql` · **Risk: low** · **Data: none (policies + privileges)** · **Independently approvable: yes**
 
 ### 7.1 Complete SQL (verbatim from the file — this is exactly what would run)
@@ -648,13 +653,13 @@ commit;
 
 ### 7.2 What it changes
 
-| Object | Before | After |
-|--------|--------|-------|
-| 13 lifecycle tables — RLS | enabled, **zero policies** | enabled, one owner policy each: `FOR ALL using (growth_is_owner()) with check (growth_is_owner())` |
-| 13 lifecycle tables — `anon` grants | FULL (DELETE/INSERT/REFERENCES/SELECT/TRIGGER/TRUNCATE/UPDATE) | **none** (revoked) |
-| 13 lifecycle tables — `authenticated` grants | FULL | **SELECT, INSERT, UPDATE only** — DELETE/TRUNCATE/REFERENCES/TRIGGER revoked. (App audit: zero `.delete()` call sites on lifecycle tables; upsert needs INSERT+UPDATE only.) |
-| `postgres`, `service_role` | FULL | unchanged (server/postgres keep full — service role bypasses RLS by design for server-side readers) |
-| Tables created/dropped, data | — | none |
+| Object                                       | Before                                                         | After                                                                                                                                                                        |
+| -------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 13 lifecycle tables — RLS                    | enabled, **zero policies**                                     | enabled, one owner policy each: `FOR ALL using (growth_is_owner()) with check (growth_is_owner())`                                                                           |
+| 13 lifecycle tables — `anon` grants          | FULL (DELETE/INSERT/REFERENCES/SELECT/TRIGGER/TRUNCATE/UPDATE) | **none** (revoked)                                                                                                                                                           |
+| 13 lifecycle tables — `authenticated` grants | FULL                                                           | **SELECT, INSERT, UPDATE only** — DELETE/TRUNCATE/REFERENCES/TRIGGER revoked. (App audit: zero `.delete()` call sites on lifecycle tables; upsert needs INSERT+UPDATE only.) |
+| `postgres`, `service_role`                   | FULL                                                           | unchanged (server/postgres keep full — service role bypasses RLS by design for server-side readers)                                                                          |
+| Tables created/dropped, data                 | —                                                              | none                                                                                                                                                                         |
 
 ### 7.3 Precise security implications
 
@@ -714,7 +719,7 @@ grant all on public.growth_contacts to authenticated;                     -- ×1
 - `auth.users`: exactly one row — id `c4bc43b2-d5bd-448e-bac8-02f87df9dcc8`, `email = femzykenterprisesltd@gmail.com`, `email_confirmed_at` set.
 - `growth_is_owner()` (SQL, `security definer`, `search_path = ''`): `exists (select 1 from auth.users where id = auth.uid() and lower(email)='femzykenterprisesltd@gmail.com' and email_confirmed_at is not null)`.
 - The admin gate (`ownerSession()` in `lib/admin-auth.ts`) requires the same confirmed email **server-side on every request** and redirects to `/admin/sign-in` otherwise.
-- So the proposed policy’s `growth_is_owner()` is anchored to the *authoritative* auth.users record — not to user-editable metadata, not to the `authenticated` role in general.
+- So the proposed policy’s `growth_is_owner()` is anchored to the _authoritative_ auth.users record — not to user-editable metadata, not to the `authenticated` role in general.
 
 ### 8.4 Unrelated-user isolation (verified by simulation, not assumed)
 
@@ -733,12 +738,12 @@ After the proposed `revoke all … from anon`: `select … from growth_projects`
 
 Every service-role (bypasses RLS) call site was audited this round:
 
-| Module | Used for | Gate before use |
-|--------|----------|-----------------|
+| Module                                            | Used for                                                                     | Gate before use                                                                                                           |
+| ------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `lib/enquiry-store.ts` (`restStore`/`enquiryApi`) | enquiries REST, analytics events, attribution view, `enquiriesActiveCount()` | callers are owner-gated routes/pages/actions (`requireOwner`/`ownerSession`) or the public enquiry endpoint (writes only) |
-| `lib/growth-documents.ts` | storage bytes: signed URLs, upload/delete objects | only called from `document-actions.ts` after `requireOwner()` |
-| `lib/analytics/server.ts` | aggregated first-party analytics for admin | `lib/analytics/server.ts` is imported only by admin analytics surfaces, themselves owner-gated |
-| `lib/growth/attribution.ts` | attribution view rows | called by analytics page (`requireOwner()`) and business-summary route (`ownerSession()` + 401) |
+| `lib/growth-documents.ts`                         | storage bytes: signed URLs, upload/delete objects                            | only called from `document-actions.ts` after `requireOwner()`                                                             |
+| `lib/analytics/server.ts`                         | aggregated first-party analytics for admin                                   | `lib/analytics/server.ts` is imported only by admin analytics surfaces, themselves owner-gated                            |
+| `lib/growth/attribution.ts`                       | attribution view rows                                                        | called by analytics page (`requireOwner()`) and business-summary route (`ownerSession()` + 401)                           |
 
 No service-role usage exists in any client component (grep-verified; `import 'server-only'` added to `lib/enquiry-store.ts` as build-enforced belt-and-braces).
 
@@ -762,16 +767,17 @@ No service-role usage exists in any client component (grep-verified; `import 'se
 
 ### 9.1 Effective grants (rolled-back simulation, labeled, 2026-12-01)
 
-| Role | Privileges after applying amended 000001 | Can read view? |
-|------|------------------------------------------|----------------|
-| `postgres` | FULL | (owner of view) |
-| `service_role` | **SELECT only** | **yes** — probe returned the 2 enquiries (direct/untagged bucket) |
-| `authenticated` (owner JWT) | **none** | **no** — `42501 permission denied for view growth_campaign_attribution` |
-| `anon` / `public` | **none** | no (same 42501) |
+| Role                        | Privileges after applying amended 000001 | Can read view?                                                          |
+| --------------------------- | ---------------------------------------- | ----------------------------------------------------------------------- |
+| `postgres`                  | FULL                                     | (owner of view)                                                         |
+| `service_role`              | **SELECT only**                          | **yes** — probe returned the 2 enquiries (direct/untagged bucket)       |
+| `authenticated` (owner JWT) | **none**                                 | **no** — `42501 permission denied for view growth_campaign_attribution` |
+| `anon` / `public`           | **none**                                 | no (same 42501)                                                         |
 
 ### 9.2 Why this is safe to approve alongside the code as written
 
 Both call sites were converted in commit 0443646 to read via the service role:
+
 - `app/admin/growth-os/analytics/page.tsx` — `requireOwner()` first, then `campaignAttribution(25)` → `restStore('growth_campaign_attribution?select=*…')` via `enquiryApi` (service-role key, `apikey` header; Bearer only for legacy JWTs).
 - `app/admin/export/business-summary/route.ts` — `ownerSession()` + 401 otherwise, then `campaignAttribution(50)`.
 
@@ -790,21 +796,21 @@ Scope: proposed migration 000003 + `lib/growth-documents.ts` + `app/admin/growth
 
 ### 10.1 Checklist against your requirements
 
-| Requirement | Implementation | Verdict |
-|---|---|---|
-| Private bucket `growth-os-documents` | `public=false`, `file_size_limit=10485760`, MIME allow-list; **no `storage.objects` policies** (verified 0) → no direct Supabase-role access at all | ✔ (pending approval) |
-| MIME allow-list | 13 types, enforced at bucket + app (`ALLOWED_DOCUMENT_TYPES`) + extension map for `application/octet-stream` browsers | ✔ |
-| 10 MB cap | bucket limit + `size_bytes` CHECK ≤ 10485760 + app `MAX_DOCUMENT_BYTES` | ✔ |
-| 120 s signed URLs | `createSignedDocumentUrl(path, 120)`; minted only server-side via service role after `requireOwner()` | ✔ |
-| Owner check on every document path | `uploadDocument`, `downloadDocument`, `deleteDocument` each call `requireOwner()` **before** touching storage or DB | ✔ (code-read this round) |
-| Manipulated-ID safety | `downloadDocument` fetches the row **by id** with the owner JWT; RLS limits to owner (only owner exists) — a guessed/foreign UUID returns no row → `redirect(…?docnotice=download-missing)`; no signed URL is created, nothing logged except the miss | ✔ |
-| Cross-entity lists | DocumentsPanel lists by entity with owner-JWT queries; other users have no rows to see (zero policies + no policies → deny) | ✔ |
-| Soft delete | `deleted_at`/`deleted_by`; list queries filter `deleted_at is null`; row never hard-deleted by the app | ✔ |
-| Audit trail | `growth_document_events`: uploaded/downloaded/deleted(+restored) with actor + detail; written best-effort, never blocking | ✔ |
-| Activity integration | prospect documents also log `document_uploaded`/`document_deleted` to `growth_activity` (allowed by widened constraint — §5) | ✔ |
-| Signed URL scope | path is `{entity_type}/{entity_id}/{uuid}-{name}`, URL-safe, no wildcard; token embedded; expires 120 s | ✔ |
-| Orphan cleanup | upload succeeds but row insert fails → `removeDocumentObject()` best-effort delete | ✔ |
-| Restore flow | `document_events.event` includes `restored`; no restore UI yet — honest gap, listed in §15 | ⚠ pending (feature, not security) |
+| Requirement                          | Implementation                                                                                                                                                                                                                                        | Verdict                            |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| Private bucket `growth-os-documents` | `public=false`, `file_size_limit=10485760`, MIME allow-list; **no `storage.objects` policies** (verified 0) → no direct Supabase-role access at all                                                                                                   | ✔ (pending approval)              |
+| MIME allow-list                      | 13 types, enforced at bucket + app (`ALLOWED_DOCUMENT_TYPES`) + extension map for `application/octet-stream` browsers                                                                                                                                 | ✔                                 |
+| 10 MB cap                            | bucket limit + `size_bytes` CHECK ≤ 10485760 + app `MAX_DOCUMENT_BYTES`                                                                                                                                                                               | ✔                                 |
+| 120 s signed URLs                    | `createSignedDocumentUrl(path, 120)`; minted only server-side via service role after `requireOwner()`                                                                                                                                                 | ✔                                 |
+| Owner check on every document path   | `uploadDocument`, `downloadDocument`, `deleteDocument` each call `requireOwner()` **before** touching storage or DB                                                                                                                                   | ✔ (code-read this round)          |
+| Manipulated-ID safety                | `downloadDocument` fetches the row **by id** with the owner JWT; RLS limits to owner (only owner exists) — a guessed/foreign UUID returns no row → `redirect(…?docnotice=download-missing)`; no signed URL is created, nothing logged except the miss | ✔                                 |
+| Cross-entity lists                   | DocumentsPanel lists by entity with owner-JWT queries; other users have no rows to see (zero policies + no policies → deny)                                                                                                                           | ✔                                 |
+| Soft delete                          | `deleted_at`/`deleted_by`; list queries filter `deleted_at is null`; row never hard-deleted by the app                                                                                                                                                | ✔                                 |
+| Audit trail                          | `growth_document_events`: uploaded/downloaded/deleted(+restored) with actor + detail; written best-effort, never blocking                                                                                                                             | ✔                                 |
+| Activity integration                 | prospect documents also log `document_uploaded`/`document_deleted` to `growth_activity` (allowed by widened constraint — §5)                                                                                                                          | ✔                                 |
+| Signed URL scope                     | path is `{entity_type}/{entity_id}/{uuid}-{name}`, URL-safe, no wildcard; token embedded; expires 120 s                                                                                                                                               | ✔                                 |
+| Orphan cleanup                       | upload succeeds but row insert fails → `removeDocumentObject()` best-effort delete                                                                                                                                                                    | ✔                                 |
+| Restore flow                         | `document_events.event` includes `restored`; no restore UI yet — honest gap, listed in §15                                                                                                                                                            | ⚠ pending (feature, not security) |
 
 ### 10.2 Attack walk-through (what an attacker can and cannot do)
 
@@ -837,23 +843,25 @@ Add a **restore** action (undo soft delete) — the event taxonomy already antic
 Explicitly **not** to do (and not done): no restore, no PITR activation, no rehearsal against a scratch target (branching blocked by plan; a throwaway project is a paid decision — your call). Recovery procedure notes remain in `docs/production-recovery-2026-12-01.md` §3 (dashboard restore → PITR → logical salvage → rebuild schema from repo → Vercel rollback).
 
 Two hard facts to carry forward:
+
 - **Database backups do NOT include Storage API object bytes** (only metadata). If 000003 is approved and documents are uploaded, those files have no managed-backup protection; the DB side (metadata/audit) does. Keep independent copies of anything indispensable.
 - Deleting a Supabase project permanently deletes its backups; restores make the project inaccessible while running. Neither is performed or proposed.
 
 ---
+
 ## 12. QA documentation
 
 Full memo: `docs/qa-2026-12-01.md` (+ `docs/qa-2026-12-01/results.json`, 8 screenshots). The memo is now re-scoped into the five distinct quality strata below — **do not let “QA passed” blur them**:
 
-| # | Stratum | Status | Evidence |
-|---|---------|--------|----------|
-| 1 | **Public-page browser QA** (real Chromium vs production build) | **Verified** | 19 public routes × 1440/390 px + 7 service pages + legal + reduced-motion pass + client-side post-navigation; screenshots + results.json. Sole console error = Google Fonts CDN unreachable from this sandbox (environmental; production reachable). |
-| 2 | **Unauthenticated admin-route browser checks** | **Verified** | 9 admin URLs all render the sign-in shell; no workspace content painted; `/admin/growth-os` etc. protected. |
-| 3 | **Authenticated admin UI browser tests** | **Outstanding — not executed** | Requires owner credentials in a browser; not used without approval. Mocked e2e covers logic paths (assign/notify/documents soft-delete/etc.) but is **not** a browser verification. Owner spot-check recommended after merge. |
-| 4 | **Mocked e2e** (CI) | Passing 111/111 | `scripts/e2e/full-workflow-check.mjs`; deterministic fakes for Supabase/storage/network; sections include document + notification flows. CI runs this only. **Not an integration test.** |
-| 5 | **Real Supabase integration tests** | **Blocked (platform entitlement)** | `npm run test:integration` → `scripts/integration/real-preview-check.mjs`; refuses production ref; would exercise real auth/RLS/persistence on a **preview** branch. Supabase branching → HTTP 402 `entitlement_required` (Pro plan). **Never run — no real-persistence claim is made anywhere.** |
+| #   | Stratum                                                        | Status                             | Evidence                                                                                                                                                                                                                                                                                          |
+| --- | -------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **Public-page browser QA** (real Chromium vs production build) | **Verified**                       | 19 public routes × 1440/390 px + 7 service pages + legal + reduced-motion pass + client-side post-navigation; screenshots + results.json. Sole console error = Google Fonts CDN unreachable from this sandbox (environmental; production reachable).                                              |
+| 2   | **Unauthenticated admin-route browser checks**                 | **Verified**                       | 9 admin URLs all render the sign-in shell; no workspace content painted; `/admin/growth-os` etc. protected.                                                                                                                                                                                       |
+| 3   | **Authenticated admin UI browser tests**                       | **Outstanding — not executed**     | Requires owner credentials in a browser; not used without approval. Mocked e2e covers logic paths (assign/notify/documents soft-delete/etc.) but is **not** a browser verification. Owner spot-check recommended after merge.                                                                     |
+| 4   | **Mocked e2e** (CI)                                            | Passing 111/111                    | `scripts/e2e/full-workflow-check.mjs`; deterministic fakes for Supabase/storage/network; sections include document + notification flows. CI runs this only. **Not an integration test.**                                                                                                          |
+| 5   | **Real Supabase integration tests**                            | **Blocked (platform entitlement)** | `npm run test:integration` → `scripts/integration/real-preview-check.mjs`; refuses production ref; would exercise real auth/RLS/persistence on a **preview** branch. Supabase branching → HTTP 402 `entitlement_required` (Pro plan). **Never run — no real-persistence claim is made anywhere.** |
 
-Mocked e2e is deliberately *not* described as integration testing anywhere in the docs. Authenticated admin surfaces are explicitly marked not-browser-verified in the acceptance matrix.
+Mocked e2e is deliberately _not_ described as integration testing anywhere in the docs. Authenticated admin surfaces are explicitly marked not-browser-verified in the acceptance matrix.
 
 ---
 
@@ -887,12 +895,12 @@ Application order if you approve all four: **000001 → 000004 → 000002 → 00
 
 ### 14.2 Rollback decision table
 
-| Migration | Undo = | Data lost on undo | Interrupts |
-|-----------|--------|-------------------|------------|
-| 000001 | re-grant block (file header) + revert 2 call sites (git) | none | nothing (admin already service-role) |
-| 000002 | §5.6 | assignment history, notifications, prefs, task assignee/priority/closed_at | tasks/notifications UI |
-| 000003 | §6.7 | document metadata + audit trail (+ **files** if bucket emptied/deleted — export first; storage bytes have no managed backup) | documents UI |
-| 000004 | §7.6 | none | restores silent-empty lifecycle screens (not an error) |
+| Migration | Undo =                                                   | Data lost on undo                                                                                                            | Interrupts                                             |
+| --------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| 000001    | re-grant block (file header) + revert 2 call sites (git) | none                                                                                                                         | nothing (admin already service-role)                   |
+| 000002    | §5.6                                                     | assignment history, notifications, prefs, task assignee/priority/closed_at                                                   | tasks/notifications UI                                 |
+| 000003    | §6.7                                                     | document metadata + audit trail (+ **files** if bucket emptied/deleted — export first; storage bytes have no managed backup) | documents UI                                           |
+| 000004    | §7.6                                                     | none                                                                                                                         | restores silent-empty lifecycle screens (not an error) |
 
 ### 14.3 Production risks, ranked & honest
 
@@ -910,6 +918,7 @@ Application order if you approve all four: **000001 → 000004 → 000002 → 00
 **Found & fixed this round (code only, in PR #35):** silent-zero enquiries (§13.1) · lost/duplicate activity events (§13.3) · missing `server-only` guard (§13.2) · stale migration header count (§13.6).
 
 **Open, owner decisions outstanding — none blocking, all yours:**
+
 1. Apply/reject the four migrations (§4–§7).
 2. Backup confirmation in the dashboard (§11).
 3. Enquiry `email_digest` — defaults off; enabling sends email = needs separate approval + Brevo sender verified.
