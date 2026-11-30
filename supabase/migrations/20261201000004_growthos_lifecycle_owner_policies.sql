@@ -9,16 +9,24 @@
 -- growth_is_owner(); this migration extends that exact pattern.
 --
 -- Verified read-only 2026-12-01: enquiries = postgres+service_role only;
--- lifecycle tables carry default PUBLIC grants (anon/authenticated full CRUD),
--- neutralised only by zero-policy RLS. This migration also revokes anon
--- table grants (authenticated keeps its grants; rows are still gated by the
--- new owner policies). No data changes; policies only widen the OWNER's
--- visibility from "nothing" to "their own data".
+-- lifecycle tables carry default PUBLIC grants (anon/authenticated full
+-- CRUD incl. TRUNCATE/REFERENCES/TRIGGER), neutralised only by zero-policy
+-- RLS. This migration:
+--   * creates owner policies (rows visible to the owner only, as before the
+--     lifecycle migration attempted to hide them — but now actually readable
+--     by the owner);
+--   * revokes ALL table privileges from anon (nothing uses anon);
+--   * revokes ALL privileges from authenticated, then re-grants exactly
+--     SELECT/INSERT/UPDATE (what the admin app uses). TRUNCATE, REFERENCES,
+--     TRIGGER and DELETE are therefore no longer held by authenticated.
+-- No data changes. Defence in depth on top of growth_is_owner() RLS.
 --
 -- Rollback:
---   drop policy if exists growth_contacts_owner on public.growth_contacts;
---   -- … (one per table below) …
---   -- anon grants: only if you understand the default-grant exposure returns.
+--   drop policy if exists growth_contacts_owner on public.growth_contacts;   -- x13 (one per table)
+--   grant all on public.growth_contacts to anon;                              -- x13, restores default exposure
+--   grant all on public.growth_contacts to authenticated;                     -- x13, restores default grants
+--   -- Rolling back re-opens the default PUBLIC grants that this migration
+--   -- removes. Prefer rolling forward (fix-forward) over rolling back.
 begin;
 
 do $$
@@ -38,6 +46,8 @@ begin
       t || '_owner', t
     );
     execute format('revoke all on public.%I from anon', t);
+    execute format('revoke all on public.%I from authenticated', t);
+    execute format('grant select, insert, update on public.%I to authenticated', t);
   end loop;
 end $$;
 
