@@ -1,7 +1,10 @@
 # CTO mandate handover — 2026-11-30
 
-> **Update (2026-12-01):** the 7-item release-readiness directive is executed as far as
-> possible without owner approval. Current, authoritative statuses:
+> **Update (2026-12-01, migration review package):** the 7-item release-readiness directive is executed as far as
+> possible without owner approval. **Read `docs/migration-review-2026-12-01.md` first** —
+> complete technical review of the four pending migrations (exact SQL, rollbacks, dependencies,
+> live-database evidence, security analysis, owner decision sheet). Migrations remain NOT
+> applied; nothing merges/promotes/applies without owner approval. Current, authoritative statuses:
 > `docs/acceptance-matrix-2026-12-01.md` (supersedes the 2026-11-30 matrix) ·
 > `docs/qa-2026-12-01.md` (real-browser QA) · `docs/integration-testing.md` (mocked vs REAL,
 > real suite blocked: HTTP 402 branching unavailable) · `docs/production-recovery-2026-12-01.md`
