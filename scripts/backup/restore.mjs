@@ -97,7 +97,18 @@ async function main() {
   const tarBytes = decryptBackup(artifactBytes, key);
   const tarPath = path.join(work, 'payload.tar.gz');
   fs.writeFileSync(tarPath, tarBytes);
-  execFileSync('tar', ['-xzf', tarPath, '-C', stage], { stdio: ['ignore', 'pipe', 'pipe'] });
+  // Defence in depth: confine every archive member to the extraction dir.
+  const members = execFileSync('tar', ['-tzf', tarPath], { encoding: 'utf8' }).split('\n');
+  for (const member of members) {
+    if (!member.trim()) continue;
+    const normalized = member.replace(/\\/g, '/');
+    if (normalized.startsWith('/') || normalized.split('/').includes('..')) {
+      throw new Error(`unsafe path in backup archive: ${member}`);
+    }
+  }
+  execFileSync('tar', ['-xzf', tarPath, '-C', stage, '--no-same-owner'], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
   const root = fs.readdirSync(stage).find((n) => n.startsWith('kerifem-backup-'));
   if (!root) throw new Error('bundle does not contain kerifem-backup-* root');
   const bundleDir = path.join(stage, root);
@@ -154,6 +165,7 @@ async function main() {
     [
       '--no-owner',
       '--schema=public',
+      '--single-transaction',
       ...(wipeTarget ? ['--clean', '--if-exists'] : []),
       '--dbname',
       targetUrl,
@@ -287,10 +299,10 @@ async function main() {
       `- policies: ${policies} (source ${evidence.policies})`,
       `- functions: ${functions} (source ${evidence.functions})`,
       `- row-count mismatches: ${countMismatches.length ? countMismatches.join('; ') : 'none'}`,
-      `- storage restore: ${storageResult.status ?? 'ran'} (${(storageResult.objects ?? []).filter((o) => o.ok).length}/${(storageResult.objects ?? []).length} objects ok)`,
+      `- storage restore: ${storageResult.status ?? 'ran'} (${(storageResult.objects ?? []).filter((o) => o.ok).length}/${(storageResult.objects ?? []).length} uploaded; ${(storageResult.objects ?? []).filter((o) => o.verified).length}/${(storageResult.objects ?? []).length} checksum-verified)`,
       '',
-      '## Residual manual checks (runbook §5)',
-      '- Recreate the owner auth user (auth excluded by design).',
+      '## Residual manual checks (runbook §4)',
+      '- Convert the placeholder auth.users shell to a signable account (Auth Admin API) BEFORE first sign-in.',
       '- Sign in and open GrowthOS: pipeline, proposals, projects, documents.',
       '- Run one authenticated smoke check of an owner-only page.',
       '',

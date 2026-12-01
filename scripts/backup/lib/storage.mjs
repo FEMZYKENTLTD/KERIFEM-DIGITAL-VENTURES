@@ -131,8 +131,16 @@ export async function snapshotStorage({ includePublic = true, log = () => {} } =
   return { bucketConfig, objects };
 }
 
-/** Restore buckets + objects into a TARGET storage (env-configured). Refuses when no target config is present; never touches production unless it IS the target. */
+/** Restore buckets + objects into a TARGET storage (env-configured). Refuses when no target config is present, and refuses to target the production project. */
 export async function restoreStorage({ objects, bucketConfig, log = () => {} } = {}) {
+  const targetUrl =
+    process.env.BACKUP_STORAGE_BASE_URL ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    process.env.SUPABASE_URL ||
+    '';
+  if (String(targetUrl).includes('enhvqlqsuulfjyvmqxxv')) {
+    throw new Error('refusing storage restore: target references the production project ref');
+  }
   // 1) recreate buckets that do not exist (config captured at backup time)
   const existing = new Set((await listBuckets()).map((b) => b.id));
   const created = [];
@@ -168,14 +176,32 @@ export async function restoreStorage({ objects, bucketConfig, log = () => {} } =
       },
     );
     const ok = res.ok;
+    let verified = false;
+    if (ok) {
+      try {
+        const check = await api(
+          `/object/${obj.bucket}/${obj.path.split('/').map(encodeURIComponent).join('/')}`,
+          {},
+        );
+        if (check.ok) {
+          const buf = Buffer.from(await check.arrayBuffer());
+          verified = sha256Hex(buf) === (obj.sha256 ?? sha256Hex(data));
+        }
+      } catch {
+        verified = false;
+      }
+    }
     results.push({
       bucket: obj.bucket,
       path: obj.path,
       ok,
+      verified,
       status: res.status,
       sha256: obj.sha256 ?? sha256Hex(data),
     });
-    log(`restore ${obj.bucket}/${obj.path}: ${ok ? 'ok' : `HTTP ${res.status}`}`);
+    log(
+      `restore ${obj.bucket}/${obj.path}: ${ok ? (verified ? 'ok + checksum verified' : 'OK but checksum MISMATCH') : `HTTP ${res.status}`}`,
+    );
   }
   return { bucketsCreated: created, objects: results };
 }

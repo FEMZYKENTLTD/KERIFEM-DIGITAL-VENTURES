@@ -81,10 +81,20 @@ const localAdapter = {
 register(localAdapter);
 
 // ---------------------------------------------------------------------------
+// The application repository. A backup destination must NEVER alias it.
+export const APPLICATION_REPOSITORY = 'FEMZYKENTLTD/KERIFEM-DIGITAL-VENTURES';
+
+const GITHUB_ANON_HEADERS = Object.freeze({
+  Accept: 'application/vnd.github+json',
+  'User-Agent': 'kerifem-backup-gate/1.0',
+});
+
 // github-releases — zero-budget candidate: private repo, assets on a release
 // tag "backups". 2 GB soft cap per asset; assets are private to repo readers.
-// Requires: BACKUP_GITHUB_TOKEN (repo scope), BACKUP_GITHUB_REPO (owner/name),
-// and the repo to exist. Never logs the token.
+// Requires: BACKUP_GITHUB_TOKEN (FINE-GRAINED PAT scoped ONLY to the backup
+// repo with Contents: read and write), BACKUP_GITHUB_REPO (owner/name), and
+// the repo to exist, be PRIVATE, and be distinct from the application
+// repository. Never logs the token.
 // ---------------------------------------------------------------------------
 const githubReleasesAdapter = {
   id: () => 'github-releases',
@@ -111,6 +121,103 @@ const githubReleasesAdapter = {
     const t = process.env.BACKUP_GITHUB_TOKEN;
     if (!t) throw new Error('BACKUP_GITHUB_TOKEN is not set');
     return t;
+  },
+  /**
+   * F9 security gate (owner decision 2026-12-01) — fail-closed.
+   * Proves, before ANY upload/delete is permitted:
+   *   1. the backup repo is NOT the application repository;
+   *   2. the token is a fine-grained PAT (heuristic: github_pat_ prefix; classic ghp_ refused);
+   *   3. the repo exists, is accessible, and its visibility is private;
+   *   4. the repo is NOT reachable without credentials.
+   * Throws on any doubt. Never logs the token or response bodies with secrets.
+   */
+  async assertBackupRepoSafe() {
+    const repo = this.repo();
+    const appRepo = (process.env.GITHUB_REPOSITORY || APPLICATION_REPOSITORY).trim().toLowerCase();
+    if (
+      repo.toLowerCase() === appRepo ||
+      repo.toLowerCase() === APPLICATION_REPOSITORY.toLowerCase()
+    ) {
+      throw new Error(
+        `refusing: BACKUP_GITHUB_REPO (${repo}) is the application repository — backups must live in a separate, dedicated private repository`,
+      );
+    }
+    const token = this.token();
+    if (token.startsWith('ghp_')) {
+      throw new Error(
+        'BACKUP_GITHUB_TOKEN looks like a classic PAT (ghp_…) — refusing. Use a fine-grained PAT scoped ONLY to the backup repository with Contents: read and write.',
+      );
+    }
+    if (!token.startsWith('github_pat_')) {
+      throw new Error(
+        'BACKUP_GITHUB_TOKEN is not a fine-grained PAT (github_pat_…) — refusing. Classic PATs and opaque tokens are not accepted by this gate.',
+      );
+    }
+    let meta;
+    try {
+      const res = await this.api(`/repos/${repo}`);
+      meta = await res.json();
+    } catch (err) {
+      throw new Error(
+        `cannot verify backup repository ${repo} (${String(err.message).slice(0, 200)}) — refusing (fail-closed)`,
+      );
+    }
+    if (!meta || meta.private !== true) {
+      throw new Error(
+        `backup repository ${repo} is not private or its visibility cannot be established — refusing (fail-closed)`,
+      );
+    }
+    if (meta.visibility && meta.visibility !== 'private') {
+      throw new Error(
+        `backup repository ${repo} reports visibility=${meta.visibility} — refusing (fail-closed)`,
+      );
+    }
+    let anon;
+    try {
+      anon = await fetch(`${this.apiBase()}/repos/${repo}`, {
+        headers: GITHUB_ANON_HEADERS,
+        redirect: 'manual',
+        signal: AbortSignal.timeout(15000),
+      });
+    } catch (err) {
+      throw new Error(
+        `cannot establish unauthenticated accessibility of ${repo} (${String(err.message).slice(0, 120)}) — refusing (fail-closed)`,
+      );
+    }
+    if (anon.status === 200) {
+      throw new Error(
+        `backup repository ${repo} is reachable WITHOUT credentials (HTTP 200) — refusing (fail-closed)`,
+      );
+    }
+    return { ok: true, repo, visibility: 'private', unauthenticatedStatus: anon.status };
+  },
+  /**
+   * F9 post-upload verification — proves the named asset cannot be downloaded
+   * without credentials. Throws (fail-closed) when it can be.
+   */
+  async verifyAssetNotPublic(key) {
+    const repo = this.repo();
+    const assets = await this.listAssets();
+    const asset = assets.find((a) => a.name === key);
+    if (!asset) return { found: false, status: null };
+    let anon;
+    try {
+      anon = await fetch(`${this.apiBase()}/repos/${repo}/releases/assets/${asset.id}`, {
+        headers: { Accept: 'application/octet-stream', 'User-Agent': 'kerifem-backup-gate/1.0' },
+        redirect: 'manual',
+        signal: AbortSignal.timeout(15000),
+      });
+    } catch (err) {
+      throw new Error(
+        `cannot establish public accessibility of asset ${key} (${String(err.message).slice(0, 120)}) — refusing to claim the backup is private (fail-closed)`,
+      );
+    }
+    if (anon.status === 200) {
+      throw new Error(
+        `PUBLIC ASSET: ${key} (id ${asset.id}) downloads WITHOUT credentials (HTTP 200) — the backup is exposed. Investigate before any further backup.`,
+      );
+    }
+    return { found: true, status: anon.status };
   },
   apiBase() {
     return (process.env.BACKUP_GITHUB_API_BASE || 'https://api.github.com').replace(/\/$/, '');
@@ -183,11 +290,24 @@ const githubReleasesAdapter = {
     }
     return { key, bytes: buf.length };
   },
-  async get(key) {
+  async listAssets() {
     const repo = this.repo();
     const releaseId = await this.releaseId('backups');
-    const assetsRes = await this.api(`/repos/${repo}/releases/${releaseId}/assets?per_page=100`);
-    const assets = await assetsRes.json();
+    const out = [];
+    for (let page = 1; page <= 10; page += 1) {
+      const assetsRes = await this.api(
+        `/repos/${repo}/releases/${releaseId}/assets?per_page=100&page=${page}`,
+      );
+      const assets = await assetsRes.json();
+      if (!Array.isArray(assets) || assets.length === 0) break;
+      out.push(...assets);
+      if (assets.length < 100) break;
+    }
+    return out;
+  },
+  async get(key) {
+    const repo = this.repo();
+    const assets = await this.listAssets();
     const asset = assets.find((a) => a.name === key);
     if (!asset) throw new Error(`backup asset not found: ${key}`);
     const res = await this.api(`/repos/${repo}/releases/assets/${asset.id}`, {
@@ -196,21 +316,16 @@ const githubReleasesAdapter = {
     return Buffer.from(await res.arrayBuffer());
   },
   async list() {
-    const repo = this.repo();
-    const releaseId = await this.releaseId('backups');
-    const assetsRes = await this.api(`/repos/${repo}/releases/${releaseId}/assets?per_page=100`);
-    const assets = await assetsRes.json();
+    const assets = await this.listAssets();
     return assets
       .map((a) => ({ key: a.name, bytes: a.size, createdAt: a.created_at }))
       .sort((a, b) => a.key.localeCompare(b.key));
   },
   async delete(key, { apply = false } = {}) {
     if (!apply) return { dryRun: true, key };
-    const repo = this.repo();
-    const releaseId = await this.releaseId('backups');
-    const assetsRes = await this.api(`/repos/${repo}/releases/${releaseId}/assets?per_page=100`);
-    const assets = await assetsRes.json();
+    const assets = await this.listAssets();
     const asset = assets.find((a) => a.name === key);
+    const repo = this.repo();
     if (asset) await this.api(`/repos/${repo}/releases/assets/${asset.id}`, { method: 'DELETE' });
     return { dryRun: false, key };
   },

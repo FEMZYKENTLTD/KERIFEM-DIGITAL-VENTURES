@@ -23,7 +23,7 @@ an artifact, not a recovery point.
 ## 2. Architecture
 
 ```
-GitHub Actions (cron 30 2 * * *, or workflow_dispatch / admin button)
+GitHub Actions (workflow_dispatch / admin button — the scheduled daily cron is SUSPENDED by owner decision 2026-12-01 until a destination is provisioned, credentials are configured and one off-site backup has been verified)
         │
         ▼
 scripts/backup/backup.mjs
@@ -57,7 +57,9 @@ Generate the key once and keep it safe:
 
 ## 4. Scheduling
 
-- Cron: daily 02:30 UTC — `.github/workflows/backup.yml`.
+- Cron: **SUSPENDED** (owner decision 2026-12-01). Re-enable only after a
+  destination is provisioned, secrets are configured and one off-site backup
+  has been verified end-to-end. Manual dispatch remains available.
 - `workflow_dispatch` inputs: destination, `retention_apply` (default false),
   `no_storage` (default false).
 - Concurrency group `kerifem-backup` — runs never overlap; a scheduled run and
@@ -92,7 +94,7 @@ artifact **and** its `.sha256` sidecar. Dry-run is the default.
 Failures are visible in the Actions UI and in `/admin/backup` (once the ledger
 migration is applied and `BACKUP_RUNS_REST_URL` is set). There is **no
 notification channel to customers or third parties** — owner-visible only.
-If GitHub Actions itself is down, the schedule silently does nothing; check
+If the cron is re-enabled later and GitHub Actions itself is down, the schedule silently does nothing; check
 the dashboard weekly until the first off-site backup is verified.
 
 ## 7. Recovery
@@ -139,5 +141,10 @@ Rotations: none yet.
   `--schema=public` (+ best-effort migration history). Storage \_metadata*
   (buckets/object rows) is expected to come back via the Storage API path;
   verify in the drill.
-- auth users are not recoverable by definition (owner decision). Re-onboarding
-  is documented in the recovery runbook.
+- auth users are not recoverable by definition (owner decision). The recovery
+  runbook documents the **placeholder-first** restore (pre-insert an
+  `auth.users` identity shell for the owner's UUID — nine NOT NULL FKs depend
+  on it) followed by password conversion via the Auth Admin API; never an
+  email-based reset inside this runbook.
+- Restore is `--single-transaction`: any FK/type/schema mismatch rolls the
+  whole public-schema restore back atomically instead of leaving a partial target.

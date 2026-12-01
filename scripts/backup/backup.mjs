@@ -56,9 +56,44 @@ const NO_STORAGE = flag('no-storage');
 const KEEP_STAGING = flag('keep-staging');
 const WORK = arg('workdir', fs.mkdtempSync(path.join(os.tmpdir(), 'kerifem-backup-')));
 
-function fail(stage, message, extra = {}) {
-  const summary = { ok: false, stage, error: message, ...extra };
+/** Best-effort failure record to the ledger — never throws, never blocks. */
+async function recordFailedRun(stage, message, extra = {}) {
+  const recordUrl = process.env.BACKUP_RUNS_REST_URL;
+  const recordKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+  if (!recordUrl || !recordKey) return 'skipped (ledger not configured)';
+  try {
+    const res = await fetch(recordUrl, {
+      method: 'POST',
+      headers: {
+        apikey: recordKey,
+        ...(!recordKey.startsWith('sb_secret_') ? { Authorization: `Bearer ${recordKey}` } : {}),
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify({
+        kind: 'database',
+        status: 'failed',
+        started_at: new Date().toISOString(),
+        finished_at: new Date().toISOString(),
+        destination: extra.destination ?? DESTINATION,
+        verify_detail: `stage=${stage}: ${String(message).slice(0, 1000)}`,
+        manifest: { stage },
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    return res.ok ? 'growth_backup_runs' : `skipped (HTTP ${res.status})`;
+  } catch (err) {
+    return `skipped (${String(err.message).slice(0, 120)})`;
+  }
+}
+
+async function fail(stage, message, extra = {}) {
+  const recorded = await recordFailedRun(stage, message, extra).catch(() => 'skipped (error)');
+  const summary = { ok: false, stage, error: message, recorded, ...extra };
   console.error(JSON.stringify(summary, null, 2));
+  console.log(
+    `::error title=Backup failed (${stage})::${String(message).replace(/\n/g, ' ').slice(0, 400)}`,
+  );
   process.exit(stage === 'config' ? 2 : 1);
 }
 
@@ -75,7 +110,7 @@ const pgDump = findBinary('pg_dump');
 
 const dbUrl = process.env.BACKUP_DATABASE_URL;
 if (!dbUrl)
-  fail(
+  await fail(
     'config',
     'BACKUP_DATABASE_URL is not set (use the Supabase Session pooler URL, not the IPv6 direct host — see runbook)',
     { destination: DESTINATION },
@@ -85,7 +120,7 @@ let key;
 try {
   key = parseEncryptionKey(process.env.BACKUP_ENCRYPTION_KEY);
 } catch (err) {
-  fail('config', err.message, { destination: DESTINATION });
+  await fail('config', err.message, { destination: DESTINATION });
 }
 
 const id = backupId(new Date());
@@ -143,7 +178,7 @@ try {
     { stdio: ['ignore', 'pipe', 'pipe'] },
   );
 } catch (err) {
-  fail('database', `pg_dump failed: ${String(err.message).slice(0, 300)}`, {
+  await fail('database', `pg_dump failed: ${String(err.message).slice(0, 300)}`, {
     destination: DESTINATION,
   });
 }
@@ -248,7 +283,7 @@ if (!NO_STORAGE && storageConfigured) {
       bytes: 0,
     };
     log('stage=storage FAILED:', storageEvidence.reason);
-    fail('storage', storageEvidence.reason, { destination: DESTINATION });
+    await fail('storage', storageEvidence.reason, { destination: DESTINATION });
   }
 } else if (!NO_STORAGE) {
   storageEvidence = {
@@ -325,7 +360,9 @@ let artifactBytes;
 try {
   artifactBytes = encryptBackup(tarBytes, key);
 } catch (err) {
-  fail('encryption', `refusing to upload plaintext: ${err.message}`, { destination: DESTINATION });
+  await fail('encryption', `refusing to upload plaintext: ${err.message}`, {
+    destination: DESTINATION,
+  });
 }
 const artifact = artifactName(id);
 const artifactDir = path.join(WORK, 'out');
@@ -340,17 +377,34 @@ log(`stage=encrypt done — ${artifactBytes.length} bytes, sha256=${artifactSha.
 const destination = getDestination(DESTINATION);
 log(`stage=upload destination=${DESTINATION} (configured: ${destination.configured()})`);
 if (!destination.configured()) {
-  fail(
+  await fail(
     'upload',
     `destination "${DESTINATION}" is not configured (missing credentials/env). Refusing to claim success.`,
     { destination: DESTINATION },
   );
 }
+// F9 security gate (owner decision 2026-12-01): before ANY upload is permitted,
+// prove the backup repository is separate, private and not anonymously
+// reachable. Fail-closed — the run stops here on any doubt.
+if (typeof destination.assertBackupRepoSafe === 'function') {
+  try {
+    const gate = await destination.assertBackupRepoSafe();
+    log(
+      `stage=upload repo-gate ok — ${gate.repo} private (unauthenticated HTTP ${gate.unauthenticatedStatus})`,
+    );
+  } catch (err) {
+    await fail(
+      'upload',
+      `backup repository safety gate refused: ${String(err.message).slice(0, 300)}`,
+      { destination: DESTINATION },
+    );
+  }
+}
 try {
   await destination.put(artifact, artifactPath);
   await destination.put(checksumSidecarName(id), path.join(artifactDir, checksumSidecarName(id)));
 } catch (err) {
-  fail('upload', String(err.message).slice(0, 300), { destination: DESTINATION });
+  await fail('upload', String(err.message).slice(0, 300), { destination: DESTINATION });
 }
 log('stage=upload ok');
 
@@ -391,6 +445,19 @@ try {
   verifyDetail = `VERIFICATION FAILED: ${String(err.message).slice(0, 300)}`;
   console.error(`[${id}] stage=verify FAILED:`, verifyDetail);
 }
+// F9 post-upload verification: prove the stored artifact is NOT publicly
+// downloadable. Fail-closed — verification is revoked on any doubt.
+if (verified && typeof destination.verifyAssetNotPublic === 'function') {
+  try {
+    const probe = await destination.verifyAssetNotPublic(artifact);
+    verifyDetail += `; unauthenticated asset fetch: HTTP ${probe.status} (not publicly readable)`;
+    log(`stage=verify public-access probe ok — unauthenticated HTTP ${probe.status}`);
+  } catch (err) {
+    verified = false;
+    verifyDetail = String(err.message).slice(0, 300);
+    console.error(`[${id}] stage=verify FAILED (public-access probe):`, verifyDetail);
+  }
+}
 
 // ---------------------------------------------------------------- retention (dry-run unless --retention-apply)
 let retention;
@@ -415,13 +482,32 @@ try {
       return { name: f.key, createdAt, verified: f.key === artifact && verified };
     });
   retention = classifyRetention(backups, DEFAULT_POLICY, new Date());
+  // Safety invariant (owner mandate): retention must never delete the latest
+  // verified recovery point. This run only knows its own verification state,
+  // so when NO listed artifact is known-verified we refuse to delete anything,
+  // even with --retention-apply.
   if (RETENTION_APPLY) {
-    for (const expired of retention.expire) {
-      await destination.delete(expired.name, { apply: true });
-      await destination.delete(expired.name.replace(/\.kern$/, '.kern.sha256'), { apply: true });
+    if (typeof destination.assertBackupRepoSafe === 'function') {
+      await destination.assertBackupRepoSafe(); // throws → caught below → no deletes (fail-closed)
     }
+    const anyVerified = backups.some((b) => b.verified);
+    if (!anyVerified) {
+      log(
+        'stage=retention REFUSED — no verified backup in the listing; nothing deleted (protects the latest verified recovery point). Produce a verified backup before applying retention.',
+      );
+      retention = { ...retention, applied: false, refusal: 'no verified backup in listing' };
+    } else {
+      for (const expired of retention.expire) {
+        await destination.delete(expired.name, { apply: true });
+        await destination.delete(expired.name.replace(/\.kern$/, '.kern.sha256'), {
+          apply: true,
+        });
+      }
+      retention = { ...retention, applied: true };
+    }
+  } else {
+    retention = { ...retention, applied: false };
   }
-  retention = { ...retention, applied: RETENTION_APPLY };
   log(
     `stage=retention ${RETENTION_APPLY ? 'APPLIED' : 'dry-run'} — keep ${retention.keep.length}, expire ${retention.expire.length}, protected=${retention.protected}`,
   );

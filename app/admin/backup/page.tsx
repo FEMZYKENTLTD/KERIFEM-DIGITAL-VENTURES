@@ -4,6 +4,7 @@ import {
   Archive,
   CheckCircle2,
   Clock3,
+  HelpCircle,
   Database,
   HardDrive,
   History,
@@ -110,34 +111,35 @@ export default async function BackupPage({
   };
   const dispatchNotice = params.dispatch ? dispatchMessage[params.dispatch] : undefined;
 
-  const restoreChecklist = [
+  const restoreChecklist: Array<{ label: string; state: 'done' | 'pending' | 'unknown' }> = [
     {
-      label: 'Backup encryption key held in GitHub Secrets (never in the app, never in git)',
-      done: true,
+      label:
+        'Backup encryption key held in GitHub Secrets (this page cannot see GitHub secrets — the workflow config gate enforces it on every run)',
+      state: 'unknown',
     },
     {
       label:
-        'Backup pipeline implemented, tested locally (encryption, checksums, restore drill on pgserver)',
-      done: true,
+        'Backup pipeline implemented; local PG16 drill passed (encryption, checksums, restore into a second disposable database)',
+      state: 'done',
     },
-    { label: 'At least one verified backup exists', done: Boolean(latestVerified) },
+    { label: 'At least one verified backup exists', state: latestVerified ? 'done' : 'pending' },
     {
       label:
         'Off-site destination configured (GitHub Releases / B2 / R2 documented, owner must pick one and add secrets)',
-      done: false,
+      state: 'pending',
     },
     {
       label:
         'Disposable Supabase restore drill executed and reported (runbook pending owner sign-off)',
-      done: false,
+      state: 'pending',
     },
     {
       label:
         'Backup runs ledger migration applied (supabase/migrations/20261201000005_backup_runs.sql)',
-      done: ledgerReady,
+      state: ledgerReady ? 'done' : 'pending',
     },
   ];
-  const restoreScore = restoreChecklist.filter((c) => c.done).length;
+  const restoreScore = restoreChecklist.filter((c) => c.state === 'done').length;
 
   const retentionNote =
     'Policy: keep 7 daily, 4 weekly, 12 monthly recovery points; the newest VERIFIED backup can never be expired. Dry-run by default; applying deletion requires --retention-apply.';
@@ -308,8 +310,10 @@ export default async function BackupPage({
         <ul className="backup-checklist" style={{ listStyle: 'none', padding: 0 }}>
           {restoreChecklist.map((item) => (
             <li key={item.label}>
-              {item.done ? (
+              {item.state === 'done' ? (
                 <CheckCircle2 size={17} className="done" aria-label="done" />
+              ) : item.state === 'unknown' ? (
+                <HelpCircle size={17} className="pending" aria-label="unknown to this page" />
               ) : (
                 <XCircle size={17} className="pending" aria-label="pending" />
               )}

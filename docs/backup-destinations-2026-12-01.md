@@ -42,21 +42,62 @@ already has an account for.
 Nothing in this document provisions anything. Selecting a destination and
 adding secrets is an explicit owner action.
 
-## Setup — GitHub Releases (if approved)
+## Setup — GitHub Releases (SELECTED by owner 2026-12-01, subject to F9 gate)
+
+Owner decision 2026-12-01: GitHub Releases on a **new, dedicated, private**
+repository is the intended primary destination. Nothing is provisioned yet.
+The F9 safety gate (below) is implemented and unit-tested; it fails CLOSED
+before any upload is permitted.
+
+### Hard requirements (verified in code, fail-closed)
+
+`scripts/backup/lib/destinations.mjs → assertBackupRepoSafe()` throws — and
+`scripts/backup/backup.mjs` aborts the run before `put()` — unless ALL of
+the following hold:
+
+1. `BACKUP_GITHUB_REPO` is **not** the application repository
+   (`FEMZYKENTLTD/KERIFEM-DIGITAL-VENTURES`, or `$GITHUB_REPOSITORY` in CI).
+   Backups live in a separate, dedicated repository.
+2. `BACKUP_GITHUB_TOKEN` is a **fine-grained PAT** (`github_pat_…`). Classic
+   PATs (`ghp_…`) and other opaque tokens are refused. Scope: that one
+   repository only, **Contents: read and write**. No other permissions.
+   (Fine-grained PATs expire — set expiry ≤ 90 days and calendar a rotation;
+   GitHub does not let the API introspect a PAT's granted permissions, so the
+   UI step is part of the gate procedure, not code.)
+3. Authenticated `GET /repos/{repo}` succeeds and reports `private: true`
+   (and `visibility: 'private'` when present). Unverifiable/public ⇒ refuse.
+4. Unauthenticated `GET /repos/{repo}` does NOT return HTTP 200.
+
+`verifyAssetNotPublic()` runs after upload + read-back verification: an
+unauthenticated `GET /repos/{repo}/releases/assets/{id}` (Accept
+octet-stream) MUST NOT return HTTP 200. If it does, verification is revoked,
+the run is marked failed, and the artifact must be treated as exposed.
+
+Unit tests: `scripts/backup/test/github-releases.test.mjs` covers all of the
+above against an in-process mock — zero real GitHub calls.
+
+### Operator steps (owner actions only)
 
 1. Create a **private** repository, e.g. `FEMZYKENTLTD/kerifem-backups`.
-   Do NOT make it public — artifacts are encrypted but metadata (manifest,
-   file names) should not be public either.
+   Do NOT make it public and do NOT enable forks. Backups must NEVER share
+   the application repository.
 2. Create a fine-grained PAT scoped to that repo only: **Contents: read and
-   write**. (Release assets are managed under repo contents.)
-3. In the KERIFEM-DIGITAL-VENTURES repository → Settings → Secrets and variables → Actions:
+   write**. Nothing else. Set an expiry ≤ 90 days.
+3. In the application repository → Settings → Secrets and variables → Actions:
    - `BACKUP_GITHUB_REPO` = `FEMZYKENTLTD/kerifem-backups`
    - `BACKUP_GITHUB_TOKEN` = the PAT
    - `BACKUP_DESTINATION` = `github-releases`
-4. Workflow: `.github/workflows/backup.yml` uploads to the `backups` release
-   tag (created on first run). Assets are named per the UTC stamp.
+4. Workflow dispatch (manual) uploads to the `backups` release tag (created
+   on first run). Assets are named per the UTC stamp.
 5. Retention is enforced by the workflow’s dry-run/apply logic against the
-   `.kern` asset listing — **not** by GitHub.
+   `.kern` asset listing — **not** by GitHub. Retention deletes re-run the
+   F9 gate first (fail-closed).
+6. After the first real upload, confirm on github.com INCOGNITO that neither
+   `https://github.com/{repo}` nor the asset URL resolves without login.
+
+**Note:** the scheduled daily cron is SUSPENDED (owner decision 2026-12-01)
+until a destination is provisioned, credentials are configured and one
+off-site backup has been verified end-to-end. Manual dispatch only.
 
 ## Setup — Backblaze B2 (if approved)
 

@@ -1,11 +1,13 @@
 name: KERIFEM Backup
 
+# SCHEDULED RUNS ARE SUSPENDED (owner decision 2026-12-01). The cron stays off
+# until ALL of the following are true:
+#   1. a real destination has been provisioned (dedicated PRIVATE backup repo),
+#   2. credentials are configured in GitHub secrets, and
+#   3. one successful off-site backup has been verified end-to-end.
+# Manual workflow_dispatch remains available for isolated development
+# environments and drills. Re-enable the schedule only by owner decision.
 on:
-  schedule:
-    # Daily at 02:30 UTC. Until the owner provisions the destination secrets
-    # (see docs/backup-destinations-2026-12-01.md), each run fails fast at the
-    # configuration gate instead of silently skipping.
-    - cron: '30 2 * * *'
   workflow_dispatch:
     inputs:
       destination:
@@ -80,7 +82,7 @@ jobs:
           BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          BACKUP_DESTINATION: ${{ inputs.destination || 'github-releases' }}
+          BACKUP_DESTINATION: ${{ inputs.destination || secrets.BACKUP_DESTINATION || 'github-releases' }}
           BACKUP_PROJECT_REF: enhvqlqsuulfjyvmqxxv
           BACKUP_GITHUB_TOKEN: ${{ secrets.BACKUP_GITHUB_TOKEN }}
           BACKUP_GITHUB_REPO: ${{ secrets.BACKUP_GITHUB_REPO }}

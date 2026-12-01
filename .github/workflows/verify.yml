@@ -32,6 +32,8 @@ jobs:
       - run: npm run test:website-research
       - run: npm run test:hunter
       - run: npm run test:hunter-contacts-db
+      # Backup & Recovery suites — failures block this check (owner decision 2026-12-01).
+      - run: npm run test:backup
       - run: npm run build
       - run: npm run typecheck
       - run: npm run test:e2e
