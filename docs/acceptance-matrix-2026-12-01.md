@@ -61,7 +61,7 @@ Each migration: exact SQL + rollback + dependencies + evidence in `docs/migratio
 | `20261201000001_attribution_view_service_role.sql`     | revoke PUBLIC/anon/authenticated on the view; `service_role` SELECT only; restate security_invoker  | Very low; privileges only, no data                                     | re-grant block (header/review §4.6)                 |
 | `20261201000002_task_assignment_notifications.sql`     | tasks assignee/priority/closed_at; assignments history; in-app notifications; preferences singleton | Low; new objects + widened CHECKs                                      | drop new objects + restore CHECKs (review §5.6)     |
 | `20261201000003_document_management.sql`               | private bucket `growth-os-documents` + `growth_documents` + `growth_document_events`                | Low; bucket private; **no storage policies — bytes service-role only** | drop tables; delete bucket when empty (review §6.7) |
-| `20261201000004_growthos_lifecycle_owner_policies.sql` | owner policies on 13 lifecycle tables; `anon` revoked; `authenticated` SELECT/INSERT/UPDATE only    | Low; grants narrower; rows only widen for the owner                    | drop policies; restore grants (review §7.6)         |
+| `20261201000004_growthos_lifecycle_owner_policies.sql` | owner policies on 13 lifecycle tables; PUBLIC/anon revoked; authenticated SELECT/INSERT/UPDATE only |
 
 ## E. This round’s defects found & fixed (code only, commits d68561f + 6cb5cf1)
 
@@ -69,6 +69,18 @@ Each migration: exact SQL + rollback + dependencies + evidence in `docs/migratio
 - **Activity-log double-write/silent-drop** — manual `task_created` duplicated the trigger; manual `task_status_changed` violated the CHECK constraint and was silently swallowed. Manual inserts removed; trigger is now the single writer; DB-level `task_assigned`/`document_*` events allowed by the widened CHECK.
 - **`lib/enquiry-store.ts` now `import 'server-only'`** (holds service key).
 - **Silent-zero counts/pipeline were the exact same failure class as Finding B** — approval of 000004 closes the remainder on the lifecycle tables.
+
+## E2. Second-pass security review (2026-12-01, owner-requested; PR #35, migrations still unapplied)
+
+| Check                                                                           | Result                                                                                                                                                                                                                                                          | Evidence                          |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| PUBLIC privilege inheritance on the 13 lifecycle tables                         | **None exists** — verified at ACL level (`relacl`, `pg_default_acl`: zero empty-grantee entries; grants come from explicit Supabase default privileges, not PUBLIC). Migration 000004 now also `revoke all … from public` per table (no-op today; future-proof) | review package §7a.1              |
+| Effective privileges after 000004 (rolled-back, labeled, all 13 tables uniform) | `anon` = none · `authenticated` = **INSERT, SELECT, UPDATE** (no DELETE/TRUNCATE/REFERENCES/TRIGGER/MAINTAIN) · `service_role`/`postgres` = FULL (`arwdDxtm`)                                                                                                   | §7a.2                             |
+| DELETE/TRUNCATE/REFERENCES/TRIGGER via inherited or direct grants               | **not reachable** for anon/authenticated; PG17 `MAINTAIN` included in revocations                                                                                                                                                                               | §7a.2, §7a.6                      |
+| Owner identity vs unrelated authenticated users                                 | owner JWT → full row access under `growth_is_owner()`; unrelated synthetic JWT → 0 rows on all probed tables, UPDATE 0 rows, INSERT → 42501 (policy); `growth_is_owner()` → false                                                                               | §7a.3                             |
+| `growth_is_owner()` hardening                                                   | SECURITY DEFINER, `SET search_path TO ''`, STABLE, owner `postgres`, ACL `{postgres=X, authenticated=X}` (EXECUTE only, no PUBLIC), pins confirmed email + non-null `email_confirmed_at` against `auth.users`                                                   | §7a.4                             |
+| DELETE required by app on lifecycle tables?                                     | **No** — zero `.delete()` call sites; hard delete only via security-definer `growth_delete_prospect` (owner-checked) + `ON DELETE CASCADE`                                                                                                                      | §7a.5                             |
+| Migration status                                                                | 000004 re-amended (PUBLIC revoke) + re-simulated rolled-back; all four remain **unapplied**                                                                                                                                                                     | migration file; review package §7 |
 
 ## F. Explicit non-claims
 
@@ -79,7 +91,7 @@ Each migration: exact SQL + rollback + dependencies + evidence in `docs/migratio
 
 ## Owner actions required (in order)
 
-1. **Read `docs/migration-review-2026-12-01.md`**; approve/reject the four migrations per-migration (all optional, any subset).
+1. **Read `docs/migration-review-2026-12-01.md`** (incl. §7a second-pass security verification); approve/reject the four migrations per-migration (all optional, any subset).
 2. Confirm backups in the dashboard (A5, exact path above) and paste the outcome.
 3. Decide on preview branching (plan upgrade) or a throwaway preview project → then `npm run test:integration` (A4).
 4. Merge PR #35 when satisfied; **promotion is a separate approval**.

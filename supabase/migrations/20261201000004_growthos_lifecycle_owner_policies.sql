@@ -8,10 +8,20 @@
 -- instead of data. The foundation tables instead carry owner policies built on
 -- growth_is_owner(); this migration extends that exact pattern.
 --
--- Verified read-only 2026-12-01: enquiries = postgres+service_role only;
--- lifecycle tables carry default PUBLIC grants (anon/authenticated full
--- CRUD incl. TRUNCATE/REFERENCES/TRIGGER), neutralised only by zero-policy
--- RLS. This migration:
+-- Verified read-only 2026-12-01 (effective privileges, not just statements):
+--   * relacl on all 13 tables = {postgres=arwdDxtm, anon=arwdDxtm,
+--     authenticated=arwdDxtm, service_role=arwdDxtm} ('m' = PG17 MAINTAIN) —
+--     NO PUBLIC (empty-grantee) entries on any table, and NONE in the
+--     schema default privileges either (pg_default_acl) — the wide grants
+--     come from explicit Supabase default privileges for anon/authenticated/
+--     service_role, NOT from PUBLIC inheritance.
+--   * This migration nonetheless revokes from PUBLIC as well (idempotent,
+--     no-op today, defence in depth if default ACLs ever change).
+--   * 'arwdDxtm' = INSERT,SELECT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,
+--     MAINTAIN. authenticated keeps only SELECT/INSERT/UPDATE afterwards;
+--     anon gets nothing; MAINTAIN/TRUNCATE/REFERENCES/TRIGGER/DELETE are
+--     therefore unreachable via PUBLIC inheritance or direct grants.
+-- This migration:
 --   * creates owner policies (rows visible to the owner only, as before the
 --     lifecycle migration attempted to hide them — but now actually readable
 --     by the owner);
@@ -23,10 +33,11 @@
 --
 -- Rollback:
 --   drop policy if exists growth_contacts_owner on public.growth_contacts;   -- x13 (one per table)
+--   grant all on public.growth_contacts to public;                            -- x13
 --   grant all on public.growth_contacts to anon;                              -- x13, restores default exposure
 --   grant all on public.growth_contacts to authenticated;                     -- x13, restores default grants
---   -- Rolling back re-opens the default PUBLIC grants that this migration
---   -- removes. Prefer rolling forward (fix-forward) over rolling back.
+--   -- Rolling back re-opens the default grants that this migration removes.
+--   -- Prefer rolling forward (fix-forward) over rolling back.
 begin;
 
 do $$
@@ -45,6 +56,7 @@ begin
       'create policy %I on public.%I for all using (growth_is_owner()) with check (growth_is_owner())',
       t || '_owner', t
     );
+    execute format('revoke all on public.%I from public', t);      -- no-op today (relacl verified); stays correct if default ACLs change
     execute format('revoke all on public.%I from anon', t);
     execute format('revoke all on public.%I from authenticated', t);
     execute format('grant select, insert, update on public.%I to authenticated', t);

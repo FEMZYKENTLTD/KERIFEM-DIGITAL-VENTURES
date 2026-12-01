@@ -17,6 +17,7 @@ How to respond: reply per migration ID — `000001 approve` / `000001 reject`, `
 5. [Migration 000002 — task assignment & in-app notifications](#5-migration-000002--task-assignment--in-app-notifications)
 6. [Migration 000003 — document management (private bucket)](#6-migration-000003--document-management-private-bucket)
 7. [Migration 000004 — lifecycle owner policies (Finding B)](#7-migration-000004--lifecycle-owner-policies-finding-b)
+   - 7a. Second-pass PUBLIC / effective-privilege & `growth_is_owner()` verification
 8. [Lifecycle-table root-cause analysis (complete)](#8-lifecycle-table-root-cause-analysis-complete)
 9. [Attribution-view security correction — confirmation with evidence](#9-attribution-view-security-correction--confirmation-with-evidence)
 10. [Document-management security model review](#10-document-management-security-model-review)
@@ -73,9 +74,14 @@ Project `enhvqlqsuulfjyvmqxxv` (“Kerifem Enquiries”), eu-west-1, PostgreSQL 
 
 Tables **with** policies (10): `growth_prospects`, `growth_activity`, `growth_agent_runs`, `growth_deletion_audit`, `growth_discovery_requests`, `growth_hunter_contact_requests`, `growth_tasks`, `growth_evidence` (2 policies), `growth_hunter_contacts` (2), `growth_campaigns` (4) — following the `growth_is_owner()` foundation pattern.
 
-### 2.2 Pre-fix table grants on the 13 lifecycle tables (labeled probe, 2026-12-01)
+### 2.2 Pre-fix table grants on the 13 lifecycle tables (labeled probes, 2026-12-01, second pass)
 
-`information_schema.role_table_grants` for `growth_projects` returned, for **each** of anon / authenticated / postgres / service*role: `DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE` — i.e. default PUBLIC grants, because the lifecycle migration created tables without explicit revokes. RLS with zero policies was the \_only* thing standing between `anon` and the rows. RLS is not a grant substitute, and `TRUNCATE` is never gated by RLS (PostgREST does not expose it, which is why nothing exploded — this is still far wider than necessary).
+Effective privileges were verified at the ACL level, not by reading statements (second-pass review, §7a):
+
+- `relacl` on all 13 tables = `{postgres=arwdDxtm, anon=arwdDxtm, authenticated=arwdDxtm, service_role=arwdDxtm}` — identical for every table. `m` = the PostgreSQL 17 `MAINTAIN` privilege; the set is `INSERT(a) SELECT(r) UPDATE(w) DELETE(d) TRUNCATE(D) REFERENCES(x) TRIGGER(t) MAINTAIN(m)`.
+- **No PUBLIC (empty-grantee) entries exist on any of the 13 tables, and none exist in the schema default privileges (`pg_default_acl`)** for either `postgres` or `supabase_admin` as grantor — the wide grants come from _explicit_ Supabase default privileges for anon/authenticated/service_role applied at CREATE TABLE time, **not** from PUBLIC inheritance (§7a.1).
+- `anon` / `authenticated` / `service_role` held FULL (`arwdDxtm`) effective privileges; `postgres` likewise.
+- RLS with zero policies was therefore the **only** barrier — grants were never scoped. `TRUNCATE`/`MAINTAIN` are never gated by RLS (PostgREST does not expose either over the API, which is why nothing broke — this was still far wider than necessary).
 
 ### 2.3 The one and only user
 
@@ -591,6 +597,7 @@ delete from storage.buckets where id = 'growth-os-documents';  -- only when empt
 ## 7. Migration 000004 — lifecycle owner policies (Finding B)
 
 **File:** `supabase/migrations/20261201000004_growthos_lifecycle_owner_policies.sql` · **Risk: low** · **Data: none (policies + privileges)** · **Independently approvable: yes**
+_Second-pass amendment: an explicit `revoke all … from public` now runs per table (no-op today — PUBLIC held no entries — defence in depth if default ACLs ever change). Effective privileges re-verified after the amendment: §7a._
 
 ### 7.1 Complete SQL (verbatim from the file — this is exactly what would run)
 
@@ -605,10 +612,20 @@ delete from storage.buckets where id = 'growth-os-documents';  -- only when empt
 -- instead of data. The foundation tables instead carry owner policies built on
 -- growth_is_owner(); this migration extends that exact pattern.
 --
--- Verified read-only 2026-12-01: enquiries = postgres+service_role only;
--- lifecycle tables carry default PUBLIC grants (anon/authenticated full
--- CRUD incl. TRUNCATE/REFERENCES/TRIGGER), neutralised only by zero-policy
--- RLS. This migration:
+-- Verified read-only 2026-12-01 (effective privileges, not just statements):
+--   * relacl on all 13 tables = {postgres=arwdDxtm, anon=arwdDxtm,
+--     authenticated=arwdDxtm, service_role=arwdDxtm} ('m' = PG17 MAINTAIN) —
+--     NO PUBLIC (empty-grantee) entries on any table, and NONE in the
+--     schema default privileges either (pg_default_acl) — the wide grants
+--     come from explicit Supabase default privileges for anon/authenticated/
+--     service_role, NOT from PUBLIC inheritance.
+--   * This migration nonetheless revokes from PUBLIC as well (idempotent,
+--     no-op today, defence in depth if default ACLs ever change).
+--   * 'arwdDxtm' = INSERT,SELECT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,
+--     MAINTAIN. authenticated keeps only SELECT/INSERT/UPDATE afterwards;
+--     anon gets nothing; MAINTAIN/TRUNCATE/REFERENCES/TRIGGER/DELETE are
+--     therefore unreachable via PUBLIC inheritance or direct grants.
+-- This migration:
 --   * creates owner policies (rows visible to the owner only, as before the
 --     lifecycle migration attempted to hide them — but now actually readable
 --     by the owner);
@@ -620,10 +637,11 @@ delete from storage.buckets where id = 'growth-os-documents';  -- only when empt
 --
 -- Rollback:
 --   drop policy if exists growth_contacts_owner on public.growth_contacts;   -- x13 (one per table)
+--   grant all on public.growth_contacts to public;                            -- x13
 --   grant all on public.growth_contacts to anon;                              -- x13, restores default exposure
 --   grant all on public.growth_contacts to authenticated;                     -- x13, restores default grants
---   -- Rolling back re-opens the default PUBLIC grants that this migration
---   -- removes. Prefer rolling forward (fix-forward) over rolling back.
+--   -- Rolling back re-opens the default grants that this migration removes.
+--   -- Prefer rolling forward (fix-forward) over rolling back.
 begin;
 
 do $$
@@ -642,6 +660,7 @@ begin
       'create policy %I on public.%I for all using (growth_is_owner()) with check (growth_is_owner())',
       t || '_owner', t
     );
+    execute format('revoke all on public.%I from public', t);      -- no-op today (relacl verified); stays correct if default ACLs change
     execute format('revoke all on public.%I from anon', t);
     execute format('revoke all on public.%I from authenticated', t);
     execute format('grant select, insert, update on public.%I to authenticated', t);
@@ -653,13 +672,14 @@ commit;
 
 ### 7.2 What it changes
 
-| Object                                       | Before                                                         | After                                                                                                                                                                        |
-| -------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 13 lifecycle tables — RLS                    | enabled, **zero policies**                                     | enabled, one owner policy each: `FOR ALL using (growth_is_owner()) with check (growth_is_owner())`                                                                           |
-| 13 lifecycle tables — `anon` grants          | FULL (DELETE/INSERT/REFERENCES/SELECT/TRIGGER/TRUNCATE/UPDATE) | **none** (revoked)                                                                                                                                                           |
-| 13 lifecycle tables — `authenticated` grants | FULL                                                           | **SELECT, INSERT, UPDATE only** — DELETE/TRUNCATE/REFERENCES/TRIGGER revoked. (App audit: zero `.delete()` call sites on lifecycle tables; upsert needs INSERT+UPDATE only.) |
-| `postgres`, `service_role`                   | FULL                                                           | unchanged (server/postgres keep full — service role bypasses RLS by design for server-side readers)                                                                          |
-| Tables created/dropped, data                 | —                                                              | none                                                                                                                                                                         |
+| Object                                       | Before                              | After                                                                                                                                                                                                                                                                                                                         |
+| -------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 13 lifecycle tables — RLS                    | enabled, **zero policies**          | enabled, one owner policy each: `FOR ALL using (growth_is_owner()) with check (growth_is_owner())`                                                                                                                                                                                                                            |
+| 13 lifecycle tables — `PUBLIC`               | none today (relacl verified, §7a.1) | explicit `revoke all from public` added anyway (defence in depth; idempotent)                                                                                                                                                                                                                                                 |
+| 13 lifecycle tables — `anon` grants          | FULL (`arwdDxtm`)                   | **none** (revoked)                                                                                                                                                                                                                                                                                                            |
+| 13 lifecycle tables — `authenticated` grants | FULL (`arwdDxtm`)                   | **SELECT, INSERT, UPDATE only** — DELETE/TRUNCATE/REFERENCES/TRIGGER/MAINTAIN revoked; nothing inherited via PUBLIC (nothing to inherit). App audit: zero `.delete()` call sites on lifecycle tables; upsert needs INSERT+UPDATE only; prospect purge runs through security-definer RPC + FK CASCADE at definer level (§7a.5) |
+| `postgres`, `service_role`                   | FULL (`arwdDxtm`)                   | unchanged (server/postgres keep full — service role bypasses RLS by design for server-side readers; narrowing it is optional follow-up, §15)                                                                                                                                                                                  |
+| Tables created/dropped, data                 | —                                   | none                                                                                                                                                                                                                                                                                                                          |
 
 ### 7.3 Precise security implications
 
@@ -673,7 +693,7 @@ commit;
 
 With the amended statements (policies + `revoke anon` + `revoke authenticated` + grant select/insert/update) applied inside a transaction:
 
-- Post-fix grants, labeled probe for `growth_projects`: `authenticated` = `{INSERT, SELECT, UPDATE}`; `postgres` FULL; `service_role` FULL; **`anon` absent**. ✔ (Pre-fix labeled probe in §2.2 shows all four roles FULL.)
+- Effective privileges, labeled and rolled back (§7a.2 matrix): **anon = none**; **authenticated = INSERT, SELECT, UPDATE**; **service_role = `{DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE}`**; **postgres = same FULL** — uniformly on all 13 tables; `PUBLIC` entries = 0 anywhere (aclexplode over relacl). ✔
 - Owner JWT: INSERT (`sim-lifecycle`, planning), UPDATE (→ active), SELECT — all accepted (no error raised); nothing persisted. ✔
 - Unrelated `authenticated` identity (`sub=11111111-…`, `unrelated@example.com`): SELECT on projects/proposals/contacts/project_tasks → **0 rows**; INSERT → **`42501 new row violates row-level security policy for table "growth_projects"`**. ✔
 - `anon` after revoke: SELECT → **`42501 permission denied for table growth_projects`** (hard error, not zero rows). ✔
@@ -695,6 +715,62 @@ grant all on public.growth_contacts to authenticated;                     -- ×1
 
 - **Can rollback lose data? No.** **Can it interrupt functionality?** It reverts to the silent-empty behaviour — not an error state, just empty screens; but the restored PUBLIC/anon grants are the exact exposure this migration removes, so prefer fixing forward over rolling back.
 - Approve/reject independently.
+
+### 7a. Second-pass security verification (explicit owner request, 2026-12-01)
+
+#### 7a.1 Does PUBLIC hold anything? No — verified at the ACL level
+
+`has_table_privilege()` does not accept `PUBLIC` as an argument (it is not a role — error `42704 role "PUBLIC" does not exist` is expected), so PUBLIC was verified directly on the catalogs, both before and inside the rolled-back amendment:
+
+- `relacl` on each of the 13 tables (current, pre-migration): `{postgres=arwdDxtm/postgres, anon=arwdDxtm/postgres, authenticated=arwdDxtm/postgres, service_role=arwdDxtm/postgres}` — **no empty-grantee (`=/…`) PUBLIC entries on any table**.
+- `pg_default_acl` for schema `public`, for both grantors (`supabase_admin` and `postgres`) and all object types (`r` tables, `f` functions, `S` sequences): grants to postgres/anon/authenticated/service_role only — **again no PUBLIC entries**.
+- `aclexplode(relacl) … where grantee = 0` **after** the amendment: **0 rows across all 13 tables**.
+- Therefore revoking from `anon`/`authenticated` does remove the effective exposure (there is nothing inherited via PUBLIC on these tables today), and the migration additionally `revoke all … from public` keeps that true even if default ACLs change later. No privilege on these tables is reachable through PUBLIC — now or after the amendment.
+
+#### 7a.2 Effective privileges after the amendment (rolled-back; labeled; uniform across all 13)
+
+`has_table_privilege(<role>, 'public.<table>', <priv>)` — which for real roles _includes_ any PUBLIC/role-membership inheritance (there is none here) — returned, identically for all 13 tables:
+
+| Role               | Effective privileges                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------------------------------ |
+| `PUBLIC`           | none (ACL verified: 0 grantee-0 entries; default ACLs clean)                                           |
+| `anon`             | **none**                                                                                               |
+| `authenticated`    | **INSERT, SELECT, UPDATE** — no DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN                        |
+| `service_role`     | DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE (full; bypasses RLS by design) |
+| `postgres` (owner) | DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE (full; table owner)            |
+
+#### 7a.3 Owner policies vs unrelated authenticated identity (rolled-back)
+
+With the amendment applied and claims set to the real owner (`sub=c4bc43b2-…`, femzykenterprisesltd@gmail.com): `growth_is_owner()` → **true**; INSERT `sim-public-probe`, UPDATE (→ active), SELECT — owner flow intact (verified in-transaction, rolled back).
+
+With claims set to an unrelated identity (`sub=11111111-…`, unrelated@example.com): `growth_is_owner()` → **false**; `SELECT count(*)` on projects/proposals/contacts/project_tasks → **0, 0, 0, 0**; `UPDATE … WHERE id = <fixture>` → **0 rows affected** (RLS); `INSERT` → **`42501 new row violates row-level security policy for table "growth_projects"`** (grant present, policy rejects). `DELETE` by unrelated (and by the owner) is impossible at the grant level: `authenticated` holds no DELETE on any of the 13 tables (`has_table_privilege('authenticated', …, 'DELETE') = false` for all 13; `42501 permission denied for table growth_projects` observed live). Rollback discarded the fixture and all probe effects.
+
+#### 7a.4 `growth_is_owner()` — live inspection (2026-12-01)
+
+| Question                     | Answer (evidence)                                                                                                                                                                                                                                                                                                                                                                                 |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SECURITY DEFINER or INVOKER? | **SECURITY DEFINER** (`security_definer = true`) — reads `auth.users` as the definer; callers cannot probe the table directly                                                                                                                                                                                                                                                                     |
+| Fixed search_path?           | **Yes — `SET search_path TO ''`** (`proconfig`); all references are schema-qualified (`auth.users`)                                                                                                                                                                                                                                                                                               |
+| Function owner?              | **`postgres`**; only the owner/superuser can redefine it                                                                                                                                                                                                                                                                                                                                          |
+| Volatility?                  | `STABLE` — safe for RLS policy evaluation                                                                                                                                                                                                                                                                                                                                                         |
+| Execution permissions?       | ACL = `{postgres=X/postgres, authenticated=X/postgres}` — **EXECUTE only**, only `postgres` and `authenticated`; **no PUBLIC entry**; anon cannot execute (`has_function_privilege('anon', …, 'EXECUTE') = false`; authenticated / service_role / postgres = true / false / true — service_role intentionally without EXECUTE; it bypasses RLS so policies never call the function on its behalf) |
+| Impersonation path?          | None identified: `auth.uid()` derives from the verified GoTrue session JWT (`request.jwt.claims`); users cannot mint a JWT for another `sub`; the function pins `lower(email) = 'femzykenterprisesltd@gmail.com'` **and** `email_confirmed_at IS NOT NULL` against the authoritative `auth.users` row (not user metadata). Unrelated identity simulated above (§7a.3) → `false`.                  |
+
+#### 7a.5 Does the app require DELETE anywhere on the 13 tables? No
+
+- Application code: zero `.delete()` calls on lifecycle tables (grep over `app/`, `lib/`, `scripts/`; only an unrelated `Map.delete` in the e2e mock).
+- SQL: zero `DELETE FROM public.growth_<lifecycle>` statements anywhere in migrations.
+- Deletion design: **hard delete happens only through `growth_delete_prospect(uuid)`** — a `security definer`, owner-checked (`growth_is_owner()`) RPC granted EXECUTE to `authenticated`; it deletes from `growth_prospects` and lifecycle rows follow via `ON DELETE CASCADE` (definer-level privilege) — or keep the row with `ON DELETE SET NULL` where designed (`growth_projects.prospect_id`). Soft-delete/status-transition patterns apply elsewhere (enquiries bin, documents `deleted_at`, `lost`/`cancelled`/`not_a_fit` states, revision supersession). Never row DELETE via the owner JWT.
+
+Conclusion: **DELETE/TRUNCATE/REFERENCES/TRIGGER/MAINTAIN for `authenticated` is not required by any code path; retaining their removal is correct.** If a genuine delete case ever appears, add it explicitly with its own review.
+
+#### 7a.6 Method notes & residual uncertainties (honest)
+
+- `has_table_privilege()` for `PUBLIC` does not exist (PUBLIC is not a role) — PUBLIC was verified on `pg_class.relacl` / `pg_default_acl` directly (grantee = 0), the authoritative ACL-level check. For real roles, `has_table_privilege` **does** account for PUBLIC/role inheritance — the §7a.2 matrix is effective, not decorative.
+- The unrelated-user isolation evidence uses **synthetic** `request.jwt.claims` inside rolled-back transactions — there is exactly one real user (you) and I will not create a second account in your production auth. The RLS policy itself is identity-complete and does not depend on heuristics.
+- `service_role` keeps full privileges by design (server-only, bypasses RLS). Narrowing it is an optional follow-up (§15 item 5), left out to keep 000004 minimal.
+- `MAINTAIN` (PG17) is part of FULL and is revoked from anon/authenticated; it is not exposed by PostgREST regardless.
+- Storage/gmail/enquiries are unaffected by 000004 (their zero-policy states are deliberate; §2.1).
 
 ---
 
@@ -756,7 +832,7 @@ No service-role usage exists in any client component (grep-verified; `import 'se
 ### 8.8 Residual risks & honest notes
 
 - `postgres` (the owner role used by the Supabase connector and migrations) keeps full privileges — unchanged, unavoidable, and not exposed to the app.
-- `service_role` keeps full privileges on lifecycle tables by default (only the view is reduced in 000001). Leaking service-role key = full compromise, as always; key lives only in server env. If you want, a follow-up migration can narrow service_role to SELECT/INSERT/UPDATE as well — say the word and I’ll prepare it (not included now: it would exceed “additive, minimal” and needs its own review).
+- `service_role` keeps full privileges on lifecycle tables by default (only the view is reduced in 000001). Leaking service-role key = full compromise, as always; key lives only in server env. If you want, a follow-up migration can narrow service_role to SELECT/INSERT/UPDATE as well — say the word and I’ll prepare it (not included now: it would exceed “additive, minimal” and needs its own review). (Effective privileges re-measured 2026-12-01 — §7a.2; PUBLIC inheritance verified absent — §7a.1.)
 - `TRUNCATE` via PostgREST: not exposed by PostgREST at all; the revoke is defence in depth.
 
 ---
@@ -867,7 +943,7 @@ Mocked e2e is deliberately _not_ described as integration testing anywhere in th
 
 ## 13. Code fixes this round
 
-Commits on the branch (pushed, CI green): `d68561f`, `6cb5cf1`. Nothing applied to production; migrations remain proposals.
+Commits on the branch (pushed, CI green): `d68561f`, `6cb5cf1`, plus the second-pass 000004 amendment (explicit PUBLIC revoke + effective-privilege re-verification, documented in §7a). Nothing applied to production; migrations remain proposals.
 
 1. **Silent-zero enquiries counts (defect, fixed).** `app/admin/growth-os/analytics/page.tsx` and `app/admin/export/business-summary/route.ts` counted `enquiries` with the **owner JWT** — but `enquiries` carries RLS with zero policies, so the count was always **0** (no error). The admin business summary CSV and the analytics page would have reported “0 enquiries” forever. Both now call `enquiriesActiveCount()` (`lib/enquiry-store.ts` → service-role REST, `Prefer: count=exact`, `HEAD` on `enquiries?select=id&deleted_at=is.null`). Failure mode is `null` → renders “not measured”, never a fabricated 0.
 2. **`import 'server-only'`** added to `lib/enquiry-store.ts` (holds the service key) — build now fails if a client component ever imports it. `lib/analytics/server.ts` and `lib/growth-documents.ts` already had it.
