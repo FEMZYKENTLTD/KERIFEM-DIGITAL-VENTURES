@@ -29,7 +29,9 @@
     "test:analytics": "tsx scripts/analytics-check.ts",
     "test:e2e": "node scripts/e2e/full-workflow-check.mjs",
     "test:intelligence": "tsx scripts/intelligence-check.ts",
-    "test:integration": "node scripts/integration/real-preview-check.mjs"
+    "test:integration": "node scripts/integration/real-preview-check.mjs",
+    "test:backup": "node scripts/backup/test/crypto.test.mjs && node scripts/backup/test/retention.test.mjs && node scripts/backup/test/manifest.test.mjs && node scripts/backup/test/storage.test.mjs && node scripts/backup/test/github-releases.test.mjs",
+    "test:backup:pg": "bash scripts/backup/test/local-pg-integration.sh"
   },
   "dependencies": {
     "@hookform/resolvers": "4.1.3",

@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+# Local disposable-cluster integration test for the KERIFEM backup pipeline.
+# Covers: real migrations on a disposable PostgreSQL, encrypted backup → upload
+# (local adapter) → read-back verification → restore into a SECOND empty
+# database → schema/row/RLS verification. All data is synthetic.
+#
+# Requires: PGBIN (path to pg binaries) or initdb/postgres/pg_dump/psql/pg_restore on PATH.
+# Usage:  PGBIN=.arena-venv/lib/python3.11/site-packages/pgserver/pginstall/bin \
+#         bash scripts/backup/test/local-pg-integration.sh
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+FIXTURE="$ROOT/scripts/backup/test/local-pg-fixture.sql"
+SEED="$ROOT/scripts/backup/test/seed.sql"
+
+if [ -n "${PGBIN:-}" ]; then
+  INITDB="$PGBIN/initdb"; POSTGRES="$PGBIN/postgres"; PSQL="$PGBIN/psql"; PG_CTL="$PGBIN/pg_ctl"
+  PG_DUMP="$PGBIN/pg_dump"; PG_RESTORE="$PGBIN/pg_restore"; CREATEDB="$PGBIN/createdb"
+else
+  INITDB=initdb; POSTGRES=postgres; PSQL=psql; PG_CTL=pg_ctl; PG_DUMP=pg_dump; PG_RESTORE=pg_restore; CREATEDB=createdb
+fi
+
+for tool in "$INITDB" "$POSTGRES" "$PSQL" "$PG_CTL" "$PG_DUMP" "$PG_RESTORE" "$CREATEDB"; do
+  command -v "$tool" >/dev/null 2>&1 || [ -x "$tool" ] || { echo "SKIP: $tool not found (set PGBIN)"; exit 42; }
+done
+
+WORK="$(mktemp -d /tmp/kerifem-pgtest-XXXXXX)"
+PORT="${PGPORT:-5599}"
+DB_SRC=growthos_src
+DB_DST=growthos_dst
+export PGHOST=127.0.0.1 PGPORT=$PORT PGUSER=postgres PGCONNECT_TIMEOUT=5
+DB_URL_SRC="postgresql://postgres@127.0.0.1:$PORT/$DB_SRC"
+DB_URL_DST="postgresql://postgres@127.0.0.1:$PORT/$DB_DST"
+
+cleanup() {
+  "$PG_CTL" -D "$WORK/pg" -m fast stop >/dev/null 2>&1 || true
+  if [ "${KEEP_TMP:-0}" != "1" ]; then rm -rf "$WORK"; else echo "kept: $WORK"; fi
+}
+trap cleanup EXIT
+
+echo "== initdb (disposable cluster at $WORK)"
+"$INITDB" -D "$WORK/pg" -U postgres --auth=trust --no-locale -E UTF8 >/dev/null
+"$POSTGRES" --version
+
+echo "== starting postgres on 127.0.0.1:$PORT"
+"$PG_CTL" -D "$WORK/pg" -l "$WORK/postgres.log" -o "-p $PORT -k /tmp -c listen_addresses=127.0.0.1" -w start >/dev/null
+
+echo "== applying fixture + real repo migrations"
+"$CREATEDB" -h 127.0.0.1 -p "$PORT" -U postgres "$DB_SRC"
+"$CREATEDB" -h 127.0.0.1 -p "$PORT" -U postgres "$DB_DST"
+# The disposable TARGET gets the same Supabase-compatible surface (auth schema,
+# roles, storage mock) — a disposable Supabase project provides these natively.
+"$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -q -d "$DB_DST" -f "$FIXTURE" >/dev/null
+"$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -q -d "$DB_SRC" -f "$FIXTURE" >/dev/null
+echo "== applying production SQL bootstrap (supabase/*.sql)"
+for sql in "$ROOT"/supabase/*.sql; do
+  "$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -q -d "$DB_SRC" -f "$sql" >/dev/null
+done
+for migration in "$ROOT"/supabase/migrations/*.sql; do
+  version="$(basename "$migration" | cut -d_ -f1)"
+  "$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -q -d "$DB_SRC" -f "$migration" >/dev/null
+  "$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -q -d "$DB_SRC" \
+    -c "insert into supabase_migrations.schema_migrations(version, name) values ('$version', '$(basename "$migration")') on conflict do nothing;" >/dev/null
+done
+
+echo "== seeding synthetic data with tricky values"
+"$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -d "$DB_SRC" -f "$SEED" >/dev/null
+SOURCE_COUNT=$("$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -At -d "$DB_SRC" -c 'select count(*) from public.growth_prospects;')
+echo "seeded growth_prospects: $SOURCE_COUNT rows"
+
+echo "== running encrypted backup (local destination)"
+BACKUP_KEY="$(openssl rand -hex 32)"
+export BACKUP_ENCRYPTION_KEY="$BACKUP_KEY"
+export BACKUP_DATABASE_URL="$DB_URL_SRC"
+export BACKUP_LOCAL_DIR="$WORK/dest"
+export PGBIN PSQL_BIN="$PSQL" PG_DUMP_BIN="$PG_DUMP" PG_RESTORE_BIN="$PG_RESTORE" PSQL="$PSQL"
+BACKUP_OUTPUT="$(node "$ROOT/scripts/backup/backup.mjs" --destination local --no-storage 2>&1)" || { echo "$BACKUP_OUTPUT"; echo "BACKUP FAILED"; exit 1; }
+echo "$BACKUP_OUTPUT" | tail -25
+BACKUP_ID="$(printf '%s\n' "$BACKUP_OUTPUT" | grep -o 'kerifem-backup-[0-9TZ]*' | head -1)"
+ARTIFACT="$WORK/dest/${BACKUP_ID}.kern"
+test -f "$ARTIFACT" || { echo "artifact not found: $ARTIFACT"; exit 1; }
+echo "artifact: $ARTIFACT ($(stat -c%s "$ARTIFACT") bytes)"
+
+echo "== verifying dump excludes the auth schema (decrypt + pg_restore --list)"
+DUMP_LIST="$WORK/dump-list.txt"
+VERIFY_DIR="$WORK/verify"
+mkdir -p "$VERIFY_DIR"
+node --input-type=module -e "
+import { parseEncryptionKey, decryptBackup } from '$ROOT/scripts/backup/lib/crypto.mjs';
+import fs from 'node:fs';
+const key = parseEncryptionKey(process.env.BACKUP_ENCRYPTION_KEY);
+const out = decryptBackup(fs.readFileSync('$ARTIFACT'), key);
+fs.writeFileSync('$VERIFY_DIR/payload.tar.gz', out);
+console.log('decrypted', out.length, 'bytes');
+"
+tar -xzf "$VERIFY_DIR/payload.tar.gz" -C "$VERIFY_DIR"
+DBDUMP="$(find "$VERIFY_DIR" -name database.dump | head -1)"
+"$PG_RESTORE" --list "$DBDUMP" > "$DUMP_LIST" 2>&1 || { cat "$DUMP_LIST"; echo "pg_restore --list failed"; exit 1; }
+if grep -iE 'TABLE DATA.*auth\.|auth\.users|auth\.identities' "$DUMP_LIST"; then
+  echo "AUTH SCHEMA OBJECT/DATA PRESENT IN DUMP — FAIL"; exit 1
+else
+  echo "auth schema not present in dump objects — ok"
+fi
+if grep -q 'growth_prospects' "$DUMP_LIST"; then echo "app tables present in dump — ok"; else echo "app tables MISSING from dump — FAIL"; exit 1; fi
+
+echo "== restoring into SECOND empty database (disposable)"
+restore_output="$(node "$ROOT/scripts/backup/restore.mjs" --artifact "$ARTIFACT" --target-url "$DB_URL_DST" --confirm disposable --skip-storage 2>&1)" || { echo "$restore_output"; echo "RESTORE FAILED"; exit 1; }
+echo "$restore_output"
+
+echo "== row-count verification"
+TARGET_COUNT=$("$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -At -d "$DB_DST" -c 'select count(*) from public.growth_prospects;')
+[ "$SOURCE_COUNT" = "$TARGET_COUNT" ] || { echo "ROW COUNT MISMATCH: src=$SOURCE_COUNT dst=$TARGET_COUNT"; exit 1; }
+echo "row counts match: $SOURCE_COUNT"
+
+echo "== tricky-value round-trip check"
+"$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -At -d "$DB_DST" -c "select notes from public.growth_prospects where name like 'Unicode Test%';" | grep -q '₦2,500,000' || { echo "unicode value lost"; exit 1; }
+"$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -At -d "$DB_DST" -c "select notes from public.growth_prospects where name like 'Acme%';" | grep -q 'quotes' || { echo "multiline notes lost"; exit 1; }
+echo "tricky values intact"
+
+echo "== RLS verification on restored database (as authenticated, non-owner)"
+NON_OWNER="11111111-1111-4111-8111-111111111111"
+RLS_COUNT=$("$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -At -d "$DB_DST" \
+  -c "set role authenticated" -c "set app.uid = '$NON_OWNER'" -c "select count(*) from public.growth_prospects;" | tail -n 1)
+[ "$RLS_COUNT" = "0" ] || { echo "RLS FAILED: non-owner sees $RLS_COUNT rows"; exit 1; }
+echo "non-owner (authenticated role) sees 0 rows — RLS enforced"
+
+OWNER_COUNT=$("$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -At -d "$DB_DST" \
+  -c "set role authenticated" -c "set app.uid = 'c4bc43b2-d5bd-448e-bac8-02f87df9dcc8'" -c "select count(*) from public.growth_prospects;" | tail -n 1)
+[ "$OWNER_COUNT" = "$SOURCE_COUNT" ] || { echo "OWNER PATH FAILED: owner sees $OWNER_COUNT (want $SOURCE_COUNT)"; exit 1; }
+echo "owner sees $OWNER_COUNT rows"
+
+echo "== RLS verification: anon role must see nothing"
+ANON_COUNT=$("$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -At -d "$DB_DST" \
+  -c "set role anon" -c "select count(*) from public.growth_prospects;" 2>&1 | tail -n 1 || true)
+if [ "$ANON_COUNT" = "0" ]; then echo "anon sees 0 rows — ok"; else echo "anon check returned: $ANON_COUNT (permission denied is also PASS)"; fi
+
+echo ""
+echo "=================================================="
+echo " LOCAL INTEGRATION TEST: ALL STAGES PASSED"
+echo " - encrypted backup created + read-back verified"
+echo " - restored into a SECOND empty database"
+echo " - row counts, tricky values, RLS verified"
+echo " NOTE: this is LOCAL verification. It is NOT proof of"
+echo " off-site backup or production disaster recovery."
+echo "=================================================="

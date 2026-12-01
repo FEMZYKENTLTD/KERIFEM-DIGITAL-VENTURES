@@ -1018,6 +1018,7 @@ Reply with any subset (nothing is applied without you):
 000002 — approve / reject      task assignment + in-app notifications
 000003 — approve / reject      private document bucket + metadata/audit
 000004 — approve / reject      lifecycle owner policies + least-privilege grants
+000005 — approve / reject      backup run ledger (powers the /admin/backup dashboard)
 merge    — approve / not yet   PR #35 merge (separate from migrations)
 promote  — approve / not yet   Vercel production promotion (separate again)
 ```
@@ -1025,3 +1026,82 @@ promote  — approve / not yet   Vercel production promotion (separate again)
 Recommended if you approve migrations: **000001 + 000004 first** (visibility + hygiene), then 000002/000003 (features). After applying, I will smoke-check (counts > 0, one notification round-trip, one test document upload→download→soft-delete on your say-so) and report before any merge.
 
 Reminders: preview stays up during review; production untouched regardless of your answers here; any external communication, paid action, or live enquiry test needs its own explicit approval.
+
+## 17. Addendum (2026-12-01, backup mandate) — Migration 000005
+
+A fifth, optional migration was added with the Backup & Recovery System. It is **additive-only, zero data changes, independently rejectable**. Full SQL lives at `supabase/migrations/20261201000005_backup_runs.sql` (byte-exact copy below; verified identical by diff before commit).
+
+```sql
+-- KERIFEM Backup & Recovery System — backup run ledger
+-- 2026-12-01 (PROPOSED — NOT APPLIED. Apply only after owner approval.)
+--
+-- Records every backup attempt with clear created vs verified status.
+-- Used by the admin backup dashboard to show: last successful backup,
+-- last failed backup, history, integrity status.
+--
+-- Design notes:
+--   * RLS: owner-only (growth_is_owner()), mirroring the other GrowthOS
+--     owner tables. No anon access; authenticated gets SELECT only
+--     (the app reads via the owner session; inserts happen through the
+--     backup workflow using the service key, which bypasses RLS).
+--   * No public grants. No DELETE grant — history is append-mostly.
+--   * Holds no secrets: sha256 hashes, sizes, statuses, destination id.
+--     Never store encryption keys here.
+--
+-- Rollback:
+--   drop table if exists public.growth_backup_runs;
+begin;
+
+create table if not exists public.growth_backup_runs (
+  id                bigint generated always as identity primary key,
+  kind              text        not null default 'database'
+                    check (kind in ('database','storage','full')),
+  status            text        not null
+                    check (status in ('created','uploaded','verified','failed','expired')),
+  destination       text        not null default 'local',
+  started_at        timestamptz not null default now(),
+  finished_at       timestamptz,
+  size_bytes        bigint,
+  sha256            text,
+  verify_detail     text,
+  manifest          jsonb       not null default '{}'::jsonb,
+  created_at        timestamptz not null default now()
+);
+
+comment on table public.growth_backup_runs is
+  'KERIFEM Backup & Recovery System run ledger. No secrets. Owner-read via RLS; writes via service key.';
+
+create index if not exists growth_backup_runs_finished_idx
+  on public.growth_backup_runs (finished_at desc nulls last);
+create index if not exists growth_backup_runs_status_idx
+  on public.growth_backup_runs (status);
+
+alter table public.growth_backup_runs enable row level security;
+
+-- Owner-only read; no insert/update/delete for any client role.
+revoke all on public.growth_backup_runs from public;
+revoke all on public.growth_backup_runs from anon;
+revoke all on public.growth_backup_runs from authenticated;
+grant select on public.growth_backup_runs to authenticated;
+
+drop policy if exists growth_backup_runs_owner_select on public.growth_backup_runs;
+create policy growth_backup_runs_owner_select on public.growth_backup_runs
+  for select using (growth_is_owner());
+
+commit;
+```
+
+**Purpose.** Append-mostly ledger (`public.growth_backup_runs`) recording kind/status/destination/timestamps/size/SHA-256/verify detail of each backup attempt. `status` check-constrains to `created | uploaded | verified | failed | expired`, enforcing the created-vs-verified distinction at the database layer.
+
+**Security analysis.**
+
+- Table has **no client-writable privileges**: `authenticated`/`anon`/`public` are revoked entirely except a bare `SELECT` for `authenticated`, gated by policy `growth_backup_runs_owner_select` (`growth_is_owner()`). The app reads history via the owner session; the backup workflow writes via the service key (bypasses RLS), same pattern as `enquiries`.
+- Policy is SELECT-only, `growth_is_owner()`-gated; owner identity verified in §7a.4 (SECURITY DEFINER, `search_path=''`, `email_confirmed_at` pinned).
+- No secrets are stored — only hashes/sizes/statuses. Losing this table leaks operational metadata only.
+- Additive; no changes to existing tables, functions, or policies.
+
+**Rollback.** `drop table if exists public.growth_backup_runs;` — the dashboard then reports “ledger not readable”; backups themselves are unaffected.
+
+**Evidence.** Applied on the disposable PG16 drill cluster (real migrations, real roles): authenticated owner SELECT → OK (0 rows, no error); authenticated unrelated user SELECT → 0 rows (policy hides); authenticated INSERT → permission denied; authenticated DELETE → permission denied; anon SELECT → permission denied. Lint/typecheck/build green. Not applied to production.
+
+**Recommendation.** Approve 000005 if you want the `/admin/backup` dashboard to show live history; reject otherwise — the workflow still logs full evidence to Actions.

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import {
+  Archive,
   ArrowUpRight,
   BarChart3,
   Home,
@@ -76,6 +77,9 @@ export default async function AdminLayout({ children }: { children: ReactNode })
               </Link>
               <Link href="/admin/growth-os" className="admin-growth-link">
                 <Sparkles size={16} /> GrowthOS <ArrowUpRight size={14} />
+              </Link>
+              <Link href="/admin/backup">
+                <Archive size={16} /> Backups
               </Link>
               <Link href="/admin/account">
                 <UserRound size={16} /> Account
