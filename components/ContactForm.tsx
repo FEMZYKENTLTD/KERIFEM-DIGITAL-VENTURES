@@ -8,6 +8,7 @@ import { AlertTriangle, Loader2, Send } from 'lucide-react';
 
 import { CONTACT_METHODS, SERVICE_OPTIONS, TIMELINES } from '@/lib/content';
 import { BUDGET_BANDS, BUDGET_DISCLAIMER, serviceBudgetNote } from '@/lib/budget';
+import { track } from '@/lib/analytics/client';
 import { cn } from '@/lib/utils';
 import { CONTACT } from '@/lib/site';
 import { useRouter } from 'next/navigation';
@@ -76,6 +77,13 @@ export default function ContactForm({ initialService = '' }: { initialService?: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dirtyFields.name, dirtyFields.email, dirtyFields.message]);
 
+  const formStarted = useRef(false);
+  const onFormStart = () => {
+    if (formStarted.current) return;
+    formStarted.current = true;
+    track({ event: 'form_start', path: window.location.pathname });
+  };
+
   const pending = useRef(false);
   const onValid = async (values: FormValues) => {
     setInvalidNotice(false);
@@ -101,6 +109,7 @@ export default function ContactForm({ initialService = '' }: { initialService?: 
       }
       const ok = response.ok && result?.success === true;
       if (ok) {
+        track({ event: 'form_submit', path: window.location.pathname });
         setReceipt({
           values,
           reference: typeof result.reference === 'string' ? result.reference : '',
@@ -148,6 +157,7 @@ export default function ContactForm({ initialService = '' }: { initialService?: 
         ref={formRef}
         noValidate
         onSubmit={(event) => void handleSubmit(onValid, onInvalid)(event)}
+        onFocusCapture={onFormStart}
         className="mt-8 space-y-5"
       >
         <div className="grid gap-5 sm:grid-cols-2">

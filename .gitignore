@@ -34,3 +34,10 @@ yarn-error.log*
 /netlify
 /reports
 /lighthouse-*.report.html
+
+# backup workstream (never commit artifacts, keys, or drill reports)
+.arena-venv/
+.arena-pgdata*/
+*.kern
+backup-artifacts/
+recovery-report-*.md

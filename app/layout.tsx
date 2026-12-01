@@ -4,6 +4,7 @@ import { CorporateFooter, CorporateNav } from '@/components/Corporate';
 import { Suspense } from 'react';
 import Attribution from '@/components/Attribution';
 import SiteTelemetry from '@/components/SiteTelemetry';
+import AnalyticsTracker from '@/components/AnalyticsTracker';
 import SiteGuide from '@/components/SiteGuide';
 import JsonLd from '@/components/seo/JsonLd';
 import Reveal from '@/components/Reveal';
@@ -50,6 +51,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <CorporateNav />
         <main id="main">{children}</main>
         <CorporateFooter />
+        <AnalyticsTracker />
         <Reveal />
         <SiteGuide />
         <JsonLd
