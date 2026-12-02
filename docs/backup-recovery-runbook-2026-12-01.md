@@ -112,6 +112,19 @@ which is **git-ignored by design**):
 5. **Convert the placeholder into a signable account** (§4).
 6. **Cleanup** (§5) — delete the drill project.
 
+## 2a. Which artifact am I holding? (F10 provenance gate)
+
+Every backup since `kerifem-backup/2` carries a `provenance` block
+(`environment`, `backup_class`, `project_ref`, `workflow_run_id`,
+`migration_version`). Default restores accept **test-class** artifacts only;
+a **production-class** artifact is refused without:
+
+    --expect-environment production --expect-project-ref enhvqlqsuulfjyvmqxxv
+
+(matching the manifest exactly). Legacy artifacts without provenance need
+`--allow-legacy-manifest`. The target must still be disposable — the gate
+never relaxes target checks.
+
 ## 3. Post-restore verification battery (drill project)
 
 | #    | Check                 | How                                                                                                            | Pass criteria                              |

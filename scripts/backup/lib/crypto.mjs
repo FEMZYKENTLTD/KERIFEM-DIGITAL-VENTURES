@@ -12,6 +12,9 @@
  */
 import crypto from 'node:crypto';
 
+export const ENCRYPTION_ALGORITHM = 'AES-256-GCM';
+export const CHECKSUM_ALGORITHM = 'SHA-256';
+
 export const MAGIC = Buffer.from('KERIFEMBK1', 'ascii'); // 10 bytes
 export const IV_BYTES = 12;
 export const TAG_BYTES = 16;

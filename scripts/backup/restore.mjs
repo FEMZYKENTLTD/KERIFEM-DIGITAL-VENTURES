@@ -7,6 +7,11 @@
  *   - Target equal to BACKUP_DATABASE_URL is refused.
  *   - Requires --confirm disposable. The target must contain no user tables
  *     unless --wipe-target is given (wipe affects ONLY the explicit target).
+ *   - Provenance gate (F10): manifest must carry a provenance block (or pass
+ *     --allow-legacy-manifest). Production-class artifacts require
+ *     --expect-environment production --expect-project-ref <manifest ref>.
+ *     Flags: --expect-environment <local|staging|production|any>,
+ *     --expect-backup-class <test|production|any>, --expect-project-ref <ref>.
  *   - Every restore writes recovery-report-<stamp>.md with evidence.
  *
  * This tool never talks to production on its own; the operator points it at
@@ -18,7 +23,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseEncryptionKey, decryptBackup, sha256Hex } from './lib/crypto.mjs';
-import { verifyManifestAgainstFiles } from './lib/manifest.mjs';
+import { verifyManifestAgainstFiles, assertManifestExpectation } from './lib/manifest.mjs';
 import { restoreStorage } from './lib/storage.mjs';
 
 export const PRODUCTION_PROJECT_REF = 'enhvqlqsuulfjyvmqxxv';
@@ -57,6 +62,21 @@ async function main() {
   const skipStorage = flag('skip-storage');
   const wipeTarget = flag('wipe-target');
   const keepStaging = flag('keep-staging');
+  // F10 expectations (env fallbacks): a restore declares what it EXPECTS.
+  // Production-class artifacts require explicit matching expectations.
+  const expectEnvironment = arg(
+    'expect-environment',
+    process.env.RESTORE_EXPECT_ENVIRONMENT ?? 'any',
+  );
+  const expectBackupClass = arg(
+    'expect-backup-class',
+    process.env.RESTORE_EXPECT_BACKUP_CLASS ?? 'any',
+  );
+  const expectProjectRef = arg(
+    'expect-project-ref',
+    process.env.RESTORE_EXPECT_PROJECT_REF ?? undefined,
+  );
+  const allowLegacyManifest = flag('allow-legacy-manifest');
 
   if (!artifact) throw new Error('--artifact <file.kern> is required');
   if (confirm !== 'disposable') {
@@ -124,6 +144,31 @@ async function main() {
   };
   walk(bundleDir);
   const manifestOnDisk = JSON.parse(fs.readFileSync(path.join(bundleDir, 'MANIFEST.json'), 'utf8'));
+  // F10 gate — verify the artifact's provenance BEFORE any target interaction
+  // beyond local file handling. No flags => defaults: test-class passes,
+  // production-class is REFUSED without --expect-environment production
+  // --expect-project-ref <manifest ref>.
+  let expectation;
+  try {
+    expectation = assertManifestExpectation(manifestOnDisk, {
+      expectEnvironment,
+      expectBackupClass,
+      expectProjectRef,
+      allowLegacyManifest,
+    });
+  } catch (err) {
+    throw new Error(`provenance gate refused: ${err.message}`);
+  }
+  if (expectation.legacy) {
+    log(
+      'WARNING: legacy manifest without provenance — expecting pre-2 artifact; restore continues by explicit operator choice',
+    );
+  } else {
+    const p = expectation.provenance;
+    log(
+      `provenance gate ok — environment=${p.environment} backup_class=${p.backup_class} project_ref=${p.project_ref ?? 'null'} migration_version=${p.migration_version ?? 'unknown'} workflow_run_id=${p.workflow_run_id ?? 'local'}`,
+    );
+  }
   const check = verifyManifestAgainstFiles(manifestOnDisk, fileMap);
   if (!check.ok) throw new Error(`manifest verification failed: ${check.errors.join('; ')}`);
   log(
@@ -291,6 +336,7 @@ async function main() {
       '# KERIFEM recovery drill report',
       '',
       `- backup_id: ${manifestOnDisk.backup_id}`,
+      `- provenance: env=${manifestOnDisk.provenance?.environment ?? 'legacy'} class=${manifestOnDisk.provenance?.backup_class ?? 'legacy'} project_ref=${manifestOnDisk.provenance?.project_ref ?? 'legacy'} migration_version=${manifestOnDisk.provenance?.migration_version ?? 'unknown'} workflow_run_id=${manifestOnDisk.provenance?.workflow_run_id ?? 'local'}`,
       `- target: disposable project (ref NOT recorded here — keep it out of git)`,
       `- date: ${new Date().toISOString()}`,
       `- integrity vs manifest: ${integrityOk ? 'PASS' : 'FAIL'}`,
