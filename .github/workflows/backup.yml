@@ -83,6 +83,9 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           BACKUP_DESTINATION: ${{ inputs.destination || secrets.BACKUP_DESTINATION || 'github-releases' }}
+          # Classification (F10): the workflow IS the production backup path. The
+          # manifest derives backup_class=production deterministically from this.
+          BACKUP_ENVIRONMENT: production
           BACKUP_PROJECT_REF: enhvqlqsuulfjyvmqxxv
           BACKUP_GITHUB_TOKEN: ${{ secrets.BACKUP_GITHUB_TOKEN }}
           BACKUP_GITHUB_REPO: ${{ secrets.BACKUP_GITHUB_REPO }}

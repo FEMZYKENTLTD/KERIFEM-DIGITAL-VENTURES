@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Docs-only pushes to feature branches do not fire pull_request synchronize on
+  # some GitHub configurations; allow an explicit fresh run on demand.
+  workflow_dispatch:
 
 permissions:
   contents: read

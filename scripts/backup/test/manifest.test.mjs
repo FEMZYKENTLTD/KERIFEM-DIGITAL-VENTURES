@@ -30,7 +30,10 @@ const manifest = buildManifest({
   startedAt: '2026-12-01T00:00:00.000Z',
   finishedAt: '2026-12-01T00:00:01.000Z',
 });
-assert.equal(manifest.format, 'kerifem-backup/1');
+assert.equal(manifest.format, 'kerifem-backup/2');
+assert.equal(manifest.provenance.backup_class, 'test');
+assert.equal(manifest.provenance.environment, 'local');
+assert.equal(manifest.project_ref, 'testref');
 assert.equal(manifest.encryption, 'AES-256-GCM (KERIFEMBK1)');
 const { json, sha256 } = serializeManifest(manifest);
 assert.equal(sha256Hex(json), sha256);
@@ -47,13 +50,21 @@ const wrongSha = verifyManifestAgainstFiles(manifest, {
 });
 assert.equal(wrongSha.ok, false);
 
-// Tampered manifest is rejected.
+// Unknown manifest versions are rejected (format/1 and format/2 are accepted).
 assert.equal(
   verifyManifestAgainstFiles(
-    { ...manifest, format: 'kerifem-backup/2' },
+    { ...manifest, format: 'kerifem-backup/9' },
     { 'database.dump': Buffer.from('hello dump!') },
   ).ok,
   false,
+);
+// Legacy format/1 manifests remain restorable.
+assert.equal(
+  verifyManifestAgainstFiles(
+    { ...manifest, format: 'kerifem-backup/1' },
+    { 'database.dump': Buffer.from('hello dump!') },
+  ).ok,
+  true,
 );
 
 // ID helpers

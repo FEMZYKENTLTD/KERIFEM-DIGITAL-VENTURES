@@ -17,9 +17,10 @@
 5. **Initialize:** choose "Add a README file" (avoids empty-repo edge cases when the first release is auto-created). README content can be a single line: `Backup release assets for KERIFEM GrowthOS. See private ops docs. No public access.` Do **not** add .gitignore or license unless you want them; they do nothing for security.
 6. **Do NOT** check "Template repository". **Do NOT** enable **Allow forking** (Settings → General → uncheck). Under Settings → General also disable **Wikis**, **Issues** (or keep Issues if you want an ops log — owner's call; zero security value either way), **Discussions**, **Projects** (reduce surface).
 7. **Separation rule (mandatory):** application code never lives or is committed here; this repo holds exactly one `backups` release tag with `.kern` artifacts and `.kern.sha256` sidecars. The F9 gate in code refuses to back up into the application repository, and this guide assumes the name is respected.
-8. **Membership:** only org owners/members with a need should see it. No outside collaborators. No deploy keys. No other Actions workflows may be added here (delete/disable any that appear).
-9. Optional hardening: Settings → Branches → protect `main` (require PR) — prevents accidental direct commits destroying the release-less main history; low value for artifacts, owner's call.
-10. Verify in an **incognito** window: `https://github.com/FEMZYKENTLTD/kerifem-backups` → expect **404**. If it renders, STOP (see Part 5.4 abort).
+8. **Object format:** the repository will be created in **GitHub's standard format** — GitHub does not support SHA-256 object-format repositories today (UI/API/docs offer no option; see `docs/backup-sha256-repo-compatibility-2026-12-01.md`). This does **not** weaken backup integrity: authenticity comes from AES-256-GCM + per-file SHA-256 verification, not from git's object hash. Do not attempt workarounds.
+9. **Membership:** only org owners/members with a need should see it. No outside collaborators. No deploy keys. No other Actions workflows may be added here (delete/disable any that appear).
+10. Optional hardening: Settings → Branches → protect `main` (require PR) — prevents accidental direct commits destroying the release-less main history; low value for artifacts, owner's call.
+11. Verify in an **incognito** window: `https://github.com/FEMZYKENTLTD/kerifem-backups` → expect **404**. If it renders, STOP (see Part 5.4 abort).
 
 ## Part 2 — Fine-grained personal access token (owner, browser)
 
@@ -43,6 +44,7 @@ Path: `FEMZYKENTLTD/KERIFEM-DIGITAL-VENTURES` → **Settings → Secrets and var
 | Secret name                 | Format / value                                                                                                                                              | Purpose & custody                                                                                                                                                                                                                                 |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `BACKUP_DESTINATION`        | `github-releases`                                                                                                                                           | Explicit; the workflow falls back to this when dispatch passes nothing (F1). Not secret in content — still stored as a secret per workflow hygiene.                                                                                               |
+| `BACKUP_ENVIRONMENT`        | `local` / `staging` / `production` (default `local`)                                                                                                        | Mandatory for provenance (F10): the workflow sets `production`; local runs default to `local`. Class (`test`/`production`) derives from it. Invalid values are a hard error.                                                                      |
 | `BACKUP_GITHUB_REPO`        | `FEMZYKENTLTD/kerifem-backups`                                                                                                                              | owner/name only — no protocol, no trailing slash, exact case.                                                                                                                                                                                     |
 | `BACKUP_GITHUB_TOKEN`       | `github_pat_…` (Part 2 PAT)                                                                                                                                 | Uploads/downloads/deletes assets. Workflow-only; never in the app bundle (build env unaffected).                                                                                                                                                  |
 | `BACKUP_ENCRYPTION_KEY`     | 64 lowercase hex chars (`openssl rand -hex 32`)                                                                                                             | AES-256-GCM key for every artifact. See Part 4. **The asset whose loss = total data loss.**                                                                                                                                                       |
@@ -83,7 +85,8 @@ export BACKUP_ENCRYPTION_KEY='<the Part 4 production key>'     # same key = prov
 export BACKUP_GITHUB_REPO='FEMZYKENTLTD/kerifem-backups'
 export BACKUP_GITHUB_TOKEN='github_pat_…'                       # Part 2 token
 export BACKUP_DESTINATION='github-releases'
-export BACKUP_PROJECT_REF='fixture-local-validation'            # THE distinguishing marker (Part 6)
+export BACKUP_ENVIRONMENT='local'                               # MANDATORY (F10): class derives to 'test'; production requires 'production' + explicit ref
+export BACKUP_PROJECT_REF='fixture-local-validation'            # machine-readable, lands in the manifest provenance
 env | grep -E 'enhvqlqsuulfjyvmqxxv'                             # MUST print nothing except nothing —
 ```
 
@@ -98,6 +101,7 @@ node scripts/backup/backup.mjs --destination github-releases --no-storage
 **Expected output (every line matters):**
 
 - `stage=upload repo-gate ok — FEMZYKENTLTD/kerifem-backups private (unauthenticated HTTP 404)` — if this fails: STOP. Repo not private / not reachable / token wrong / name wrong. Fix Part 1/2 and re-run; do not proceed on any other error path.
+- `stage=manifest provenance — environment=local backup_class=test project_ref=fixture-local-validation migration_version=… workflow_run_id=local` — if it prints `production` here, STOP and check your env.
 - `stage=upload ok` · `stage=verify ok — read-back sha256 ok; decrypt round-trip ok; manifest verified (… files)` · `stage=verify public-access probe ok — unauthenticated HTTP 404`
 - `stage=retention dry-run — keep N, expire M, protected=…` and `applied: false` (deletion NEVER happens without explicit `--retention-apply`)
 - Final JSON: `"ok": true, "verified": true`, artifact `kerifem-backup-<UTC>.kern`
@@ -118,7 +122,9 @@ curl -s -o /dev/null -w 'asset: %{http_code}\n' -H 'Accept: application/octet-st
 ### 5.5 Independent decrypt-and-restore proof (still fixture data)
 
 ```
-node scripts/backup/restore.mjs --target-url 'postgresql://…<second empty scratch db>' --confirm disposable
+node scripts/backup/restore.mjs --target-url 'postgresql://…<second empty scratch db>' --confirm disposable --expect-environment local --expect-backup-class test
+# (defaults accept test-class artifacts; shown explicitly. A REAL production artifact later requires:
+#  --expect-environment production --expect-project-ref enhvqlqsuulfjyvmqxxv)
 ```
 
 Expected: tar confinement pass → restore into EMPTY scratch DB (refuses production ref) → row counts / unicode / RLS probes pass → `recovery-report-*.md` written (contains no refs). Delete the scratch DB afterwards. **Never** point this at production — `restore.mjs` refuses the production ref; do not bypass with wipe flags.
@@ -135,19 +141,21 @@ Append to `docs/backup-acceptance-2026-12-01.md` (owner or on owner's say-so): U
 
 ## Part 6 — How the first PRODUCTION backup is distinguished from test backups
 
-| Marker                                           | Test/validation artifacts                                                                      | First production backup                                                                                                             |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Manifest `project_ref` (inside encrypted bundle) | `fixture-local-validation` (or null)                                                           | `enhvqlqsuulfjyvmqxxv` (workflow hardcodes `BACKUP_PROJECT_REF`)                                                                    |
-| Origin                                           | local `node scripts/backup/backup.mjs` on an isolated machine, `--no-storage`, kind=`database` | GitHub Actions dispatch of `backup.yml` on the agreed ref, kind=`full` when Storage included (else `database`)                      |
-| Provenance record                                | acceptance-doc entry from Part 5 (artifact names + sha256 + UTC)                               | first run after the owner's explicit "production backup authorised"; recorded the same way end-to-end                               |
-| Ledger row (after 000005 is applied)             | not written (local run, `BACKUP_RUNS_REST_URL` unset)                                          | one `growth_backup_runs` row, `destination=github-releases`, `status=verified` (or explicit `failed`)                               |
-| Release tag assets                               | `kerifem-backup-<UTC>.kern` + sidecar — identical naming scheme                                | identical naming scheme — the distinguishing data is in the encrypted manifest + the recorded acceptance evidence, not the filename |
+| Marker                                               | Test/validation artifacts                                                                      | First production backup                                                                                                             |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Manifest `project_ref` (inside encrypted bundle)     | `fixture-local-validation` (or null)                                                           | `enhvqlqsuulfjyvmqxxv` (workflow hardcodes `BACKUP_PROJECT_REF`)                                                                    |
+| Manifest `provenance` (F10, format kerifem-backup/2) | `environment=local`, `backup_class=test`, `workflow_run_id=local/null`                         | `environment=production`, `backup_class=production`, `workflow_run_id=<GitHub Actions run id>` (auto from `GITHUB_RUN_ID`)          |
+| Manifest `migration_version`                         | fixture last-applied version                                                                   | production live last-applied version (probed at dump time)                                                                          |
+| Origin                                               | local `node scripts/backup/backup.mjs` on an isolated machine, `--no-storage`, kind=`database` | GitHub Actions dispatch of `backup.yml` on the agreed ref, kind=`full` when Storage included (else `database`)                      |
+| Provenance record                                    | acceptance-doc entry from Part 5 (artifact names + sha256 + UTC)                               | first run after the owner's explicit "production backup authorised"; recorded the same way end-to-end                               |
+| Ledger row (after 000005 is applied)                 | not written (local run, `BACKUP_RUNS_REST_URL` unset)                                          | one `growth_backup_runs` row, `destination=github-releases`, `status=verified` (or explicit `failed`)                               |
+| Release tag assets                                   | `kerifem-backup-<UTC>.kern` + sidecar — identical naming scheme                                | identical naming scheme — the distinguishing data is in the encrypted manifest + the recorded acceptance evidence, not the filename |
 
 Caveats, stated plainly:
 
-- The filename format is identical by design; the **authoritative distinguisher is the encrypted manifest's `project_ref`** plus the recorded run provenance in the acceptance doc. Anyone holding the key can prove it for any artifact; without the key you rely on the recorded evidence and GitHub audit history (who created the release asset, when).
+- Production vs test is now **machine-readable inside the artifact** (`provenance.environment` / `backup_class` / `workflow_run_id` / `migration_version`), set deterministically from `BACKUP_ENVIRONMENT` (class = production iff environment=production; anything else ⇒ `test`). A production artifact cannot be minted by a local run (local default), and a production artifact refuses a default restore — it demands matching `--expect-environment production --expect-project-ref`. The authoritative distinguisher is therefore the encrypted manifest itself; recorded run provenance (this doc / the acceptance log) is the human cross-check; GitHub audit history shows who uploaded what, when.
 - The ledger (once 000005 is applied) strengthens this: workflow runs land in `growth_backup_runs` with timestamps and hashes; local validation runs do not. But the ledger alone does **not** carry `project_ref`.
-- If the owner wants a machine-checkable, unencrypted distinguisher, a small optional change exists: prefix validation artifacts (e.g. `kerifem-test-…`) or add `backup_origin` to the run record. **Not implemented** — owner may request it; it is a deliberate design decision, not an oversight.
+- The ledger (once 000005 is applied) records workflow production runs with timestamps and hashes; local validation runs never reach it (no `BACKUP_RUNS_REST_URL` locally). An unencrypted filename distinguisher (e.g. `kerifem-test-…` prefix) remains available as a small optional change — request it explicitly if wanted; it is a deliberate design decision, not an oversight.
 - The first production backup is a separate, explicit authorisation. The cron stays suspended until: destination provisioned (Parts 1–4) → validation PASS (Part 5) → owner authorises and the backup succeeds and is verified → owner decides on cron re-enablement.
 
 ## Do-not list (until you say otherwise)

@@ -33,6 +33,8 @@ import {
   buildManifest,
   serializeManifest,
   verifyManifestAgainstFiles,
+  resolveProvenance,
+  resolveEnvironment,
 } from './lib/manifest.mjs';
 import { snapshotStorage } from './lib/storage.mjs';
 import { getDestination } from './lib/destinations.mjs';
@@ -122,6 +124,12 @@ try {
 } catch (err) {
   await fail('config', err.message, { destination: DESTINATION });
 }
+// Fail fast on an invalid BACKUP_ENVIRONMENT — never discover it after dumping.
+try {
+  resolveEnvironment(process.env.BACKUP_ENVIRONMENT);
+} catch (err) {
+  await fail('config', err.message, { destination: DESTINATION });
+}
 
 const id = backupId(new Date());
 const staging = path.join(WORK, id);
@@ -207,6 +215,12 @@ const migrations = psqlProbe('select count(*) from supabase_migrations.schema_mi
 dbEvidence.migrationHistory = migrations.startsWith('__probe_failed__')
   ? 'unavailable (hook not visible to this role)'
   : Number(migrations);
+const migrationVersion = psqlProbe(
+  'select version from supabase_migrations.schema_migrations order by version desc limit 1',
+);
+dbEvidence.migrationVersion = migrationVersion.startsWith('__probe_failed__')
+  ? 'unknown'
+  : migrationVersion.trim();
 const tableList = psqlProbe(
   "select 'public.'||table_name from information_schema.tables where table_schema = 'public' and table_type='BASE TABLE' order by 1;",
 );
@@ -312,10 +326,17 @@ walk(staging);
 // fill sha256 for files present so far
 for (const a of artifacts) a.sha256 = await sha256FileHex(path.join(staging, a.path));
 
+const provenance = resolveProvenance({
+  projectRef: process.env.BACKUP_PROJECT_REF || null,
+  environment: process.env.BACKUP_ENVIRONMENT,
+  finishedAt,
+  startedAt,
+  migrationVersion: dbEvidence.migrationVersion,
+});
 const manifest = buildManifest({
   backupId: id,
   kind: NO_STORAGE ? 'database' : storageEvidence.status === 'ok' ? 'full' : 'database',
-  projectRef: process.env.BACKUP_PROJECT_REF || 'enhvqlqsuulfjyvmqxxv',
+  projectRef: provenance.project_ref,
   pgVersion: dbEvidence.serverVersion,
   artifacts,
   dbEvidence,
@@ -329,7 +350,11 @@ const manifest = buildManifest({
       : storageEvidence,
   startedAt,
   finishedAt,
+  provenance,
 });
+log(
+  `stage=manifest provenance — environment=${manifest.provenance.environment} backup_class=${manifest.provenance.backup_class} project_ref=${manifest.provenance.project_ref ?? 'null'} migration_version=${manifest.provenance.migration_version ?? 'unknown'} workflow_run_id=${manifest.provenance.workflow_run_id ?? 'local'}`,
+);
 const { json: manifestJson, sha256: manifestSha } = serializeManifest(manifest);
 fs.writeFileSync(path.join(staging, 'MANIFEST.json'), manifestJson);
 fs.writeFileSync(path.join(staging, 'MANIFEST.sha256'), `${manifestSha}  MANIFEST.json\n`);
@@ -559,6 +584,7 @@ if (recordUrl && recordKey) {
           storage: storageEvidence,
           tables: dbEvidence.tables.length,
           rls_enabled_tables: dbEvidence.rlsEnabledTables,
+          provenance: manifest.provenance,
         },
       }),
       signal: AbortSignal.timeout(15000),
@@ -589,6 +615,11 @@ const summary = {
   artifact,
   size_bytes: artifactBytes.length,
   sha256: artifactSha,
+  environment: manifest.provenance.environment,
+  backup_class: manifest.provenance.backup_class,
+  project_ref: manifest.provenance.project_ref,
+  migration_version: manifest.provenance.migration_version,
+  workflow_run_id: manifest.provenance.workflow_run_id,
   verified,
   verify_detail: verifyDetail,
   storage: storageEvidence,

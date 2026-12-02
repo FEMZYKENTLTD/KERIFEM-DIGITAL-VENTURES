@@ -6,9 +6,118 @@
  * "verified" only when: declared sizes/checksums match the payload AND a
  * decrypt round-trip succeeds against the stored artifact.
  */
-import { sha256Hex } from './crypto.mjs';
+import { sha256Hex, ENCRYPTION_ALGORITHM, CHECKSUM_ALGORITHM } from './crypto.mjs';
 
+export const BACKUP_FORMAT_V1 = 'kerifem-backup/1';
+export const BACKUP_FORMAT = 'kerifem-backup/2';
+export const ENVIRONMENTS = Object.freeze(['local', 'staging', 'production']);
+export const BACKUP_CLASSES = Object.freeze(['test', 'production']);
 export const BACKUP_ID_PREFIX = 'kerifem-backup';
+
+/** Normalize + validate BACKUP_ENVIRONMENT. Default is 'local' (fail-safe: never silently production). */
+export function resolveEnvironment(raw = process.env.BACKUP_ENVIRONMENT) {
+  const env = String(raw ?? 'local')
+    .trim()
+    .toLowerCase();
+  if (!ENVIRONMENTS.includes(env)) {
+    throw new Error(`BACKUP_ENVIRONMENT must be one of ${ENVIRONMENTS.join(' | ')} (got '${env}')`);
+  }
+  return env;
+}
+
+/**
+ * Build the machine-readable provenance block embedded in every manifest.
+ * backup_class is DERIVED deterministically: production iff environment === 'production'.
+ * There is no way to label an environment=production backup as 'test', or vice versa.
+ */
+export function resolveProvenance({
+  projectRef = process.env.BACKUP_PROJECT_REF ?? null,
+  environment = process.env.BACKUP_ENVIRONMENT,
+  finishedAt = null,
+  startedAt = null,
+  migrationVersion = null,
+  workflowRunId = process.env.GITHUB_RUN_ID ?? process.env.BACKUP_WORKFLOW_RUN_ID ?? null,
+  workflowRunAttempt = process.env.GITHUB_RUN_ATTEMPT ?? null,
+} = {}) {
+  const env = resolveEnvironment(environment);
+  const ref = projectRef ? String(projectRef).trim() : null;
+  if (env === 'production' && !ref) {
+    throw new Error(
+      'BACKUP_ENVIRONMENT=production requires an explicit project ref (BACKUP_PROJECT_REF) — refusing to encode an unlabelled production backup',
+    );
+  }
+  return {
+    project_ref: ref,
+    environment: env,
+    backup_class: env === 'production' ? 'production' : 'test',
+    created_at_utc: new Date(finishedAt ?? new Date().toISOString()).toISOString(),
+    workflow_run_id: workflowRunId ? String(workflowRunId) : null,
+    workflow_run_attempt: workflowRunAttempt ? String(workflowRunAttempt) : null,
+    migration_version: migrationVersion ? String(migrationVersion) : null,
+    encryption: `${ENCRYPTION_ALGORITHM} (KERIFEMBK1)`,
+    checksum: CHECKSUM_ALGORITHM,
+  };
+}
+
+/**
+ * Restore-side gate. Verifies the manifest's provenance against operator expectations
+ * BEFORE any target interaction. Production-class artifacts require explicit,
+ * matching expectations — a default restore of a production backup is refused.
+ */
+export function assertManifestExpectation(
+  manifest,
+  {
+    expectEnvironment = 'any',
+    expectBackupClass = 'any',
+    expectProjectRef = undefined,
+    allowLegacyManifest = false,
+  } = {},
+) {
+  const prov = manifest?.provenance;
+  if (!prov) {
+    if (allowLegacyManifest) return { ok: true, legacy: true, provenance: null };
+    throw new Error(
+      'manifest carries no provenance block (pre-kerifem-backup/2 artifact) — pass --allow-legacy-manifest to restore it explicitly',
+    );
+  }
+  const env = String(prov.environment ?? '').toLowerCase();
+  const cls = String(prov.backup_class ?? '').toLowerCase();
+  if (!ENVIRONMENTS.includes(env)) throw new Error(`provenance environment invalid: '${env}'`);
+  if (!BACKUP_CLASSES.includes(cls)) throw new Error(`provenance backup_class invalid: '${cls}'`);
+  if (cls !== (env === 'production' ? 'production' : 'test')) {
+    throw new Error(
+      `provenance inconsistent: environment=${env} but backup_class=${cls} — refusing to guess`,
+    );
+  }
+  const expEnv = String(expectEnvironment ?? 'any').toLowerCase();
+  if (expEnv !== 'any' && expEnv !== env) {
+    throw new Error(
+      `provenance environment mismatch: expected '${expEnv}', artifact says '${env}'`,
+    );
+  }
+  const expCls = String(expectBackupClass ?? 'any').toLowerCase();
+  if (expCls !== 'any' && expCls !== cls) {
+    throw new Error(
+      `provenance backup_class mismatch: expected '${expCls}', artifact says '${cls}'`,
+    );
+  }
+  if (expectProjectRef && String(expectProjectRef) !== String(prov.project_ref)) {
+    throw new Error(
+      `provenance project ref mismatch: expected '${expectProjectRef}', artifact says '${prov.project_ref}'`,
+    );
+  }
+  if (cls === 'production') {
+    const envOk = expEnv === 'production';
+    const refOk =
+      Boolean(expectProjectRef) && String(expectProjectRef) === String(prov.project_ref);
+    if (!envOk || !refOk) {
+      throw new Error(
+        `production backup: pass --expect-environment production --expect-project-ref ${prov.project_ref} to restore it (explicit human acknowledgement required; target itself must still be disposable)`,
+      );
+    }
+  }
+  return { ok: true, legacy: false, provenance: prov };
+}
 
 /** UTC stamp safe for filenames: 20261201T023017Z */
 export function utcStamp(date = new Date()) {
@@ -43,20 +152,24 @@ export function buildManifest({
   storageEvidence,
   startedAt,
   finishedAt,
+  provenance,
 }) {
+  const prov =
+    provenance ?? resolveProvenance({ projectRef, startedAt, finishedAt: finishedAt ?? null });
   const manifest = {
-    format: 'kerifem-backup/1',
+    format: BACKUP_FORMAT,
     backup_id: id,
     kind, // 'database' | 'storage' | 'full'
-    project_ref: projectRef ?? null,
+    project_ref: prov.project_ref,
     created_at: finishedAt ?? new Date().toISOString(),
     started_at: startedAt ?? null,
     postgres_version: pgVersion ?? null,
     artifacts,
     database: dbEvidence ?? null,
     storage: storageEvidence ?? null,
-    encryption: 'AES-256-GCM (KERIFEMBK1)',
-    checksum: 'SHA-256',
+    encryption: prov.encryption,
+    checksum: prov.checksum,
+    provenance: prov,
     restore_target: 'disposable-supabase-project-only',
     note: 'auth schema intentionally excluded by owner decision 2026-12-01. Storage bytes are included under storage/. This file is inside the encrypted bundle.',
   };
@@ -66,7 +179,7 @@ export function buildManifest({
 /** Verify manifest internal consistency against a file map { path: Buffer|Uint8Array }. Returns { ok, errors[] }. */
 export function verifyManifestAgainstFiles(manifest, files) {
   const errors = [];
-  if (!manifest || manifest.format !== 'kerifem-backup/1') {
+  if (!manifest || (manifest.format !== BACKUP_FORMAT && manifest.format !== BACKUP_FORMAT_V1)) {
     return { ok: false, errors: ['manifest format mismatch'] };
   }
   const artifacts = Array.isArray(manifest.artifacts) ? manifest.artifacts : [];
