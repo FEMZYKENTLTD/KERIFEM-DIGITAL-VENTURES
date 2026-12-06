@@ -107,7 +107,7 @@ function applyEmbed(db, rows, sourceTable, embedKey, columnList) {
 }
 
 export function createMockSupabase() {
-  const fault = { auditReady: false, accessAudit: false };
+  const fault = { auditReady: false, lifecycleReady: false, accessAudit: false };
   const tables = {
     enquiries: [],
     growth_prospects: [],
@@ -191,6 +191,95 @@ export function createMockSupabase() {
     return [...counts.values()].sort((a, b) => b.enquiries - a.enquiries);
   }
 
+  // Mirrors 20261201000007: the audit row is derived from the changed row and
+  // the session identity, never from a client-supplied actor.
+  function logLifecycle(table, row, previous) {
+    const actor = OWNER.id;
+    let subject = null;
+    let event = null;
+    const fromProject = () =>
+      tables.growth_projects.find((p) => p.id === row.project_id)?.prospect_id ?? null;
+    switch (table) {
+      case 'growth_contacts':
+        subject = row.prospect_id;
+        event = 'crm_contact_added';
+        break;
+      case 'growth_communications':
+        subject = row.prospect_id;
+        event = 'crm_communication';
+        break;
+      case 'growth_notes':
+        subject = row.prospect_id;
+        event = 'crm_note_added';
+        break;
+      case 'growth_opportunities':
+        subject = row.prospect_id;
+        if (!previous) event = 'crm_opportunity_created';
+        else if (previous.stage !== row.stage) event = 'crm_opportunity_stage';
+        break;
+      case 'growth_proposals':
+        subject = row.prospect_id;
+        if (!previous) event = 'crm_proposal_created';
+        else if (previous.status !== row.status) event = 'crm_proposal_status';
+        break;
+      case 'growth_projects':
+        subject = row.prospect_id;
+        if (!previous) event = 'crm_project_created';
+        else if (previous.status !== row.status) event = 'project_status';
+        break;
+      case 'growth_milestones':
+        subject = fromProject();
+        event = !previous
+          ? 'milestone_added'
+          : previous.status !== row.status
+            ? 'milestone_status'
+            : null;
+        break;
+      case 'growth_project_tasks':
+        subject = fromProject();
+        event = !previous
+          ? 'project_task_added'
+          : previous.status !== row.status
+            ? 'project_task_status'
+            : null;
+        break;
+      case 'growth_onboarding_checklist':
+        subject = fromProject();
+        if (!previous) event = 'onboarding_started';
+        else
+          event =
+            previous.items !== row.items || previous.status !== row.status
+              ? 'onboarding_updated'
+              : null;
+        break;
+      case 'growth_retention_reviews':
+        subject = fromProject();
+        event = 'retention_review';
+        break;
+      case 'growth_documents':
+        subject =
+          row.entity_type === 'prospect'
+            ? row.entity_id
+            : (tables.growth_projects.find((p) => p.id === row.entity_id)?.prospect_id ?? null);
+        if (!previous) event = 'document_uploaded';
+        else if (!previous.deleted_at && row.deleted_at) event = 'document_deleted';
+        else if (previous.deleted_at && !row.deleted_at) event = 'document_restored';
+        break;
+      case 'growth_tasks':
+        if (previous && previous.assignee !== row.assignee) {
+          subject = row.prospect_id;
+          event = 'task_assigned';
+        }
+        break;
+      default:
+        return;
+    }
+    if (subject && event)
+      insertRows('growth_activity', [
+        { prospect_id: subject, actor_id: actor, event, detail: `${table}:${row.id}` },
+      ]);
+  }
+
   function insertRows(table, rows) {
     const inserted = [];
     for (const input of rows) {
@@ -249,6 +338,7 @@ export function createMockSupabase() {
         row.updated_at = row.updated_at ?? nowIso();
       }
       tables[table].push(row);
+      logLifecycle(table, row, null);
       if (table === 'growth_documents')
         insertRows('growth_document_events', [
           {
@@ -375,6 +465,7 @@ export function createMockSupabase() {
         const rows = query();
         for (const row of rows) {
           const wasDeleted = row.deleted_at;
+          const previous = { ...row };
           Object.assign(row, inputRows[0] ?? {}, { updated_at: nowIso() });
           if (viewName === 'growth_documents' && !wasDeleted && row.deleted_at)
             insertRows('growth_document_events', [
@@ -385,6 +476,7 @@ export function createMockSupabase() {
                 detail: 'Document deleted',
               },
             ]);
+          logLifecycle(viewName, row, previous);
         }
         if (prefer.includes('return=representation')) {
           const wantsObject = String(req.headers.accept ?? '').includes(
@@ -452,6 +544,14 @@ export function createMockSupabase() {
 
     if (path.startsWith('/rest/v1/rpc/')) {
       const fn = path.slice('/rest/v1/rpc/'.length);
+      if (fn === 'growth_lifecycle_audit_ready') {
+        if (fault.lifecycleReady) {
+          res.writeHead(503, { 'content-type': 'application/json' });
+          return res.end(JSON.stringify({ message: 'synthetic audit failure' }));
+        }
+        res.writeHead(200, { 'content-type': 'application/json' });
+        return res.end('true');
+      }
       if (fn === 'growth_document_audit_ready') {
         if (fault.auditReady) {
           res.writeHead(503, { 'content-type': 'application/json' });

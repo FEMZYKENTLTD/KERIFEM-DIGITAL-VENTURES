@@ -329,6 +329,52 @@ try {
     `location=${addOpportunity.location} status=${addOpportunity.status}`,
   );
   ok(mock.tables.growth_opportunities.length === 1, 'opportunity stored');
+  const opportunityPage = await getOwner(`/admin/growth-os/prospects/${prospectId}`);
+  const opportunityHtml = await opportunityPage.text();
+  const opportunitySection = opportunityHtml.split('Deals in motion')[1] ?? '';
+  const opportunityStageForm = extractForm(opportunitySection, 'class="stage-form"');
+  ok(Boolean(opportunityStageForm), 'opportunity stage form extracted');
+  if (opportunityStageForm) {
+    const advanced = await postBoundForm(
+      `/admin/growth-os/prospects/${prospectId}`,
+      opportunityStageForm,
+      { stage: 'qualified' },
+    );
+    ok(
+      advanced.location.includes('notice=saved'),
+      'opportunity stage advanced to qualified',
+      `location=${advanced.location}`,
+    );
+  }
+
+  // Additional audited writes: communication, note, opportunity stage.
+  const commForm = extractForm(prospectHtml, 'name="summary"');
+  ok(Boolean(commForm), 'communication form extracted');
+  if (commForm) {
+    const addComm = await postBoundForm(`/admin/growth-os/prospects/${prospectId}`, commForm, {
+      direction: 'outbound',
+      channel: 'email',
+      summary: 'e2e call summary',
+      body: 'disposable',
+      occurred_at: '2026-12-01',
+    });
+    ok(
+      addComm.location.includes('notice=saved'),
+      'communication recorded',
+      `location=${addComm.location}`,
+    );
+  }
+  const notesSection = prospectHtml.split('Working notes')[1] ?? '';
+  const plainNoteForm = extractForm(notesSection, 'name="body"');
+  ok(Boolean(plainNoteForm), 'note form extracted');
+  if (plainNoteForm) {
+    const addNote = await postBoundForm(`/admin/growth-os/prospects/${prospectId}`, plainNoteForm, {
+      body: 'e2e note body',
+    });
+    ok(addNote.location.includes('notice=saved'), 'note recorded', `location=${addNote.location}`);
+  }
+  const stageForm = extractForm(prospectHtml, 'class="stage-form"');
+  ok(Boolean(stageForm), 'prospect stage form extracted');
 
   console.log('\n— 7. Pipeline shows the opportunity (weighted value) —');
   const pipeline = await getOwner('/admin/growth-os/pipeline');
@@ -427,6 +473,24 @@ try {
   ok(projectPage.status === 200, 'project page renders');
   ok(/Onboarding/i.test(projectHtml), 'onboarding checklist visible');
   const milestoneForm = extractForm(projectHtml, 'name="due_date"');
+  // Fail-closed audit gate: with the readiness RPC erroring, no business row
+  // may be written and the operator sees the unavailable notice.
+  mock.fault.lifecycleReady = true;
+  const blockedContact = await postBoundForm(
+    `/admin/growth-os/prospects/${prospectId}`,
+    contactForm,
+    { name: 'Blocked Contact', confidence: '50' },
+  );
+  ok(
+    blockedContact.location.includes('notice=audit-unavailable'),
+    'audit-unavailable refuses CRM mutation',
+    blockedContact.location,
+  );
+  ok(
+    !mock.tables.growth_contacts.some((row) => row.name === 'Blocked Contact'),
+    'refused CRM mutation wrote no row',
+  );
+  mock.fault.lifecycleReady = false;
   const addMilestone = await postBoundForm(
     `/admin/growth-os/projects/${projectId}`,
     milestoneForm,
@@ -472,6 +536,21 @@ try {
 
   console.log('\n— 11. Retention management —');
   const projectHtml2 = await (await getOwner(`/admin/growth-os/projects/${projectId}`)).text();
+  const statusSection = projectHtml2.split('Project status')[1] ?? projectHtml2;
+  const projectStatusForm = extractForm(statusSection, 'name="status"');
+  ok(Boolean(projectStatusForm), 'project status form extracted');
+  if (projectStatusForm) {
+    const advancedProject = await postBoundForm(
+      `/admin/growth-os/projects/${projectId}`,
+      projectStatusForm,
+      { status: 'active' },
+    );
+    ok(
+      advancedProject.location.includes('notice=saved'),
+      'project status advanced to active',
+      `location=${advancedProject.location}`,
+    );
+  }
   const retentionForm = extractForm(projectHtml2, 'name="review_on"');
   ok(Boolean(retentionForm), 'retention form extracted');
   const addRetention = await postBoundForm(
@@ -487,6 +566,30 @@ try {
     addRetention.location.includes('notice=saved'),
     'retention review recorded',
     `location=${addRetention.location} status=${addRetention.status}`,
+  );
+  const auditEvents = mock.tables.growth_activity.map((row) => row.event);
+  for (const expected of [
+    'crm_contact_added',
+    'crm_communication',
+    'crm_note_added',
+    'crm_opportunity_created',
+    'crm_opportunity_stage',
+    'crm_proposal_created',
+    'crm_proposal_status',
+    'crm_project_created',
+    'project_status',
+    'milestone_added',
+    'project_task_added',
+    'onboarding_started',
+    'retention_review',
+  ]) {
+    ok(auditEvents.includes(expected), `audit event derived: ${expected}`);
+  }
+  ok(
+    mock.tables.growth_activity.every(
+      (row) => row.actor_id === 'c4bc43b2-d5bd-448e-bac8-02f87df9dcc8',
+    ),
+    'every derived audit row carries the session actor',
   );
   ok(mock.tables.growth_retention_reviews.length === 1, 'retention review stored');
 
@@ -585,6 +688,20 @@ try {
     mock.tables.growth_task_assignments.some((row) => row.task_id === storedTask?.id),
     'assignment history recorded for the new task',
   );
+  const reassignPage = await getOwner('/admin/growth-os/tasks');
+  const reassignHtml = await reassignPage.text();
+  const reassignForm = extractForm(reassignHtml, 'aria-label="Assign to"');
+  ok(Boolean(reassignForm), 'reassign form extracted');
+  if (reassignForm) {
+    const reassigned = await postBoundForm('/admin/growth-os/tasks', reassignForm, {
+      assignee: 'partner',
+    });
+    ok(
+      (reassigned.location || '').includes('notice=updated'),
+      'task reassigned to partner',
+      reassigned.location,
+    );
+  }
   ok(
     mock.tables.growth_notifications.some(
       (row) => row.kind === 'task_assigned' && row.task_id === storedTask?.id,
@@ -738,6 +855,16 @@ try {
       'soft-deleted document is no longer listed as a document (activity log keeps the audit trail)',
     );
   }
+  const finalEvents = mock.tables.growth_activity.map((row) => row.event);
+  for (const expected of ['document_uploaded', 'document_deleted', 'task_assigned']) {
+    ok(finalEvents.includes(expected), `audit event derived after lifecycle writes: ${expected}`);
+  }
+  ok(
+    mock.tables.growth_activity.every(
+      (row) => row.actor_id === 'c4bc43b2-d5bd-448e-bac8-02f87df9dcc8',
+    ),
+    'no audit row carries a caller-supplied actor',
+  );
 } catch (error) {
   failures += 1;
   console.error('\nE2E harness error:', error);

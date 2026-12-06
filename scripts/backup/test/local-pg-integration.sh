@@ -73,9 +73,8 @@ echo "== seeding synthetic data with tricky values"
 if [ "${GROWTHOS_DB_DRILL:-0}" = 1 ]; then
   echo "== isolated database-backed GrowthOS lifecycle and RLS"
   "$PSQL" -v ON_ERROR_STOP=1 -d "$DB_SRC" -f "$ROOT/scripts/growthos/postgres-lifecycle-check.sql"
-  "$PSQL" -v ON_ERROR_STOP=1 -d "$DB_SRC" -f "$ROOT/scripts/growthos/audit-proposal-check.sql"
-  "$PSQL" -v ON_ERROR_STOP=1 -d "$DB_SRC" -f "$ROOT/scripts/growthos/crm-document-proposal-check.sql"
   "$PSQL" -v ON_ERROR_STOP=1 -d "$DB_SRC" -f "$ROOT/scripts/growthos/document-identity-check.sql"
+  "$PSQL" -v ON_ERROR_STOP=1 -d "$DB_SRC" -f "$ROOT/scripts/growthos/audit-integrity-check.sql"
 fi
 SOURCE_COUNT=$("$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -At -d "$DB_SRC" -c 'select count(*) from public.growth_prospects;')
 echo "seeded growth_prospects: $SOURCE_COUNT rows"
