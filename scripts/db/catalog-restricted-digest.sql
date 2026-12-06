@@ -17,6 +17,11 @@ with prod_tables(t) as (
          ('growth_retention_reviews'),('growth_tags'),('growth_tasks'),
          ('site_analytics_events'),('site_analytics_sessions')
 ),
+-- NOTE: identity arguments are matched by *type list only*. A function created
+-- as `f(uuid)` and the same function created as `f(p_prospect uuid)` have
+-- different pg_get_function_identity_arguments() text, which previously produced
+-- a false "function missing from repository" conclusion. Types are normalised
+-- here so only genuinely absent functions are reported.
 prod_functions(f) as (
   values ('enquiry_metrics()'),('growth_begin_discovery()'),
          ('growth_begin_hunter_contacts(uuid)'),('growth_begin_match(uuid,text)'),
@@ -25,6 +30,17 @@ prod_functions(f) as (
          ('growth_gmail_status()'),('growth_import_prospects(jsonb)'),
          ('growth_is_owner()'),('growth_log_intelligence()'),('growth_log_prospect()'),
          ('growth_touch_prospect()'),('purge_site_analytics(interval)')
+),
+fn as (
+  -- name + argument-type list, parameter names stripped
+  select p.proname,
+         p.proname || '(' || coalesce(
+           (select string_agg(format_type(t, null), ',' order by ord)
+              from unnest(p.proargtypes::oid[]) with ordinality as a(t, ord)), ''
+         ) || ')' as key,
+         p.oid
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public'
 ),
 sig as (
   select 'column'::text as category, c.relname || '.' || a.attname as object_key,
@@ -55,18 +71,16 @@ sig as (
   join prod_tables pt on pt.t = c.relname
   where n.nspname = 'public'
   union all
-  select 'function', p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')',
+  select 'function', f.key,
          md5(case when p.prosecdef then 'definer' else 'invoker' end || '|' ||
              coalesce(array_to_string(p.proconfig, ','), ''))
-  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-  where n.nspname = 'public'
-    and p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' in (select f from prod_functions)
+  from fn f join pg_proc p on p.oid = f.oid
+  where f.key in (select f from prod_functions)
   union all
-  select 'function_acl', p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')',
+  select 'function_acl', f.key,
          md5(coalesce(array_to_string(p.proacl, ' '), '(default)'))
-  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-  where n.nspname = 'public'
-    and p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' in (select f from prod_functions)
+  from fn f join pg_proc p on p.oid = f.oid
+  where f.key in (select f from prod_functions)
   union all
   select 'trigger', c.relname || '.' || t.tgname, md5(pg_get_triggerdef(t.oid))
   from pg_trigger t join pg_class c on c.oid = t.tgrelid

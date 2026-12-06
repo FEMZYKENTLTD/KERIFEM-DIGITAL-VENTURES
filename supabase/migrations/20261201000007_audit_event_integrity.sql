@@ -23,19 +23,47 @@
 --     so audit failure can never be reported as success.
 --
 -- Known limits (do not overstate):
---   * Table owners/superusers and privileged database credentials (including
---     the Supabase service key) can still write directly; RLS/triggers are not
---     protection against a compromised superuser. Server-side code writes
---     these tables through the owner JWT, never the service key.
+--   * A superuser or the table owner can still write these tables directly by
+--     disabling triggers (session_replication_role = replica, or ALTER TABLE ...
+--     DISABLE TRIGGER). RLS and triggers are not protection against a
+--     compromised privileged credential. This is why audit immutability is not
+--     claimed: an operator with the database password can rewrite audit rows.
+--   * The Supabase service key is NOT such a route, and this was measured, not
+--     assumed: service_role is BYPASSRLS but is not the table owner, so
+--     growth_audit_lifecycle() runs and raises
+--     'audit requires an authenticated owner session' (42501). A service-role
+--     INSERT into an audited table therefore fails outright — the row is not
+--     created and no audit row is written. That is intentional (an
+--     unattributable write must not be recorded as an owner action), and it is
+--     safe here because no server-side path writes an audited table: the
+--     service key is used only for enquiries, site_analytics_events,
+--     site_analytics_sessions and the growth_campaign_attribution view. Adding a
+--     service-role write to any audited lifecycle table later WILL fail closed;
+--     that is a deliberate behaviour change, not a bug.
 --   * Removing a prospect cascades to its growth_activity rows; retention of
 --     audit history is handled by the backup/retention system, not by making
 --     this table immutable to privileged roles.
---   * Triggers are post-data objects in a pg_dump archive, so a physical
---     restore loads rows before triggers exist; restored audit rows are
---     exactly what the backup contained.
+--   * Triggers are post-data objects in a pg_dump archive (verified: TABLE DATA
+--     sections precede TRIGGER sections), so a physical pg_restore loads rows
+--     before triggers exist and restored audit rows are exactly what the backup
+--     contained — no re-derivation, no rejection.
+--     This does NOT hold for a data-only restore into a target that already has
+--     these triggers: each loaded lifecycle row re-fires the audit trigger, which
+--     fails closed without an owner session (42501) or duplicates audit rows if
+--     one is set. Restore must be DDL-first/drop-and-recreate (which is what
+--     scripts/backup/restore.mjs does), never --data-only into a live schema.
 --   * growth_projects.prospect_id is nullable; project-scoped changes without
 --     a prospect cannot be attributed to a growth_activity subject and are
 --     recorded only when a prospect is linked.
+--   * growth_documents is audited by TWO triggers by design, into two different
+--     ledgers, in the same transaction: this migration writes the CRM activity
+--     row (document_uploaded / document_deleted / document_restored, keyed to
+--     the prospect) and 000006 writes the document lifecycle row in
+--     growth_document_events (uploaded / deleted / restored). Measured: one
+--     insert produces exactly one row in each. They are complementary views,
+--     not a duplicate write — but any future "count the document events"
+--     reporting must pick one ledger, and a reader must not treat the two as
+--     independent confirmations of two separate actions.
 --
 -- Rollback:
 --   drop function if exists public.growth_audit_lifecycle() cascade;

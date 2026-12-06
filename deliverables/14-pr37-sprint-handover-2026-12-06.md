@@ -86,19 +86,69 @@ agent_completed, agent_failed` — confirmed in production). The application
 `scripts/db/catalog-restricted-digest.sql`, evidence digests in
 `docs/qa-2026-12-06/evidence/reconciliation-digests.md`.
 
-- **VERIFIED identical** between production and a disposable replay of the
-  repository migrations: 67 indexes, 15 RLS policies, 5 triggers, and per-table
-  structure for all 28 non-`enquiries` relations.
-- **PARTIALLY VERIFIED**: the 3-column/2-constraint `enquiries` difference is the
-  local fixture's shape, not repository drift.
-- **BLOCKED (owner review)**: five production functions exist with **no
-  repository migration** — `growth_begin_discovery`, `growth_begin_hunter_contacts`,
-  `growth_connect_gmail`, `growth_disconnect_gmail`, `growth_gmail_status`. A
-  rebuild from the repo alone would not reproduce production. Their definitions
-  are not yet captured into a migration.
+- **Superseded by the corrected baseline below** (kept for the record): the earlier
+  claim of "identical indexes/policies/triggers and 28 relations" was right about
+  those objects but rested on a wrong migration baseline, so the table and column
+  digests were not actually comparable. The corrected comparison below covers all
+  eight categories and is exact.
+- **RETRACTED — do not use the earlier claim.** An earlier version of this
+  handover said five production functions had no repository migration and that a
+  rebuild would not reproduce production. **That was false.** All five
+  (`growth_begin_discovery`, `growth_begin_hunter_contacts`, `growth_connect_gmail`,
+  `growth_disconnect_gmail`, `growth_gmail_status`) are in the repository at
+  `20261128164319_`, `20261128182200_` and `20261128184655_`. The claim came from a
+  signature-matching bug in my own digest script. Corrected result: **all 15 public
+  functions match production in security mode, `proconfig` and ACL**
+  (`7b8a7077…`, `0cabc6df…`). There is **no function restore gap.**
+- **VERIFIED identical (all 8 digest categories)** once the baseline was corrected
+  to the 12 migrations actually in production history: columns 250
+  (`9a1a5d83…`), constraints 179 (`e3f1ff93…`), functions 15 (`7b8a7077…`),
+  function ACLs 15 (`0cabc6df…`), indexes 67 (`050b5f77…`), policies 15
+  (`0715ca70…`), tables 29 (`382d9484…`), triggers 5 (`3eb78109…`).
+- **VERIFIED release blocker — migration version mismatch**, new finding, see
+  `deliverables/15-migration-history-version-mismatch-2026-12-06.md`. 9 of the 12
+  migrations corresponding to production history carry a _different version_ in
+  the repository, and 5 production migration records have no repository file at
+  all. Pending `20261201*` files are genuinely absent from history and so are
+  additive and safe to run, but history can no longer answer "has this DDL already
+  been applied?". **No repair performed; owner decision required.**
+- **VERIFIED — pre-December migrations are not re-runnable and not atomic.** The
+  12 GrowthOS migrations up to `20261130000001` contain no `BEGIN/COMMIT`; a retry
+  after a mid-file failure raises `relation ... already exists` and leaves the
+  partially created objects in place (measured: 9 `growth_*` relations remained).
+  The 9 December migrations are each a single transaction and re-run cleanly.
+  Retry must therefore start from a fresh database, not from the failed one.
 - **VERIFIED defects** (fix proposed, not applied): `purge_site_analytics` anon
   EXECUTE; `anon` table/sequence grant width; missing December tables; task status
   constraint narrower than the app.
+- **VERIFIED — the security drills were partly vacuous and are now mutation-tested.**
+  Removing every `revoke` from `000009` originally still gave `PASS`, because a clean
+  local replay never reproduced the production anon exposure. The drill now
+  re-creates that exposure and fails first, and it catches the mutant
+  (`anon still holds privileges on growth_contacts`). The same mutant check was
+  applied to `000008` (`anon still holds EXECUTE on purge_site_analytics`) and
+  `000007` (trigger removed →
+  `expected 17 accurate events, got 16`; auth gate removed →
+  `service-role write to an audited table was accepted`). All three are caught.
+- **VERIFIED — service-role writes to audited tables now fail closed.**
+  `service_role` is `BYPASSRLS` but is not the table owner, so `growth_audit_lifecycle()`
+  runs and raises `audit requires an authenticated owner session` (42501); the
+  business row is not created. This is intentional and safe because the service key
+  is used only for `enquiries`, `site_analytics_events`, `site_analytics_sessions`
+  and the `growth_campaign_attribution` view. Locked in by a new assertion that also
+  proves the rejection comes from the trigger, not from a missing table grant.
+  The inaccurate comment in `000007` claiming the service key "can still write
+  directly" has been corrected.
+- **VERIFIED — restore ordering.** A full `pg_restore` is safe because `pg_dump`
+  emits `TABLE DATA` before `TRIGGER` sections (measured: 18 triggers recreated
+  after data). A `--data-only` restore into a schema that already has the triggers
+  fails closed (`42501`) or would duplicate audit rows; `restore.mjs` does
+  drop-and-recreate, so the documented path is correct, but data-only restores into
+  a live schema must not be used. Recorded in `000007` and in the recovery matrix.
+- **VERIFIED — `growth_documents` writes to two ledgers by design.** One upload
+  produces exactly one `growth_activity` row (`document_uploaded`) and one
+  `growth_document_events` row (`uploaded`). Complementary, not duplicated, but
+  reporting must pick one ledger.
 
 ---
 
@@ -194,16 +244,27 @@ CI now installs PostgreSQL 16 and runs the database security drills
 
 1. Applying any of `20261201000006`–`20261201000009`, or the earlier
    `20261201000001`–`20261201000005`.
-2. Any repair/reconciliation DDL, or creating the five missing functions.
+2. Any `migration repair`, migration-history rewrite or re-baselining (see
+   `deliverables/15-migration-history-version-mismatch-2026-12-06.md`). No functions
+   need to be created — the earlier "five missing functions" claim was retracted.
 3. Any record, Storage object, bucket-policy or credential change.
-4. Creating a Supabase Branch / enabling branching infrastructure.
+4. Creating a Supabase Branch / enabling branching infrastructure. Note that a
+   Supabase Preview check cannot run without one, which is why it reports
+   `skipped` for this branch.
 5. Merging PR #37, marking it ready, or promoting a deployment.
 6. Enabling the suspended backup cron or provisioning a backup destination.
 
 The rollout order matters: the application fails closed, so migrations
 `20261201000002`/`000003` (schema) must land before `000006`/`000007` (audit),
-and the app release must follow. A rollback that restores the client INSERT
-grants would re-introduce spoofing and is not an acceptable security rollback.
+and the app release must follow. Two ordering facts were measured this sprint:
+
+- `000006`/`000007` **hard-fail** if applied before the December schema
+  migrations (`growth_documents` / `growth_document_events` missing). Do not
+  apply them out of order.
+- Each December migration is a single transaction, so a failed one leaves no
+  partial objects — but the 12 earlier GrowthOS migrations are **not** atomic and
+  are not re-runnable, so retry from a fresh database. A rollback that restores the client INSERT
+  grants would re-introduce spoofing and is not an acceptable security rollback.
 
 ## 9. Reproduction
 

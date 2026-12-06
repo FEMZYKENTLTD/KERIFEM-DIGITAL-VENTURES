@@ -116,6 +116,41 @@ do $$ begin
   if found then raise exception 'non-owner changed project'; end if;
 end $$;
 
+-- The Supabase service key route. Real service_role is BYPASSRLS but is NOT the
+-- table owner, so the audit trigger still runs and refuses. This is asserted
+-- explicitly because the behaviour is a deliberate, visible consequence of the
+-- migration: any service-role write to an audited table now fails closed. It is
+-- only safe because no server-side path writes an audited table (the service key
+-- is used for enquiries, site_analytics_events/sessions and the
+-- growth_campaign_attribution view only). If that ever changes, this check is
+-- what will catch it.
+grant execute on function public.growth_is_owner() to service_role;
+set local role service_role;
+do $$ declare msg text; begin
+  -- Assert the rejection comes from the audit TRIGGER, not merely from a missing
+  -- table privilege: a blanket 42501 would also be produced by a role that simply
+  -- cannot INSERT, which would make this check pass for the wrong reason.
+  if not has_table_privilege('service_role','public.growth_contacts','INSERT') then
+    raise exception 'test setup: service_role lacks INSERT, so the trigger is not what is being tested';
+  end if;
+  begin
+    insert into public.growth_contacts(prospect_id,name) values ('eeeeeeee-0000-4000-8000-000000000001','service');
+    raise exception 'service-role write to an audited table was accepted';
+  exception when insufficient_privilege then
+    get stacked diagnostics msg = message_text;
+    if msg not like '%authenticated owner session%' then
+      raise exception 'service-role write rejected for the wrong reason: %', msg;
+    end if;
+  end;
+end $$;
+reset role;
+revoke execute on function public.growth_is_owner() from service_role;
+do $$ begin
+  if has_function_privilege('service_role','public.growth_is_owner()','EXECUTE') then
+    raise exception 'service_role unexpectedly holds EXECUTE on growth_is_owner';
+  end if;
+end $$;
+
 -- Privileged role without a session: the trigger refuses and rolls back.
 set local role postgres;
 set local app.uid = '';

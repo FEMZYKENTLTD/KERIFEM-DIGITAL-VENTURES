@@ -1,5 +1,51 @@
 -- Disposable PostgreSQL only. Synthetic fixtures. Applies the migration itself
 -- (it manages its own transaction) and asserts the resulting privilege state.
+--
+-- WHY THE EXPOSURE IS RE-CREATED FIRST
+-- ------------------------------------
+-- The repository migrations that CREATE the 13 lifecycle tables give them an
+-- explicit ACL (`authenticated` only), so a clean local replay never reproduces
+-- the production state and an assertion "anon holds nothing" would pass for the
+-- wrong reason — it would pass even if every REVOKE in migration 000009 were
+-- deleted. Production (verified read-only from the catalog, 2026-12-06) instead
+-- shows anon holding SELECT/INSERT/UPDATE/DELETE/TRUNCATE on all 13 lifecycle
+-- tables plus both analytics tables, inherited from Supabase's per-role default
+-- privileges at creation time.
+--
+-- Re-granting that exact exposure here makes the test adversarial: anon starts
+-- with full reach, and every assertion below fails unless the migration really
+-- removes it. Any future edit that drops a REVOKE now breaks this test instead
+-- of silently passing.
+do $$
+declare
+  t text;
+  exposed text[] := array[
+    'growth_contacts','growth_opportunities','growth_communications','growth_notes',
+    'growth_tags','growth_prospect_tags','growth_proposals','growth_proposal_revisions',
+    'growth_projects','growth_milestones','growth_project_tasks','growth_onboarding_checklist',
+    'growth_retention_reviews','site_analytics_events','site_analytics_sessions'
+  ];
+begin
+  foreach t in array exposed loop
+    execute format('grant select, insert, update, delete, truncate on public.%I to anon', t);
+  end loop;
+  execute 'grant execute on function public.purge_site_analytics(interval) to anon';
+  if exists (select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
+              where n.nspname='public' and c.relname='growth_campaign_attribution' and c.relkind='v') then
+    execute 'grant select, insert, update, delete, truncate on public.growth_campaign_attribution to anon';
+  end if;
+end $$;
+
+-- Pre-condition: the exposure is real before the migration runs, so a pass below
+-- cannot be vacuous.
+do $$ begin
+  if not has_table_privilege('anon','public.growth_projects','SELECT')
+     or not has_table_privilege('anon','public.growth_contacts','TRUNCATE')
+     or not has_function_privilege('anon','public.purge_site_analytics(interval)','EXECUTE') then
+    raise exception 'test setup failed: production exposure was not reproduced';
+  end if;
+end $$;
+
 \ir ../../supabase/migrations/20261201000009_anon_privilege_hardening.sql
 -- Idempotence.
 \ir ../../supabase/migrations/20261201000009_anon_privilege_hardening.sql

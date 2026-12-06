@@ -12,10 +12,11 @@ Read-only. No production object was created, altered or dropped.
    synthetic Supabase-compatible fixture (`scripts/backup/test/local-pg-fixture.sql`:
    roles, `auth.users` mock, `auth.uid()` mock, `storage` schema,
    `supabase_migrations`), then the repository's `supabase/*.sql` bootstrap and
-   the **first fourteen** repository migrations were applied — i.e. only the
-   migrations that correspond to production history (through
-   `20261130173246_growthos_lifecycle`). The five December migrations that are
-   not in production history (`20261201*`) were deliberately excluded.
+   the **twelve** repository migrations that correspond to production history
+   (through `20261130000001_growthos_lifecycle`) were applied. Production's
+   December-era `20261201*` migrations do not exist there and were excluded.
+   The baseline file set is listed in "Correction 2" below; selecting it by
+   "first N files" was the source of an earlier error and must not be repeated.
 3. Both catalogs were digested with the same SQL: per-object md5 of type/nullability/
    default (columns), `relrowsecurity` (tables), `pg_get_indexdef`, constraint
    definitions, function security mode + `proconfig`, trigger definitions, RLS
@@ -52,6 +53,63 @@ Named objects (for the record): indexes are the 67 `public` indexes reported by
 | Function ACLs | 15 / `…`              | 8 / `b39bb6b5…`         | Same seven functions; plus the known `purge_site_analytics` ACL divergence (below).                                                                                                                                                                                                                                                                                                                   |
 | Tables        | 29 / `382d9484…`      | 29 / `c0156092…`        | Column-count component of the `enquiries` shape difference only; `relrowsecurity` matched for all 29.                                                                                                                                                                                                                                                                                                 |
 
+## Corrections to the earlier version of this document
+
+Four defects in my own tooling made earlier claims unreliable. All four are now
+fixed, and the headline table above is the corrected result. They are recorded
+because each one produced a conclusion that was _wrong in the safe-looking
+direction_ — it looked like a confident match or a confident gap.
+
+1. **Function signatures compared by name instead of type.** Described in finding 2. It manufactured the false "five functions missing from the repository"
+   claim and made the function/ACL digests vacuous (they compared two similarly
+   truncated sets). **Fix:** `scripts/db/catalog-restricted-digest.sql` now
+   derives the key from `proargtypes` via `format_type`, so parameter names
+   cannot affect matching.
+
+2. **"First fourteen migrations" was the wrong baseline.** The repository has 21
+   migration files, but only 12 of them are in production history, and they are
+   **not** the first 12 in sort order. Production's versions are
+   `20261123185421` … `20261130173246`; the repository's are `20261123000000` …
+   `20261130000001`. Taking "the first 14 files" pulled in
+   `20261201000001_…` and `20261201000002_…`, which added
+   `growth_task_assignments`, `growth_notifications` and
+   `growth_notification_preferences` and three columns on `growth_tasks`. That
+   produced a spurious `table`/`column` digest mismatch that I initially
+   misattributed to the `enquiries` fixture shape. **Fix:** the baseline is now an
+   explicit, named list of the 12 applied migrations (plus `supabase/*.sql`).
+
+3. **The local fixture did not reproduce Supabase's default privileges.** Local
+   `anon`/`authenticated`/`service_role` had no privileges on newly created
+   objects, so "anon holds nothing" tests passed because nothing was ever
+   granted. Adding `alter default privileges … grant … to anon, authenticated,
+service_role` made `function_acl` match production exactly (`0cabc6df…`).
+   Local `service_role` also lacked `BYPASSRLS`, which made service-role writes
+   look blocked by RLS — a false finding, since real `service_role` bypasses RLS
+   and is stopped (if at all) by the audit triggers. The fixture now sets
+   `bypassrls`.
+
+4. **The anon hardening test was vacuous.** Even after fix 3, the repository's
+   own `create table` statements give the lifecycle tables an explicit
+   `authenticated`-only ACL, so a clean replay never reproduced the production
+   exposure. Deleting every `revoke` from migration `000009` still produced
+   `PASS`. **Fix:** `scripts/growthos/anon-privilege-check.sql` now re-creates the
+   exact production exposure (anon holding SELECT/INSERT/UPDATE/DELETE/TRUNCATE
+   on all 15 relations plus EXECUTE on `purge_site_analytics`) and asserts the
+   exposure exists _before_ applying the migration. Mutation-tested: with the
+   revokes removed the drill now fails with
+   `anon still holds privileges on growth_contacts`.
+
+   The same mutation test was applied to the other two suites, and both now
+   catch their mutant: removing the `revoke` in `000008` fails
+   `analytics-purge-check.sql` with `anon still holds EXECUTE on
+purge_site_analytics`, and removing the contacts audit trigger in `000007`
+   fails `audit-integrity-check.sql` with
+   `expected 17 accurate events, got 16`.
+
+**Lesson recorded:** a security test that passes both with and without the fix is
+not evidence. Every drill in this sprint was checked against a deliberate mutant,
+and the false-pass in item 4 was only found because that check was run.
+
 ## Object-level findings
 
 1. **Divergent object: `public.purge_site_analytics(interval)`** — production is
@@ -65,23 +123,36 @@ Named objects (for the record): indexes are the 67 `public` indexes reported by
    regression-tested in `scripts/growthos/analytics-purge-check.sql`. **Not
    applied.** This was an unauthenticated data-destruction path
    (`POST /rest/v1/rpc/purge_site_analytics` with `"older_than":"0 seconds"`).
-2. **Missing from the repository (production-only objects)** — five functions
-   exist in production with no corresponding repository migration:
-   `growth_begin_discovery()`, `growth_begin_hunter_contacts(uuid)`,
-   `growth_connect_gmail(text)`, `growth_disconnect_gmail()`,
-   `growth_gmail_status()`. Repository migrations for the Gmail/Hunter phases
-   (`20261128164319`, `20261128182200`, `20261128184655`) were compared: they
-   create the tables, indexes and policies (which matched exactly) but the
-   functions are created outside them. Consequence: a restore from the
-   repository alone would **not** reproduce production. Required action: capture
-   definitions (`pg_get_functiondef`) into a new migration and review them
-   before any rebuild. Not done here because the functions are security-definer
-   and need owner review; their ACLs currently grant `authenticated`.
-3. **Additionally missing from the repository (production-only tables)** —
+2. **RETRACTED — "five functions have no repository migration".** This finding was
+   **wrong** and is withdrawn. `growth_begin_discovery()`,
+   `growth_begin_hunter_contacts(uuid)`, `growth_connect_gmail(text)`,
+   `growth_disconnect_gmail()` and `growth_gmail_status()` **are** in the
+   repository, in `20261128164319_growthos_gmail_connection.sql`,
+   `20261128182200_growthos_hunter_discovery_limiter.sql` and
+   `20261128184655_growthos_hunter_contacts.sql`, each `security definer` with an
+   explicit `revoke all … / grant execute … to authenticated`.
+
+   **Root cause of the false finding:** a defect in my own comparison script
+   (`scripts/db/catalog-restricted-digest.sql`). Its `prod_functions` list
+   hard-coded _unnamed_ signatures — `growth_begin_hunter_contacts(uuid)` —
+   while `pg_get_function_identity_arguments()` reports the _named_ form
+   `(p_prospect uuid)`, because the production functions declare parameter
+   names. The join therefore matched nothing, and the functions were reported
+   absent. **A digest mismatch is not evidence of a missing object**: confirm with
+   `grep -rn "function public.<name>" supabase/` and a clean replay first. The
+   script now normalises to argument _types_ only and the comparison below is
+   therefore meaningful.
+
+   Corrected result: **all 15 public functions are present and byte-identical to
+   production** in security mode and `proconfig` (`7b8a7077…`), and their ACLs are
+   identical too (`0cabc6df…`) once the fixture reproduces Supabase's default
+   privileges (see Correction 3). **No restore gap exists for these functions.**
+
+3. **Tables absent from production but present in the repository** —
    `growth_notification_preferences`, `growth_task_assignments`,
-   `growth_documents`, `growth_document_events`, `growth_backup_runs` and
-   `growth_prospects`-adjacent December tables are _proposed_ only; production
-   does not have them, which matches the repository's "not applied" labels.
+   `growth_documents`, `growth_document_events`, `growth_backup_runs` are
+   _proposed_ only. Production does not have them, which matches the repository's
+   "PROPOSED — NOT APPLIED" labels. This is expected, not drift.
 4. **`growth_activity` event constraint** — production still allows exactly the
    original eight events (`created, updated, stage_changed, research_added,
 task_created, task_updated, agent_completed, agent_failed`). Every CRM/document
