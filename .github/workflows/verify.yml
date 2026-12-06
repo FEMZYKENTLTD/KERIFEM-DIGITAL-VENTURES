@@ -14,7 +14,7 @@ permissions:
 jobs:
   quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -41,3 +41,19 @@ jobs:
       - run: npm run build
       - run: npm run typecheck
       - run: npm run test:e2e
+      - run: npm run test:growthos
+      - run: npm run test:admin-permissions
+      # Database security regressions (audit actor identity, direct-write denial,
+      # RLS, purge/anon privileges) run against a disposable PostgreSQL cluster.
+      # No hosted database is contacted.
+      - name: Install disposable PostgreSQL server
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 || sudo apt-get install -y postgresql
+          ls /usr/lib/postgresql/*/bin/initdb
+      - name: Database security drill (disposable, synthetic data)
+        run: |
+          PGBIN="$(dirname "$(ls -d /usr/lib/postgresql/*/bin/initdb | head -1)")"
+          echo "PGBIN=$PGBIN"
+          GROWTHOS_DB_DRILL=1 PGBIN="$PGBIN" npm run test:backup:pg
+          PGBIN="$PGBIN" npm run test:backup:full
