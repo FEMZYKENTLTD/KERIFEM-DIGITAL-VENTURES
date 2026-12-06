@@ -1,3 +1,4 @@
+import type React from 'react';
 import ThemeToggle from './ThemeToggle';
 import { cases } from '@/lib/cases';
 import Image from 'next/image';
@@ -62,6 +63,11 @@ export function CorporateFooter() {
   return (
     <footer className="kv-footer">
       <div className="kv-wrap">
+        <div className="kv-footer-signal" aria-hidden="true">
+          <span>Signal</span>
+          <div className="kv-footer-signal-line" />
+          <span>Live</span>
+        </div>
         <div className="kv-footer-top">
           <a href="#top" className="kv-footer-brand" aria-label="Back to top">
             <Image src="/brand/kerifem-mark.webp" width={144} height={136} sizes="44px" alt="" />
@@ -105,7 +111,12 @@ export function Capabilities() {
   return (
     <div className="kv-grid">
       {services.map(([id, label, , copy], index) => (
-        <article className="kv-card" key={id}>
+        <article
+          className="kv-card"
+          key={id}
+          data-reveal
+          style={{ '--reveal-delay': `${index * 90}ms` } as React.CSSProperties}
+        >
           <p className="kv-label">0{index + 1} / SERVICE</p>
           <h3>{label}</h3>
           <p>{copy}</p>
@@ -121,7 +132,12 @@ export function Work({ expanded = false }: { expanded?: boolean }) {
   return (
     <div className={expanded ? 'kv-gallery' : 'kv-grid'}>
       {work.slice(0, expanded ? work.length : 3).map((project, index) => (
-        <article className="kv-card kv-project" key={project.title}>
+        <article
+          className="kv-card kv-project"
+          key={project.title}
+          data-reveal
+          style={{ '--reveal-delay': `${index * 110}ms` } as React.CSSProperties}
+        >
           <div className="kv-project-content">
             <p className="kv-label">{project.category}</p>
             <h3>{project.title}</h3>

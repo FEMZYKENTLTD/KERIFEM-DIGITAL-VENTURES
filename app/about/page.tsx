@@ -15,7 +15,7 @@ export default function AboutPage() {
         title="The story behind KERIFEM DIGITAL VENTURES"
         copy="We build practical digital systems for teams worldwide."
       />
-      <section className="kv-credentials" aria-labelledby="registration-title">
+      <section className="kv-credentials" aria-labelledby="registration-title" data-reveal>
         <p className="kv-label">BUSINESS RECORDS</p>
         <h2 id="registration-title">Business Registration & Official Credentials</h2>
         <div className="kv-credential-grid">
@@ -54,7 +54,7 @@ export default function AboutPage() {
         </p>
       </section>
       <div className="kv-story">
-        <section>
+        <section data-reveal>
           <p className="kv-label">2023 / FEMZYK</p>
           <h2>{aboutContent.history.title}</h2>
           <Image
@@ -68,33 +68,49 @@ export default function AboutPage() {
           />
           <p>{aboutContent.history.answer}</p>
         </section>
-        <section>
+        <section data-reveal>
           <p className="kv-label">TODAY / KERIFEM</p>
           <h2>{aboutContent.identity.title}</h2>
           <p>{aboutContent.identity.answer}</p>
         </section>
-        <section>
-          <p className="kv-label">FOUNDER</p>
-          <h2>{aboutContent.founder.title}</h2>
-          <h3 className="mt-3 text-xl">Olufemi Benua Keripe · Founder & Lead Developer</h3>
-          <p>{aboutContent.founder.answer}</p>
-          <ul className="mt-5 list-disc pl-5">
-            {founderStudies.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
+        <section className="about-founder" data-reveal>
+          <div className="about-founder-copy">
+            <p className="kv-label">FOUNDER</p>
+            <h2>{aboutContent.founder.title}</h2>
+            <h3 className="mt-3 text-xl">Olufemi Benua Keripe · Founder & Lead Developer</h3>
+            <p>{aboutContent.founder.answer}</p>
+            <ul className="mt-5 list-disc pl-5">
+              {founderStudies.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+          <figure className="about-founder-portrait">
+            <Image
+              src="/founder/studio-portrait.webp"
+              width={832}
+              height={1248}
+              sizes="(max-width: 900px) 78vw, 340px"
+              priority
+              alt="Portrait of Olufemi Benua Keripe, founder and lead developer of KERIFEM DIGITAL VENTURES, wearing a white shirt against a dark studio backdrop."
+            />
+            <figcaption>
+              <span>FOUNDER / KERIFEM DIGITAL VENTURES</span>
+              <strong>Olufemi Benua Keripe</strong>
+            </figcaption>
+          </figure>
         </section>
-        <section>
+        <section data-reveal>
           <p className="kv-label">ENGINEERING TOOLKIT</p>
           <h2>{aboutContent.toolkit.title}</h2>
           <p>{aboutContent.toolkit.answer}</p>
         </section>
-        <section>
+        <section data-reveal>
           <p className="kv-label">MISSION & VISION</p>
           <h2>{aboutContent.mission.title}</h2>
           <p>{aboutContent.mission.answer}</p>
         </section>
-        <section>
+        <section data-reveal>
           <p className="kv-label">HOW WE WORK</p>
           <h2>{aboutContent.approach.title}</h2>
           <p>{aboutContent.approach.answer}</p>

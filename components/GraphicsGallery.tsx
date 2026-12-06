@@ -1,0 +1,422 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Image from 'next/image';
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Maximize, X } from 'lucide-react';
+
+import type { GraphicDesignGalleryProps } from '@/lib/graphics-gallery';
+
+/**
+ * Horizontal, automatically scrolling graphics-design showcase.
+ *
+ * Interaction model:
+ *   • Auto-scrolls continuously at a gentle, natural pace.
+ *   • Pauses on hover / focus of the track or any control.
+ *   • Prev / Next arrows scroll by one item without jumping.
+ *   • Click any design → opens a lightbox (enlarged view) with prev / next,
+ *     close (X), Escape-to-close, and click-outside-to-close.
+ *   • Supports touch drag / swipe and keyboard navigation.
+ *   • Honors prefers-reduced-motion (auto-scroll disabled, static gallery).
+ *   • Fixed aspect-ratio frames prevent layout shift while images load.
+ *
+ * No external animation dependencies — pure React + CSS. Framer-motion is
+ * deliberately avoided to keep the bundle small; the existing marquee
+ * keyframe in tailwind.config.ts is reused where appropriate.
+ */
+export function GraphicsGallery({
+  items: itemsProp,
+  label = 'Graphics design showcase',
+  scrollSpeed = 0.25,
+}: GraphicDesignGalleryProps) {
+  const items = useMemo(() => itemsProp ?? [], [itemsProp]);
+  const trackRef = useRef<HTMLUListElement>(null);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [startX, setStartX] = useState(0);
+  const [startScrollLeft, setStartScrollLeft] = useState(0);
+
+  const rafRef = useRef<number | null>(null);
+  const reducedMotion = useMemo(
+    () =>
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    [],
+  );
+
+  // --- Auto-scroll ---------------------------------------------------------
+  // Seamless loop technique: items are duplicated (rendered twice), the track
+  // animates from scrollLeft 0 to halfway, then snaps back to 0. Because the
+  // second half is an identical copy of the first, the snap is invisible.
+  useEffect(() => {
+    if (reducedMotion || items.length === 0) return;
+
+    const track = trackRef.current;
+    if (!track) return;
+
+    let running = true;
+
+    const step = () => {
+      if (!running || hovered || focused || isDragging) {
+        rafRef.current = requestAnimationFrame(step);
+        return;
+      }
+      if (!track) return;
+      const half = track.scrollWidth / 2;
+      track.scrollLeft += scrollSpeed;
+      if (track.scrollLeft >= half) {
+        // Snap back to the start — visually seamless due to duplication.
+        track.scrollLeft = 0;
+      }
+      rafRef.current = requestAnimationFrame(step);
+    };
+
+    rafRef.current = requestAnimationFrame(step);
+    return () => {
+      running = false;
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    };
+  }, [items.length, scrollSpeed, hovered, focused, isDragging, reducedMotion]);
+
+  // --- Manual navigation ---------------------------------------------------
+  const scrollByItems = useCallback(
+    (offset: number) => {
+      const track = trackRef.current;
+      if (!track) return;
+      const trackWidth = track.clientWidth;
+      const itemCount = items.length;
+      if (itemCount === 0 || trackWidth === 0) return;
+      const scrollAmount = Math.max(80, trackWidth * 0.34);
+      track.scrollBy({ left: offset * scrollAmount, behavior: 'smooth' });
+    },
+    [items.length],
+  );
+
+  const previous = useCallback(() => scrollByItems(-1), [scrollByItems]);
+  const next = useCallback(() => scrollByItems(1), [scrollByItems]);
+
+  // --- Drag / swipe --------------------------------------------------------
+  const onMouseDown = useCallback((e: React.MouseEvent) => {
+    const track = trackRef.current;
+    if (!track) return;
+    setIsDragging(true);
+    setStartX(e.clientX);
+    setStartScrollLeft(track.scrollLeft);
+  }, []);
+
+  const onMouseMove = useCallback(
+    (e: MouseEvent) => {
+      if (!isDragging) return;
+      const track = trackRef.current;
+      if (!track) return;
+      const dx = e.clientX - startX;
+      track.scrollLeft = startScrollLeft - dx;
+    },
+    [isDragging, startX, startScrollLeft],
+  );
+
+  const onMouseUp = useCallback(() => {
+    setIsDragging(false);
+  }, []);
+
+  // Attach drag listeners to window so dragging outside the track still works.
+  useEffect(() => {
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+  }, [onMouseMove, onMouseUp]);
+
+  const onTouchStart = useCallback((e: React.TouchEvent) => {
+    const track = trackRef.current;
+    if (!track) return;
+    setIsDragging(true);
+    setStartX(e.touches[0].clientX);
+    setStartScrollLeft(track.scrollLeft);
+  }, []);
+
+  const onTouchMove = useCallback(
+    (e: React.TouchEvent) => {
+      if (!isDragging) return;
+      const track = trackRef.current;
+      if (!track) return;
+      const dx = e.touches[0].clientX - startX;
+      track.scrollLeft = startScrollLeft - dx;
+    },
+    [isDragging, startX, startScrollLeft],
+  );
+
+  const onTouchEnd = useCallback(() => {
+    setIsDragging(false);
+  }, []);
+
+  // --- Lightbox ------------------------------------------------------------
+  const openLightbox = useCallback((index: number) => {
+    setLightboxIndex(index);
+  }, []);
+
+  const closeLightbox = useCallback(() => {
+    setLightboxIndex(null);
+  }, []);
+
+  const goLightbox = useCallback(
+    (offset: number) => {
+      if (lightboxIndex === null) return;
+      const nextIndex = (lightboxIndex + offset + items.length) % items.length;
+      setLightboxIndex(nextIndex);
+    },
+    [lightboxIndex, items.length],
+  );
+
+  // Keyboard navigation.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (lightboxIndex !== null) {
+        if (e.key === 'Escape') closeLightbox();
+        if (e.key === 'ArrowLeft') goLightbox(-1);
+        if (e.key === 'ArrowRight') goLightbox(1);
+        return;
+      }
+      if (e.key === 'ArrowLeft') previous();
+      if (e.key === 'ArrowRight') next();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxIndex, previous, next, goLightbox, closeLightbox]);
+
+  // --- Rendering -----------------------------------------------------------
+  const isLightboxOpen = lightboxIndex !== null;
+
+  useEffect(() => {
+    if (!isLightboxOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [isLightboxOpen]);
+  const currentItem = isLightboxOpen ? items[lightboxIndex] : null;
+
+  // Duplicate items for seamless auto-scroll loop (only when motion allowed).
+  const scrollItems = useMemo(
+    () => (reducedMotion || items.length === 0 ? items : [...items, ...items]),
+    [items, reducedMotion],
+  );
+
+  const itemFrameStyle = {
+    width: 'auto',
+    height: '160px',
+    minWidth: '120px',
+    maxHeight: '160px',
+  } as React.CSSProperties;
+
+  return (
+    <>
+      {/* Gallery region */}
+      <section aria-label={label} className="kv-section" id="graphics-gallery">
+        <div className="kv-section-title">
+          <div>
+            <p className="kv-label">GRAPHICS DESIGN</p>
+            <h2>Featured visual work</h2>
+          </div>
+        </div>
+
+        <div
+          className="graphics-gallery-wrap"
+          onPointerEnter={() => setHovered(true)}
+          onPointerLeave={() => setHovered(false)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+        >
+          <button
+            aria-label="Previous design"
+            className="graphics-nav graphics-prev"
+            disabled={items.length === 0}
+            onClick={previous}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+          >
+            <ChevronLeft size={22} aria-hidden="true" />
+            <span className="sr-only">Previous design</span>
+          </button>
+
+          <div
+            className="graphics-viewport"
+            onPointerEnter={() => setHovered(true)}
+            onPointerLeave={() => setHovered(false)}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+          >
+            <ul
+              className="graphics-track"
+              ref={trackRef}
+              onMouseDown={onMouseDown}
+              onTouchStart={onTouchStart}
+              onTouchMove={onTouchMove}
+              onTouchEnd={onTouchEnd}
+              role="list"
+            >
+              {scrollItems.map((item: (typeof items)[number], index: number) => {
+                const isDuplicate = index >= items.length;
+                const resolvedItem = isDuplicate ? items[index - items.length] : item;
+                const resolvedIndex = isDuplicate ? index - items.length : index;
+                return (
+                  <li
+                    key={`${resolvedItem.id}-${index}`}
+                    className="graphics-item"
+                    style={itemFrameStyle}
+                  >
+                    <button
+                      aria-label={`View ${resolvedItem.title}`}
+                      aria-pressed={isLightboxOpen && lightboxIndex === resolvedIndex}
+                      className="graphics-card"
+                      onClick={() => openLightbox(resolvedIndex)}
+                      onFocus={() => setFocused(true)}
+                      onBlur={() => setFocused(false)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          openLightbox(resolvedIndex);
+                        }
+                      }}
+                    >
+                      <div className="graphics-frame">
+                        <Image
+                          src={resolvedItem.image}
+                          alt={resolvedItem.alt}
+                          width={resolvedItem.width}
+                          height={resolvedItem.height}
+                          sizes="(max-width: 760px) 150px, 220px"
+                          className="graphics-image"
+                          style={{
+                            aspectRatio: resolvedItem.aspectRatio,
+                            objectFit: 'cover',
+                          }}
+                          fill
+                          priority={!isDuplicate && index < 3}
+                        />
+                        <span className="graphics-overlay" aria-hidden="true" />
+                        <p className="graphics-title">{resolvedItem.title}</p>
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          <button
+            aria-label="Next design"
+            className="graphics-nav graphics-next"
+            disabled={items.length === 0}
+            onClick={next}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+          >
+            <ChevronRight size={22} aria-hidden="true" />
+            <span className="sr-only">Next design</span>
+          </button>
+
+          {reducedMotion && items.length > 0 && (
+            <p className="graphics-reduced-motion">
+              Auto-scroll paused — swipe or use the arrows to browse.
+            </p>
+          )}
+        </div>
+      </section>
+
+      {/* Lightbox */}
+      {isLightboxOpen && currentItem && (
+        <div
+          className="graphics-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label={currentItem.title}
+          onClick={closeLightbox}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') closeLightbox();
+          }}
+        >
+          <div className="graphics-lightbox-backdrop" onClick={(e) => e.stopPropagation()} />
+          <div className="graphics-lightbox-panel" onClick={(e) => e.stopPropagation()}>
+            <button
+              aria-label="Close lightbox"
+              className="graphics-lightbox-close"
+              onClick={closeLightbox}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+            >
+              <X size={24} aria-hidden="true" />
+              <span className="sr-only">Close lightbox</span>
+            </button>
+
+            <button
+              aria-label="Previous image"
+              className="graphics-lightbox-nav graphics-lightbox-prev"
+              disabled={items.length <= 1}
+              onClick={(e) => {
+                e.stopPropagation();
+                goLightbox(-1);
+              }}
+            >
+              <ArrowLeft size={26} aria-hidden="true" />
+              <span className="sr-only">Previous image</span>
+            </button>
+
+            <div className="graphics-lightbox-image-wrap">
+              <Image
+                src={currentItem.image}
+                alt={currentItem.alt}
+                width={currentItem.width}
+                height={currentItem.height}
+                sizes="(max-width: 760px) 92vw, 90vw"
+                className="graphics-lightbox-image"
+                style={{
+                  aspectRatio: currentItem.aspectRatio,
+                  objectFit: 'contain',
+                }}
+                fill
+              />
+              {currentItem.link && (
+                <a
+                  href={currentItem.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="graphics-lightbox-link"
+                >
+                  <Maximize size={18} aria-hidden="true" />
+                  <span>View source</span>
+                </a>
+              )}
+            </div>
+
+            <button
+              aria-label="Next image"
+              className="graphics-lightbox-nav graphics-lightbox-next"
+              disabled={items.length <= 1}
+              onClick={(e) => {
+                e.stopPropagation();
+                goLightbox(1);
+              }}
+            >
+              <ArrowRight size={26} aria-hidden="true" />
+              <span className="sr-only">Next image</span>
+            </button>
+
+            <p className="graphics-lightbox-caption">
+              {currentItem.title}
+              {' · '}
+              {currentItem.category.charAt(0).toUpperCase() + currentItem.category.slice(1)}
+            </p>
+            <p className="graphics-lightbox-counter">
+              {lightboxIndex + 1} of {items.length}
+            </p>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

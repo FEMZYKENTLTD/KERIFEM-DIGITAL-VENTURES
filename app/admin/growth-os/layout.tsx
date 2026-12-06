@@ -3,26 +3,38 @@ import {
   Activity,
   ArrowLeft,
   BarChart3,
+  Bell,
   ContactRound,
+  FileText,
+  HardHat,
+  Inbox,
   LayoutDashboard,
   ListTodo,
   Search,
   Settings2,
   ShieldCheck,
   Workflow,
+  Megaphone,
 } from 'lucide-react';
 import { requireOwner } from '@/lib/admin-auth';
+import { fetchUnreadNotificationCount } from '@/lib/growth-notifications';
 import './growth.css';
 
 export default async function GrowthLayout({ children }: { children: React.ReactNode }) {
-  await requireOwner();
+  const db = await requireOwner();
+  // null → migration 20261201000002 not applied yet → badge simply hidden.
+  const unread = await fetchUnreadNotificationCount(db);
   const links = [
     ['/admin', 'Owner dashboard', ArrowLeft],
     ['/admin/growth-os', 'Overview', LayoutDashboard],
     ['/admin/growth-os/prospects', 'Prospects', ContactRound],
     ['/admin/growth-os/discovery', 'Company discovery', Search],
     ['/admin/growth-os/pipeline', 'Pipeline', Workflow],
+    ['/admin/growth-os/proposals', 'Proposals', FileText],
+    ['/admin/growth-os/projects', 'Projects', HardHat],
     ['/admin/growth-os/tasks', 'Follow-up tasks', ListTodo],
+    ['/admin/growth-os/notifications', 'Notifications', Inbox],
+    ['/admin/growth-os/campaigns', 'Campaigns', Megaphone],
     ['/admin/growth-os/analytics', 'Analytics', BarChart3],
     ['/admin/growth-os/settings', 'Connections & safety', Settings2],
   ] as const;
@@ -30,8 +42,31 @@ export default async function GrowthLayout({ children }: { children: React.React
     <div className="growth-shell">
       <aside className="growth-sidebar">
         <Link href="/admin/growth-os" className="growth-brand">
-          <span className="brand-mark">
-            K<span>.</span>
+          <span className="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" focusable="false">
+              <circle
+                cx="12"
+                cy="12"
+                r="9"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                opacity="0.85"
+              />
+              <circle
+                cx="12"
+                cy="12"
+                r="4.5"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                opacity="0.85"
+              />
+              <path
+                d="M12 3v4M12 17v4M3 12h4M17 12h4"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                opacity="0.85"
+              />
+            </svg>
           </span>
           <span>
             KERIFEM <b>GrowthOS</b>
@@ -66,8 +101,14 @@ export default async function GrowthLayout({ children }: { children: React.React
             <Activity size={15} /> GROWTH OPERATIONS <span className="top-separator">/</span>{' '}
             <strong>WORKSPACE</strong>
           </span>
-          <span className="owner-chip">
-            <i /> Owner access
+          <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <Link href="/admin/growth-os/notifications" className="bell-link">
+              <Bell size={15} aria-hidden="true" /> ALERTS
+              {unread ? <span className="bell-badge">{unread}</span> : null}
+            </Link>
+            <span className="owner-chip">
+              <i /> Owner access
+            </span>
           </span>
         </header>
         {children}

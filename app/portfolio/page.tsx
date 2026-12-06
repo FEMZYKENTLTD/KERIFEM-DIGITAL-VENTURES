@@ -1,15 +1,16 @@
 import { Intro, Work } from '@/components/Corporate';
 import { ArrowUpRight } from 'lucide-react';
+import { GraphicsGallery } from '@/components/GraphicsGallery';
 import { pageMetadata } from '@/lib/metadata';
 export const metadata = pageMetadata(
   'Portfolio',
-  'Explore the public source behind selected software and automation projects.',
+  'Explore software projects, graphics-design work and visual case studies from KERIFEM DIGITAL VENTURES.',
   '/portfolio',
 );
 export default function PortfolioPage() {
   return (
     <div className="kv-wrap">
-      <aside className="kv-portfolio-origin" aria-label="Our portfolio beginnings">
+      <aside className="kv-portfolio-origin" aria-label="Our portfolio beginnings" data-reveal>
         <div>
           <p className="kv-label">WHERE WE STARTED</p>
           <h2>The FEMZYK portfolio</h2>
@@ -29,12 +30,13 @@ export default function PortfolioPage() {
       </aside>
       <Intro
         label="SELECTED WORK"
-        title="Explore the work behind the claims"
-        copy="Explore education software, fleet operations, document processing and desktop applications through real project captures and case studies."
+        title="Explore some of the works behind the claims"
+        copy="Explore education software, fleet operations, document processing, desktop applications and graphics-design work through real project captures and case studies."
       />
-      <div className="kv-bottom">
+      <div className="kv-bottom" data-reveal>
         <Work expanded />
       </div>
+      <GraphicsGallery label="Graphics design showcase" />
     </div>
   );
 }

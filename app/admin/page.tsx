@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import {
-  Activity,
   ArrowRight,
   ArrowUpRight,
   CheckCircle2,
@@ -90,23 +89,157 @@ export default async function AdminPage() {
             </Link>
           </div>
         </div>
-        <div className="admin-command-illustration" aria-hidden="true">
-          <div className="command-ring command-ring-one" />
-          <div className="command-ring command-ring-two" />
-          <div className="command-core">
-            <span>
-              K<span>.</span>
-            </span>
-          </div>
-          <span className="command-node command-node-one">
-            <Inbox size={19} />
-          </span>
-          <span className="command-node command-node-two">
-            <Workflow size={19} />
-          </span>
-          <span className="command-node command-node-three">
-            <Activity size={19} />
-          </span>
+        <div className="admin-command-illustration admin-blueprint" aria-hidden="true">
+          <svg viewBox="0 0 420 360" fill="none" focusable="false" role="presentation">
+            <defs>
+              <linearGradient id="bp-node" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stopColor="#0e2a4a" />
+                <stop offset="1" stopColor="#0a1730" />
+              </linearGradient>
+              <linearGradient id="bp-flow" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stopColor="#35e0ff" />
+                <stop offset="1" stopColor="#1473ff" />
+              </linearGradient>
+            </defs>
+            <rect
+              x="8"
+              y="8"
+              width="404"
+              height="344"
+              rx="14"
+              stroke="#22305a"
+              strokeDasharray="3 5"
+              fill="none"
+            />
+            <path d="M8 62h404M8 298h404" stroke="#22305a" strokeDasharray="2 6" />
+            <text
+              x="24"
+              y="40"
+              fill="#5f7ba6"
+              fontFamily="monospace"
+              fontSize="10"
+              letterSpacing="2"
+            >
+              KERIFEM / OPERATIONS BLUEPRINT
+            </text>
+            <text
+              x="396"
+              y="40"
+              fill="#35e0ff"
+              fontFamily="monospace"
+              fontSize="10"
+              textAnchor="end"
+              letterSpacing="2"
+            >
+              REV 2026.11
+            </text>
+            <circle cx="210" cy="150" r="86" stroke="#1d3a63" opacity="0.9" />
+            <circle cx="210" cy="150" r="54" stroke="#284e7e" opacity="0.9" />
+            <circle cx="210" cy="150" r="24" stroke="#35e0ff" strokeOpacity="0.9" />
+            <circle cx="210" cy="150" r="5" fill="#35e0ff" />
+            <path
+              d="M210 36v30M210 234v30M96 150H66M354 150h-30"
+              stroke="#2b4a78"
+              strokeWidth="2"
+            />
+            <path
+              d="M210 46.5 210 66M210 234 210 253.5M82 150l19.5 0M338.5 150 358 150"
+              stroke="#35e0ff"
+              strokeWidth="1.4"
+              strokeOpacity="0.8"
+            />
+            <g fontFamily="monospace" fontSize="9" fill="#8fa3c8">
+              <rect
+                x="30"
+                y="92"
+                width="86"
+                height="46"
+                rx="8"
+                fill="url(#bp-node)"
+                stroke="#2b4a78"
+              />
+              <text x="73" y="111" textAnchor="middle" fill="#cfe6ff">
+                01 REQUEST
+              </text>
+              <text x="73" y="126" textAnchor="middle">
+                ENQUIRY → QUALIFY
+              </text>
+              <rect
+                x="167"
+                y="60"
+                width="86"
+                height="46"
+                rx="8"
+                fill="url(#bp-node)"
+                stroke="#2b4a78"
+              />
+              <text x="210" y="79" textAnchor="middle" fill="#cfe6ff">
+                02 SCOPE
+              </text>
+              <text x="210" y="94" textAnchor="middle">
+                DISCOVERY → PROPOSAL
+              </text>
+              <rect
+                x="304"
+                y="92"
+                width="86"
+                height="46"
+                rx="8"
+                fill="url(#bp-node)"
+                stroke="#2b4a78"
+              />
+              <text x="347" y="111" textAnchor="middle" fill="#cfe6ff">
+                03 DELIVER
+              </text>
+              <text x="347" y="126" textAnchor="middle">
+                BUILD → HANDOVER
+              </text>
+              <rect
+                x="304"
+                y="226"
+                width="86"
+                height="46"
+                rx="8"
+                fill="url(#bp-node)"
+                stroke="#2b4a78"
+              />
+              <text x="347" y="245" textAnchor="middle" fill="#cfe6ff">
+                04 RETAIN
+              </text>
+              <text x="347" y="260" textAnchor="middle">
+                REVIEW → SUPPORT
+              </text>
+              <rect
+                x="30"
+                y="226"
+                width="86"
+                height="46"
+                rx="8"
+                fill="url(#bp-node)"
+                stroke="#2b4a78"
+              />
+              <text x="73" y="245" textAnchor="middle" fill="#cfe6ff">
+                05 MEASURE
+              </text>
+              <text x="73" y="260" textAnchor="middle">
+                ANALYTICS → REPORT
+              </text>
+            </g>
+            <path
+              d="M116 115 165 92M253 83l53 18M376 138v90M304 249H116M73 226v-88"
+              stroke="url(#bp-flow)"
+              strokeWidth="1.6"
+              strokeOpacity="0.75"
+            />
+            <g fontFamily="monospace" fontSize="8.5" fill="#5f7ba6">
+              <text x="24" y="322">
+                PIPELINE: ENQUIRY → ENRICH → PROPOSE → DELIVER → RETAIN
+              </text>
+              <text x="396" y="322" textAnchor="end" fill="#35e0ff">
+                SIGNAL: LIVE
+              </text>
+            </g>
+          </svg>
         </div>
       </section>
       <div className="admin-home-heading">
@@ -180,8 +313,9 @@ export default async function AdminPage() {
         </Link>
       </div>
       <p className="admin-home-note">
-        <LockKeyhole size={15} /> Owner-only workspace. GrowthOS discovery and automated outreach
-        are not yet implemented.
+        <LockKeyhole size={15} /> Owner-only workspace. First-party analytics are wired to Supabase
+        and report under Analytics. GrowthOS discovery and automated outreach remain off until you
+        enable them — see Connections &amp; safety.
       </p>
     </div>
   );

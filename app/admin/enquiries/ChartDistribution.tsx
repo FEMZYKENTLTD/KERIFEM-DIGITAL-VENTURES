@@ -3,15 +3,15 @@
 import { useId, useState, type ReactNode } from 'react';
 
 const colors = [
-  '#85adff',
-  '#6de6cb',
-  '#ffc784',
-  '#d4b4ff',
-  '#fb9fb3',
-  '#a5e483',
-  '#7dd8fa',
-  '#ffac8f',
-  '#d2dcec',
+  '#00e5ff',
+  '#3478ff',
+  '#a855f7',
+  '#ec4899',
+  '#ffb547',
+  '#31c46b',
+  '#7deeff',
+  '#d4af37',
+  '#93a7d4',
 ];
 const modes = ['Bars', 'Pie', 'Premium'] as const;
 type Rows = [string, number][];
