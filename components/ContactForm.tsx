@@ -351,11 +351,11 @@ export default function ContactForm({ initialService = '' }: { initialService?: 
                     aria-checked={selected}
                     {...register('budget')}
                   />
-                  <span className="flex items-center justify-between gap-2">
+                  <span className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[0.95rem] font-semibold text-white">{band.value}</span>
                     <span
                       className={cn(
-                        'rounded-full border px-2 py-0.5 text-[0.62rem] font-semibold uppercase tracking-wider',
+                        'shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[0.62rem] font-semibold uppercase tracking-wider',
                         spotlight
                           ? 'border-amber-400/50 text-amber-300'
                           : 'border-cyan-400/40 text-cyan-300',
