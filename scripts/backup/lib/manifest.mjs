@@ -184,19 +184,46 @@ export function verifyManifestAgainstFiles(manifest, files) {
   }
   const artifacts = Array.isArray(manifest.artifacts) ? manifest.artifacts : [];
   if (artifacts.length === 0) errors.push('manifest declares zero artifacts');
+  const seen = new Set();
   for (const entry of artifacts) {
-    const data = files[entry.path];
-    if (!data) {
-      errors.push(`missing artifact: ${entry.path}`);
+    const name = entry?.path;
+    if (
+      typeof name !== 'string' ||
+      !name ||
+      name.startsWith('/') ||
+      name.includes('\\') ||
+      name.split('/').some((segment) => !segment || segment === '.' || segment === '..')
+    ) {
+      errors.push('invalid artifact path');
       continue;
     }
-    if (typeof entry.bytes === 'number' && data.length !== entry.bytes) {
-      errors.push(`size mismatch for ${entry.path}: manifest=${entry.bytes} actual=${data.length}`);
+    if (seen.has(name)) {
+      errors.push(`duplicate artifact: ${name}`);
+      continue;
+    }
+    seen.add(name);
+    if (!Number.isSafeInteger(entry.bytes) || entry.bytes < 0) {
+      errors.push(`invalid size for ${name}`);
+    }
+    if (typeof entry.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(entry.sha256)) {
+      errors.push(`invalid sha256 for ${name}`);
+    }
+    const data = Object.hasOwn(files, name) ? files[name] : undefined;
+    if (!data) {
+      errors.push(`missing artifact: ${name}`);
+      continue;
+    }
+    if (data.length !== entry.bytes) {
+      errors.push(`size mismatch for ${name}: manifest=${entry.bytes} actual=${data.length}`);
     }
     const actual = sha256Hex(Buffer.from(data));
-    if (entry.sha256 && actual !== entry.sha256) {
-      errors.push(`sha256 mismatch for ${entry.path}`);
-    }
+    if (actual !== entry.sha256) errors.push(`sha256 mismatch for ${name}`);
+  }
+  if ((manifest.kind === 'database' || manifest.kind === 'full') && !seen.has('database.dump')) {
+    errors.push('database dump is not declared');
+  }
+  if (manifest.kind === 'full' && !seen.has('storage/storage-manifest.json')) {
+    errors.push('storage manifest is not declared');
   }
   return { ok: errors.length === 0, errors };
 }

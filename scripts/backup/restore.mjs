@@ -90,287 +90,292 @@ async function main() {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'kerifem-restore-'));
   const stage = path.join(work, 'restore');
   fs.mkdirSync(stage, { recursive: true });
-  const report = [];
-  const log = (line) => {
-    report.push(line);
-    console.log('[restore]', line);
-  };
+  try {
+    const report = [];
+    const log = (line) => {
+      report.push(line);
+      console.log('[restore]', line);
+    };
 
-  // 1) checksum vs sidecar (if the operator supplies it)
-  const sidecar = arg('artifact-sha256', `${artifact}.sha256`);
-  if (fs.existsSync(sidecar)) {
-    const expected = fs.readFileSync(sidecar, 'utf8').trim().split(/\s+/)[0];
-    const actual = sha256Hex(fs.readFileSync(artifact));
-    if (expected !== actual)
-      throw new Error(
-        `artifact sha256 mismatch (expected ${expected.slice(0, 16)}…, got ${actual.slice(0, 16)}…)`,
+    // 1) checksum vs sidecar (if the operator supplies it)
+    const sidecar = arg('artifact-sha256', `${artifact}.sha256`);
+    if (fs.existsSync(sidecar)) {
+      const expected = fs.readFileSync(sidecar, 'utf8').trim().split(/\s+/)[0];
+      const actual = sha256Hex(fs.readFileSync(artifact));
+      if (expected !== actual)
+        throw new Error(
+          `artifact sha256 mismatch (expected ${expected.slice(0, 16)}…, got ${actual.slice(0, 16)}…)`,
+        );
+      log(`artifact sha256 verified against ${path.basename(sidecar)}`);
+    } else {
+      log(
+        'WARNING: no .sha256 sidecar found next to the artifact; continuing with decrypt-only verification',
       );
-    log(`artifact sha256 verified against ${path.basename(sidecar)}`);
-  } else {
-    log(
-      'WARNING: no .sha256 sidecar found next to the artifact; continuing with decrypt-only verification',
-    );
-  }
+    }
 
-  // 2) decrypt + untar + manifest check
-  const artifactBytes = fs.readFileSync(artifact);
-  const tarBytes = decryptBackup(artifactBytes, key);
-  const tarPath = path.join(work, 'payload.tar.gz');
-  fs.writeFileSync(tarPath, tarBytes);
-  // Defence in depth: confine every archive member to the extraction dir.
-  const members = execFileSync('tar', ['-tzf', tarPath], { encoding: 'utf8' }).split('\n');
-  for (const member of members) {
-    if (!member.trim()) continue;
-    const normalized = member.replace(/\\/g, '/');
-    if (normalized.startsWith('/') || normalized.split('/').includes('..')) {
-      throw new Error(`unsafe path in backup archive: ${member}`);
+    // 2) decrypt + untar + manifest check
+    const artifactBytes = fs.readFileSync(artifact);
+    const tarBytes = decryptBackup(artifactBytes, key);
+    const tarPath = path.join(work, 'payload.tar.gz');
+    fs.writeFileSync(tarPath, tarBytes);
+    // Defence in depth: confine every archive member to the extraction dir.
+    const members = execFileSync('tar', ['-tzf', tarPath], { encoding: 'utf8' }).split('\n');
+    for (const member of members) {
+      if (!member.trim()) continue;
+      const normalized = member.replace(/\\/g, '/');
+      if (normalized.startsWith('/') || normalized.split('/').includes('..')) {
+        throw new Error(`unsafe path in backup archive: ${member}`);
+      }
     }
-  }
-  execFileSync('tar', ['-xzf', tarPath, '-C', stage, '--no-same-owner'], {
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  const root = fs.readdirSync(stage).find((n) => n.startsWith('kerifem-backup-'));
-  if (!root) throw new Error('bundle does not contain kerifem-backup-* root');
-  const bundleDir = path.join(stage, root);
-  const fileMap = {};
-  const walk = (dir, prefix = '') => {
-    for (const name of fs.readdirSync(dir)) {
-      const full = path.join(dir, name);
-      const rel = prefix ? `${prefix}/${name}` : name;
-      const stat = fs.statSync(full);
-      if (stat.isDirectory()) walk(full, rel);
-      else fileMap[rel] = fs.readFileSync(full);
-    }
-  };
-  walk(bundleDir);
-  const manifestOnDisk = JSON.parse(fs.readFileSync(path.join(bundleDir, 'MANIFEST.json'), 'utf8'));
-  // F10 gate — verify the artifact's provenance BEFORE any target interaction
-  // beyond local file handling. No flags => defaults: test-class passes,
-  // production-class is REFUSED without --expect-environment production
-  // --expect-project-ref <manifest ref>.
-  let expectation;
-  try {
-    expectation = assertManifestExpectation(manifestOnDisk, {
-      expectEnvironment,
-      expectBackupClass,
-      expectProjectRef,
-      allowLegacyManifest,
+    execFileSync('tar', ['-xzf', tarPath, '-C', stage, '--no-same-owner'], {
+      stdio: ['ignore', 'pipe', 'pipe'],
     });
-  } catch (err) {
-    throw new Error(`provenance gate refused: ${err.message}`);
-  }
-  if (expectation.legacy) {
+    const root = fs.readdirSync(stage).find((n) => n.startsWith('kerifem-backup-'));
+    if (!root) throw new Error('bundle does not contain kerifem-backup-* root');
+    const bundleDir = path.join(stage, root);
+    const fileMap = {};
+    const walk = (dir, prefix = '') => {
+      for (const name of fs.readdirSync(dir)) {
+        const full = path.join(dir, name);
+        const rel = prefix ? `${prefix}/${name}` : name;
+        const stat = fs.statSync(full);
+        if (stat.isDirectory()) walk(full, rel);
+        else fileMap[rel] = fs.readFileSync(full);
+      }
+    };
+    walk(bundleDir);
+    const manifestOnDisk = JSON.parse(
+      fs.readFileSync(path.join(bundleDir, 'MANIFEST.json'), 'utf8'),
+    );
+    // F10 gate — verify the artifact's provenance BEFORE any target interaction
+    // beyond local file handling. No flags => defaults: test-class passes,
+    // production-class is REFUSED without --expect-environment production
+    // --expect-project-ref <manifest ref>.
+    let expectation;
+    try {
+      expectation = assertManifestExpectation(manifestOnDisk, {
+        expectEnvironment,
+        expectBackupClass,
+        expectProjectRef,
+        allowLegacyManifest,
+      });
+    } catch (err) {
+      throw new Error(`provenance gate refused: ${err.message}`);
+    }
+    if (expectation.legacy) {
+      log(
+        'WARNING: legacy manifest without provenance — expecting pre-2 artifact; restore continues by explicit operator choice',
+      );
+    } else {
+      const p = expectation.provenance;
+      log(
+        `provenance gate ok — environment=${p.environment} backup_class=${p.backup_class} project_ref=${p.project_ref ?? 'null'} migration_version=${p.migration_version ?? 'unknown'} workflow_run_id=${p.workflow_run_id ?? 'local'}`,
+      );
+    }
+    const check = verifyManifestAgainstFiles(manifestOnDisk, fileMap);
+    if (!check.ok) throw new Error(`manifest verification failed: ${check.errors.join('; ')}`);
     log(
-      'WARNING: legacy manifest without provenance — expecting pre-2 artifact; restore continues by explicit operator choice',
+      `bundle decrypted and verified (${Object.keys(fileMap).length} files, backup_id=${manifestOnDisk.backup_id})`,
     );
-  } else {
-    const p = expectation.provenance;
-    log(
-      `provenance gate ok — environment=${p.environment} backup_class=${p.backup_class} project_ref=${p.project_ref ?? 'null'} migration_version=${p.migration_version ?? 'unknown'} workflow_run_id=${p.workflow_run_id ?? 'local'}`,
-    );
-  }
-  const check = verifyManifestAgainstFiles(manifestOnDisk, fileMap);
-  if (!check.ok) throw new Error(`manifest verification failed: ${check.errors.join('; ')}`);
-  log(
-    `bundle decrypted and verified (${Object.keys(fileMap).length} files, backup_id=${manifestOnDisk.backup_id})`,
-  );
 
-  const psqlBin =
-    process.env.PSQL_BIN || (process.env.PGBIN ? path.join(process.env.PGBIN, 'psql') : 'psql');
-  const pgRestoreBin =
-    process.env.PG_RESTORE_BIN ||
-    (process.env.PGBIN ? path.join(process.env.PGBIN, 'pg_restore') : 'pg_restore');
+    const psqlBin =
+      process.env.PSQL_BIN || (process.env.PGBIN ? path.join(process.env.PGBIN, 'psql') : 'psql');
+    const pgRestoreBin =
+      process.env.PG_RESTORE_BIN ||
+      (process.env.PGBIN ? path.join(process.env.PGBIN, 'pg_restore') : 'pg_restore');
 
-  // 3) refuse non-empty target unless explicitly wiped
-  const existing = execFileSync(
-    psqlBin,
-    [
-      targetUrl,
-      '-At',
-      '-c',
-      "select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE';",
-    ],
-    { encoding: 'utf8' },
-  ).trim();
-  if (Number(existing) > 0 && !wipeTarget) {
-    throw new Error(
-      `target has ${existing} user tables; refusing to restore into a non-empty database (use --wipe-target only on a disposable project you control)`,
-    );
-  }
-  if (Number(existing) > 0 && wipeTarget)
-    log(`WARNING: wiping ${existing} user tables on the disposable target (--wipe-target given)`);
+    // 3) refuse non-empty target unless explicitly wiped
+    const existing = execFileSync(
+      psqlBin,
+      [
+        targetUrl,
+        '-At',
+        '-c',
+        "select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE';",
+      ],
+      { encoding: 'utf8' },
+    ).trim();
+    if (Number(existing) > 0 && !wipeTarget) {
+      throw new Error(
+        `target has ${existing} user tables; refusing to restore into a non-empty database (use --wipe-target only on a disposable project you control)`,
+      );
+    }
+    if (Number(existing) > 0 && wipeTarget)
+      log(`WARNING: wiping ${existing} user tables on the disposable target (--wipe-target given)`);
 
-  // 4) restore — scope: public schema (the application). The dump also carries
-  // storage-schema DDL and supabase_migrations data, but targets that are real
-  // disposable Supabase projects (or the local fixture) already own those
-  // schemas, so restoring DDL there would conflict. Storage bytes are handled
-  // by the Storage restore step; migration history is loaded best-effort.
-  execFileSync(
-    pgRestoreBin,
-    [
-      '--no-owner',
-      '--schema=public',
-      '--single-transaction',
-      ...(wipeTarget ? ['--clean', '--if-exists'] : []),
-      '--dbname',
-      targetUrl,
-      path.join(bundleDir, 'database.dump'),
-    ],
-    { stdio: ['ignore', 'pipe', 'pipe'] },
-  );
-  log('database restored via pg_restore (schema=public)');
-  try {
+    // 4) restore — scope: public schema (the application). The dump also carries
+    // storage-schema DDL and supabase_migrations data, but targets that are real
+    // disposable Supabase projects (or the local fixture) already own those
+    // schemas, so restoring DDL there would conflict. Storage bytes are handled
+    // by the Storage restore step; migration history is loaded best-effort.
     execFileSync(
       pgRestoreBin,
       [
         '--no-owner',
-        '--no-privileges',
-        '--schema=supabase_migrations',
-        '--section=data',
+        '--schema=public',
+        '--single-transaction',
+        ...(wipeTarget ? ['--clean', '--if-exists'] : []),
         '--dbname',
         targetUrl,
         path.join(bundleDir, 'database.dump'),
       ],
       { stdio: ['ignore', 'pipe', 'pipe'] },
     );
-    log('migration history (supabase_migrations.schema_migrations) restored');
-  } catch (err) {
-    log(
-      `WARNING: migration history not restored (non-fatal): ${String(err.message).slice(0, 200)}`,
-    );
-  }
-
-  // 5) verification probes vs manifest evidence
-  const evidence = JSON.parse(fs.readFileSync(path.join(bundleDir, 'db-evidence.json'), 'utf8'));
-  const countSql =
-    "select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE';";
-  const targetTables = Number(
-    execFileSync(psqlBin, [targetUrl, '-At', '-c', countSql], { encoding: 'utf8' }).trim(),
-  );
-  const policies = Number(
-    execFileSync(
-      psqlBin,
-      [targetUrl, '-At', '-c', "select count(*) from pg_policies where schemaname='public';"],
-      { encoding: 'utf8' },
-    ).trim(),
-  );
-  const functions = Number(
-    execFileSync(
-      psqlBin,
-      [
-        targetUrl,
-        '-At',
-        '-c',
-        "select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public';",
-      ],
-      { encoding: 'utf8' },
-    ).trim(),
-  );
-  const rlsTables = Number(
-    execFileSync(
-      psqlBin,
-      [
-        targetUrl,
-        '-At',
-        '-c',
-        "select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and c.relrowsecurity;",
-      ],
-      { encoding: 'utf8' },
-    ).trim(),
-  );
-  const countMismatches = [];
-  for (const [qualified, expected] of Object.entries(evidence.counts ?? {})) {
-    if (expected == null) continue;
-    const [schema, name] = qualified.split('.');
+    log('database restored via pg_restore (schema=public)');
     try {
-      const actual = Number(
-        execFileSync(
-          psqlBin,
-          [targetUrl, '-At', '-c', `select count(*) from "${schema}"."${name}";`],
-          { encoding: 'utf8' },
-        ).trim(),
+      execFileSync(
+        pgRestoreBin,
+        [
+          '--no-owner',
+          '--no-privileges',
+          '--schema=supabase_migrations',
+          '--section=data',
+          '--dbname',
+          targetUrl,
+          path.join(bundleDir, 'database.dump'),
+        ],
+        { stdio: ['ignore', 'pipe', 'pipe'] },
       );
-      if (actual !== expected)
-        countMismatches.push(`${qualified}: source=${expected} target=${actual}`);
-    } catch {
-      countMismatches.push(`${qualified}: probe failed on target`);
+      log('migration history (supabase_migrations.schema_migrations) restored');
+    } catch (err) {
+      log(
+        `WARNING: migration history not restored (non-fatal): ${String(err.message).slice(0, 200)}`,
+      );
     }
-  }
-  const integrityOk =
-    countMismatches.length === 0 &&
-    targetTables === (evidence.tables?.length ?? targetTables) &&
-    policies === (evidence.policies ?? policies) &&
-    functions === (evidence.functions ?? functions);
-  log(
-    `tables: source=${evidence.tables?.length ?? '?'} target=${targetTables}; policies: source=${evidence.policies} target=${policies}; functions: source=${evidence.functions} target=${functions}; RLS-enabled public tables: ${rlsTables}`,
-  );
-  if (countMismatches.length) log('ROW-COUNT MISMATCHES:', countMismatches.join(' | '));
-  else log('row counts match the backup evidence for every probed table');
 
-  // 6) storage restore (operator points BACKUP_STORAGE_* at the disposable target)
-  let storageResult = {
-    status: skipStorage ? 'skipped (--skip-storage)' : 'not-configured',
-    objects: [],
-  };
-  const storageManifestPath = path.join(bundleDir, 'storage', 'storage-manifest.json');
-  if (!skipStorage && manifestOnDisk.kind === 'full' && !fs.existsSync(storageManifestPath)) {
-    throw new Error('full backup has no storage manifest; storage restore incomplete');
-  }
-  if (!skipStorage && fs.existsSync(storageManifestPath)) {
-    const storageManifest = JSON.parse(fs.readFileSync(storageManifestPath, 'utf8'));
-    const storageDir = path.join(bundleDir, 'storage');
-    const objects = storageManifest.objects.map((o) => ({
-      ...o,
-      _bytes: fs.readFileSync(path.join(storageDir, o.bucket, o.path)),
-    }));
-    storageResult = await restoreStorage({
-      objects,
-      bucketConfig: storageManifest.buckets,
-      log: (m) => log(m),
-    });
-  }
+    // 5) verification probes vs manifest evidence
+    const evidence = JSON.parse(fs.readFileSync(path.join(bundleDir, 'db-evidence.json'), 'utf8'));
+    const countSql =
+      "select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE';";
+    const targetTables = Number(
+      execFileSync(psqlBin, [targetUrl, '-At', '-c', countSql], { encoding: 'utf8' }).trim(),
+    );
+    const policies = Number(
+      execFileSync(
+        psqlBin,
+        [targetUrl, '-At', '-c', "select count(*) from pg_policies where schemaname='public';"],
+        { encoding: 'utf8' },
+      ).trim(),
+    );
+    const functions = Number(
+      execFileSync(
+        psqlBin,
+        [
+          targetUrl,
+          '-At',
+          '-c',
+          "select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public';",
+        ],
+        { encoding: 'utf8' },
+      ).trim(),
+    );
+    const rlsTables = Number(
+      execFileSync(
+        psqlBin,
+        [
+          targetUrl,
+          '-At',
+          '-c',
+          "select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and c.relrowsecurity;",
+        ],
+        { encoding: 'utf8' },
+      ).trim(),
+    );
+    const countMismatches = [];
+    for (const [qualified, expected] of Object.entries(evidence.counts ?? {})) {
+      if (expected == null) continue;
+      const [schema, name] = qualified.split('.');
+      try {
+        const actual = Number(
+          execFileSync(
+            psqlBin,
+            [targetUrl, '-At', '-c', `select count(*) from "${schema}"."${name}";`],
+            { encoding: 'utf8' },
+          ).trim(),
+        );
+        if (actual !== expected)
+          countMismatches.push(`${qualified}: source=${expected} target=${actual}`);
+      } catch {
+        countMismatches.push(`${qualified}: probe failed on target`);
+      }
+    }
+    const integrityOk =
+      countMismatches.length === 0 &&
+      targetTables === (evidence.tables?.length ?? targetTables) &&
+      policies === (evidence.policies ?? policies) &&
+      functions === (evidence.functions ?? functions);
+    log(
+      `tables: source=${evidence.tables?.length ?? '?'} target=${targetTables}; policies: source=${evidence.policies} target=${policies}; functions: source=${evidence.functions} target=${functions}; RLS-enabled public tables: ${rlsTables}`,
+    );
+    if (countMismatches.length) log('ROW-COUNT MISMATCHES:', countMismatches.join(' | '));
+    else log('row counts match the backup evidence for every probed table');
 
-  const storageAttempted = !skipStorage && fs.existsSync(storageManifestPath);
-  const storageOk = !storageAttempted || storageRestoreVerified(storageResult);
-  if (!storageOk)
-    log('STORAGE RESTORE FAILED: at least one object was not uploaded and checksum-verified');
+    // 6) storage restore (operator points BACKUP_STORAGE_* at the disposable target)
+    let storageResult = {
+      status: skipStorage ? 'skipped (--skip-storage)' : 'not-configured',
+      objects: [],
+    };
+    const storageManifestPath = path.join(bundleDir, 'storage', 'storage-manifest.json');
+    if (!skipStorage && manifestOnDisk.kind === 'full' && !fs.existsSync(storageManifestPath)) {
+      throw new Error('full backup has no storage manifest; storage restore incomplete');
+    }
+    if (!skipStorage && fs.existsSync(storageManifestPath)) {
+      const storageManifest = JSON.parse(fs.readFileSync(storageManifestPath, 'utf8'));
+      const storageDir = path.join(bundleDir, 'storage');
+      const objects = storageManifest.objects.map((o) => ({
+        ...o,
+        _bytes: fs.readFileSync(path.join(storageDir, o.bucket, o.path)),
+      }));
+      storageResult = await restoreStorage({
+        objects,
+        bucketConfig: storageManifest.buckets,
+        log: (m) => log(m),
+      });
+    }
 
-  // 7) recovery report
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const reportPath = path.join(process.cwd(), `recovery-report-${stamp}.md`);
-  fs.writeFileSync(
-    reportPath,
-    [
-      '# KERIFEM recovery drill report',
-      '',
-      `- backup_id: ${manifestOnDisk.backup_id}`,
-      `- provenance: env=${manifestOnDisk.provenance?.environment ?? 'legacy'} class=${manifestOnDisk.provenance?.backup_class ?? 'legacy'} project_ref=${manifestOnDisk.provenance?.project_ref ?? 'legacy'} migration_version=${manifestOnDisk.provenance?.migration_version ?? 'unknown'} workflow_run_id=${manifestOnDisk.provenance?.workflow_run_id ?? 'local'}`,
-      `- target: disposable project (ref NOT recorded here — keep it out of git)`,
-      `- date: ${new Date().toISOString()}`,
-      `- integrity vs manifest: ${integrityOk ? 'PASS' : 'FAIL'}`,
-      `- tables: ${targetTables} (source ${evidence.tables?.length ?? '?'})`,
-      `- RLS-enabled public tables: ${rlsTables} (source ${evidence.rlsEnabledTables})`,
-      `- policies: ${policies} (source ${evidence.policies})`,
-      `- functions: ${functions} (source ${evidence.functions})`,
-      `- row-count mismatches: ${countMismatches.length ? countMismatches.join('; ') : 'none'}`,
-      `- storage restore: ${storageResult.status ?? 'ran'} (${(storageResult.objects ?? []).filter((o) => o.ok).length}/${(storageResult.objects ?? []).length} uploaded; ${(storageResult.objects ?? []).filter((o) => o.verified).length}/${(storageResult.objects ?? []).length} checksum-verified)`,
-      '',
-      '## Residual manual checks (runbook §4)',
-      '- Convert the placeholder auth.users shell to a signable account (Auth Admin API) BEFORE first sign-in.',
-      '- Sign in and open GrowthOS: pipeline, proposals, projects, documents.',
-      '- Run one authenticated smoke check of an owner-only page.',
-      '',
-      '## Verdict',
-      integrityOk && storageOk
-        ? storageAttempted
-          ? 'Database checks passed and restored storage objects passed checksum verification; complete manual checks before reliance.'
-          : 'Database checks passed; storage was not restored or verified.'
-        : 'NOT restorable as-is — investigate database or storage mismatches before any reliance.',
-    ].join('\n'),
-  );
-  if (!keepStaging) fs.rmSync(work, { recursive: true, force: true });
-  log('recovery report written:', reportPath);
-  process.exit(integrityOk && storageOk ? 0 : 1);
+    const storageAttempted = !skipStorage && fs.existsSync(storageManifestPath);
+    const storageOk = !storageAttempted || storageRestoreVerified(storageResult);
+    if (!storageOk)
+      log('STORAGE RESTORE FAILED: at least one object was not uploaded and checksum-verified');
+
+    // 7) recovery report
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const reportPath = path.join(process.cwd(), `recovery-report-${stamp}.md`);
+    fs.writeFileSync(
+      reportPath,
+      [
+        '# KERIFEM recovery drill report',
+        '',
+        `- backup_id: ${manifestOnDisk.backup_id}`,
+        `- provenance: env=${manifestOnDisk.provenance?.environment ?? 'legacy'} class=${manifestOnDisk.provenance?.backup_class ?? 'legacy'} project_ref=${manifestOnDisk.provenance?.project_ref ?? 'legacy'} migration_version=${manifestOnDisk.provenance?.migration_version ?? 'unknown'} workflow_run_id=${manifestOnDisk.provenance?.workflow_run_id ?? 'local'}`,
+        `- target: disposable project (ref NOT recorded here — keep it out of git)`,
+        `- date: ${new Date().toISOString()}`,
+        `- integrity vs manifest: ${integrityOk ? 'PASS' : 'FAIL'}`,
+        `- tables: ${targetTables} (source ${evidence.tables?.length ?? '?'})`,
+        `- RLS-enabled public tables: ${rlsTables} (source ${evidence.rlsEnabledTables})`,
+        `- policies: ${policies} (source ${evidence.policies})`,
+        `- functions: ${functions} (source ${evidence.functions})`,
+        `- row-count mismatches: ${countMismatches.length ? countMismatches.join('; ') : 'none'}`,
+        `- storage restore: ${storageResult.status ?? 'ran'} (${(storageResult.objects ?? []).filter((o) => o.ok).length}/${(storageResult.objects ?? []).length} uploaded; ${(storageResult.objects ?? []).filter((o) => o.verified).length}/${(storageResult.objects ?? []).length} checksum-verified)`,
+        '',
+        '## Residual manual checks (runbook §4)',
+        '- Convert the placeholder auth.users shell to a signable account (Auth Admin API) BEFORE first sign-in.',
+        '- Sign in and open GrowthOS: pipeline, proposals, projects, documents.',
+        '- Run one authenticated smoke check of an owner-only page.',
+        '',
+        '## Verdict',
+        integrityOk && storageOk
+          ? storageAttempted
+            ? 'Database checks passed and restored storage objects passed checksum verification; complete manual checks before reliance.'
+            : 'Database checks passed; storage was not restored or verified.'
+          : 'NOT restorable as-is — investigate database or storage mismatches before any reliance.',
+      ].join('\n'),
+    );
+    log('recovery report written:', reportPath);
+    process.exitCode = integrityOk && storageOk ? 0 : 1;
+  } finally {
+    if (!keepStaging) fs.rmSync(work, { recursive: true, force: true });
+  }
 }
 
 const invokedDirectly =

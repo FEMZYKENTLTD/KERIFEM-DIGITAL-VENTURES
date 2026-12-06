@@ -9,6 +9,8 @@ import { once } from 'node:events';
 
 const store = new Map(); // `${bucket}/${path}` -> { bytes: Buffer, mimetype, createdAt }
 const buckets = new Map(); // id -> config
+let corruptReadback = false;
+let failBucketCreation = false;
 
 function json(res, code, body) {
   const payload = Buffer.from(JSON.stringify(body));
@@ -30,6 +32,7 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, [...buckets.values()]);
   }
   if (url.pathname === '/storage/v1/bucket' && req.method === 'POST') {
+    if (failBucketCreation) return json(res, 503, { error: 'unavailable' });
     const body = JSON.parse((await readBody()).toString() || '{}');
     buckets.set(body.id, {
       id: body.id,
@@ -68,7 +71,7 @@ const server = http.createServer(async (req, res) => {
     const obj = store.get(`${bucket}/${path}`);
     if (!obj) return json(res, 404, { error: 'not found' });
     res.writeHead(200, { 'Content-Type': obj.mimetype });
-    return res.end(obj.bytes);
+    return res.end(corruptReadback ? Buffer.from('corrupt') : obj.bytes);
   }
   if (objMatch && req.method === 'POST') {
     const [, bucket, rest] = objMatch;
@@ -162,6 +165,23 @@ assert.equal(
 const after = await listBuckets();
 assert.equal(after[0].public, false);
 assert.equal(after[0].file_size_limit, 1048576);
+
+// A successful HTTP upload with corrupt read-back must never pass verification.
+corruptReadback = true;
+const corrupt = await restoreStorage({ objects: [snapshot.objects[0]], bucketConfig: [] });
+assert.equal(corrupt.objects[0].ok, true);
+assert.equal(corrupt.objects[0].verified, false);
+assert.equal(storageRestoreVerified(corrupt), false);
+corruptReadback = false;
+
+// A bucket creation failure is fatal, even if no objects would be uploaded.
+buckets.clear();
+failBucketCreation = true;
+await assert.rejects(
+  restoreStorage({ objects: [], bucketConfig: snapshot.bucketConfig }),
+  /bucket documents: create HTTP 503/,
+);
+failBucketCreation = false;
 
 server.close();
 console.log('storage.test OK');
