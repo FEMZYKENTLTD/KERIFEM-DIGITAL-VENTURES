@@ -3532,6 +3532,7 @@ body::after {
 .graphics-gallery-wrap {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -3544,9 +3545,9 @@ body::after {
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
   -webkit-overflow-scrolling: touch;
-  touch-action: pan-y;
+  touch-action: auto;
 }
 
 .graphics-viewport::-webkit-scrollbar {
@@ -3560,32 +3561,6 @@ body::after {
   list-style: none;
   margin: 0;
   align-items: center;
-}
-
-/* Auto-scroll animation (disabled for reduced motion). */
-@media (prefers-reduced-motion: no-preference) {
-  .graphics-track {
-    animation: graphics-marquee 50s linear infinite;
-  }
-  .graphics-gallery-wrap:hover .graphics-track,
-  .graphics-gallery-wrap:focus-within .graphics-track {
-    animation-play-state: paused;
-  }
-}
-
-@keyframes graphics-marquee {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(-50%, 0, 0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .graphics-track {
-    animation: none;
-  }
 }
 
 .graphics-item {
@@ -3731,6 +3706,7 @@ body::after {
 }
 
 .graphics-reduced-motion {
+  flex-basis: 100%;
   margin-top: 8px;
   font-size: 11px;
   color: #8a8a8a;

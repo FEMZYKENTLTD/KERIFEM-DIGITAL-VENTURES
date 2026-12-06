@@ -1,0 +1,305 @@
+{
+  "browser": "Chromium 138.0.7204.0",
+  "results": [
+    {
+      "name": "desktop /",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /about",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /services",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /contact",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /services/software",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /services/web",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /services/ai",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /services/automation",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /services/design",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /services/writing",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /services/training",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /portfolio",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop gallery count",
+      "status": "PASS",
+      "detail": "found 43"
+    },
+    {
+      "name": "desktop 43 graphics paths",
+      "status": "PASS",
+      "detail": "43 distinct paths; 0 failed fetches"
+    },
+    {
+      "name": "desktop lightbox and body lock",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "desktop lightbox keyboard next",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "desktop lightbox escape and scroll restore",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "desktop backdrop close",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "desktop page exceptions",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "tablet /",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /about",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /services",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /contact",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /services/software",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /services/web",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /services/ai",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /services/automation",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /services/design",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /services/writing",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /services/training",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /portfolio",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet gallery count",
+      "status": "PASS",
+      "detail": "found 43"
+    },
+    {
+      "name": "tablet 43 graphics paths",
+      "status": "PASS",
+      "detail": "43 distinct paths; 0 failed fetches"
+    },
+    {
+      "name": "tablet lightbox and body lock",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "tablet lightbox keyboard next",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "tablet lightbox escape and scroll restore",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "tablet backdrop close",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "tablet page exceptions",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "mobile /",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /about",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /services",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /contact",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /services/software",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /services/web",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /services/ai",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /services/automation",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /services/design",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /services/writing",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /services/training",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /portfolio",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile gallery count",
+      "status": "PASS",
+      "detail": "found 43"
+    },
+    {
+      "name": "mobile 43 graphics paths",
+      "status": "PASS",
+      "detail": "43 distinct paths; 0 failed fetches"
+    },
+    {
+      "name": "mobile lightbox and body lock",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "mobile lightbox keyboard next",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "mobile lightbox escape and scroll restore",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "mobile backdrop close",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "mobile page exceptions",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "desktop autoplay",
+      "status": "PASS",
+      "detail": "scrollLeft 0 → 9"
+    },
+    {
+      "name": "desktop hover pause",
+      "status": "PASS",
+      "detail": "scrollLeft 10 → 10"
+    },
+    {
+      "name": "desktop hover resume",
+      "status": "PASS",
+      "detail": "scrollLeft 10 → 19"
+    }
+  ]
+}

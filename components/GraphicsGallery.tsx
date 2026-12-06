@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Maximize, X } from 'lucide-react';
 
-import type { GraphicDesignGalleryProps } from '@/lib/graphics-gallery';
+import { GRAPHICS_GALLERY_ITEMS, type GraphicDesignGalleryProps } from '@/lib/graphics-gallery';
 
 /**
  * Horizontal, automatically scrolling graphics-design showcase.
@@ -28,8 +28,8 @@ export function GraphicsGallery({
   label = 'Graphics design showcase',
   scrollSpeed = 0.25,
 }: GraphicDesignGalleryProps) {
-  const items = useMemo(() => itemsProp ?? [], [itemsProp]);
-  const trackRef = useRef<HTMLUListElement>(null);
+  const items = useMemo(() => itemsProp ?? GRAPHICS_GALLERY_ITEMS, [itemsProp]);
+  const viewportRef = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -55,14 +55,14 @@ export function GraphicsGallery({
   useEffect(() => {
     if (reducedMotion || items.length === 0) return;
 
-    const track = trackRef.current;
+    const track = viewportRef.current;
     if (!track) return;
 
     let running = true;
     let remainder = 0;
 
     const step = () => {
-      if (!running || hovered || focused || isDragging) {
+      if (!running || hovered || focused || isDragging || lightboxIndex !== null) {
         rafRef.current = requestAnimationFrame(step);
         return;
       }
@@ -85,12 +85,12 @@ export function GraphicsGallery({
       running = false;
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     };
-  }, [items.length, scrollSpeed, hovered, focused, isDragging, reducedMotion]);
+  }, [items.length, scrollSpeed, hovered, focused, isDragging, reducedMotion, lightboxIndex]);
 
   // --- Manual navigation ---------------------------------------------------
   const scrollByItems = useCallback(
     (offset: number) => {
-      const track = trackRef.current;
+      const track = viewportRef.current;
       if (!track) return;
       const trackWidth = track.clientWidth;
       const itemCount = items.length;
@@ -109,7 +109,7 @@ export function GraphicsGallery({
 
   // --- Drag / swipe --------------------------------------------------------
   const onMouseDown = useCallback((e: React.MouseEvent) => {
-    const track = trackRef.current;
+    const track = viewportRef.current;
     if (!track) return;
     setIsDragging(true);
     setStartX(e.clientX);
@@ -119,7 +119,7 @@ export function GraphicsGallery({
   const onMouseMove = useCallback(
     (e: MouseEvent) => {
       if (!isDragging) return;
-      const track = trackRef.current;
+      const track = viewportRef.current;
       if (!track) return;
       const dx = e.clientX - startX;
       track.scrollLeft = startScrollLeft - dx;
@@ -142,7 +142,7 @@ export function GraphicsGallery({
   }, [onMouseMove, onMouseUp]);
 
   const onTouchStart = useCallback((e: React.TouchEvent) => {
-    const track = trackRef.current;
+    const track = viewportRef.current;
     if (!track) return;
     setIsDragging(true);
     setStartX(e.touches[0].clientX);
@@ -152,7 +152,7 @@ export function GraphicsGallery({
   const onTouchMove = useCallback(
     (e: React.TouchEvent) => {
       if (!isDragging) return;
-      const track = trackRef.current;
+      const track = viewportRef.current;
       if (!track) return;
       const dx = e.touches[0].clientX - startX;
       track.scrollLeft = startScrollLeft - dx;
@@ -191,7 +191,7 @@ export function GraphicsGallery({
         if (e.key === 'ArrowRight') goLightbox(1);
         return;
       }
-      if (!trackRef.current?.closest('.graphics-gallery-wrap')?.contains(document.activeElement))
+      if (!viewportRef.current?.closest('.graphics-gallery-wrap')?.contains(document.activeElement))
         return;
       if (e.key === 'ArrowLeft') previous();
       if (e.key === 'ArrowRight') next();
@@ -258,6 +258,7 @@ export function GraphicsGallery({
 
           <div
             className="graphics-viewport"
+            ref={viewportRef}
             onPointerEnter={() => setHovered(true)}
             onPointerLeave={() => setHovered(false)}
             onFocus={() => setFocused(true)}
@@ -265,7 +266,6 @@ export function GraphicsGallery({
           >
             <ul
               className="graphics-track"
-              ref={trackRef}
               onMouseDown={onMouseDown}
               onTouchStart={onTouchStart}
               onTouchMove={onTouchMove}
