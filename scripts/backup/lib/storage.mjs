@@ -159,7 +159,7 @@ export async function restoreStorage({ objects, bucketConfig, log = () => {} } =
     });
     if (res.ok) created.push(bucket.id);
     else
-      log(`bucket ${bucket.id}: create HTTP ${res.status} (continuing; create manually if needed)`);
+      throw new Error(`bucket ${bucket.id}: create HTTP ${res.status}; storage restore incomplete`);
   }
   // 2) upload object bytes
   const results = [];
@@ -204,4 +204,9 @@ export async function restoreStorage({ objects, bucketConfig, log = () => {} } =
     );
   }
   return { bucketsCreated: created, objects: results };
+}
+
+/** A successful upload alone is insufficient: every restored object must verify. */
+export function storageRestoreVerified(result) {
+  return Array.isArray(result?.objects) && result.objects.every((obj) => obj.ok && obj.verified);
 }

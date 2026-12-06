@@ -24,7 +24,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseEncryptionKey, decryptBackup, sha256Hex } from './lib/crypto.mjs';
 import { verifyManifestAgainstFiles, assertManifestExpectation } from './lib/manifest.mjs';
-import { restoreStorage } from './lib/storage.mjs';
+import { restoreStorage, storageRestoreVerified } from './lib/storage.mjs';
 
 export const PRODUCTION_PROJECT_REF = 'enhvqlqsuulfjyvmqxxv';
 
@@ -313,6 +313,9 @@ async function main() {
     objects: [],
   };
   const storageManifestPath = path.join(bundleDir, 'storage', 'storage-manifest.json');
+  if (!skipStorage && manifestOnDisk.kind === 'full' && !fs.existsSync(storageManifestPath)) {
+    throw new Error('full backup has no storage manifest; storage restore incomplete');
+  }
   if (!skipStorage && fs.existsSync(storageManifestPath)) {
     const storageManifest = JSON.parse(fs.readFileSync(storageManifestPath, 'utf8'));
     const storageDir = path.join(bundleDir, 'storage');
@@ -326,6 +329,11 @@ async function main() {
       log: (m) => log(m),
     });
   }
+
+  const storageAttempted = !skipStorage && fs.existsSync(storageManifestPath);
+  const storageOk = !storageAttempted || storageRestoreVerified(storageResult);
+  if (!storageOk)
+    log('STORAGE RESTORE FAILED: at least one object was not uploaded and checksum-verified');
 
   // 7) recovery report
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -353,14 +361,16 @@ async function main() {
       '- Run one authenticated smoke check of an owner-only page.',
       '',
       '## Verdict',
-      integrityOk
-        ? 'Restorable — database content and structure reproduced.'
-        : 'NOT restorable as-is — investigate mismatches before any reliance.',
+      integrityOk && storageOk
+        ? storageAttempted
+          ? 'Database checks passed and restored storage objects passed checksum verification; complete manual checks before reliance.'
+          : 'Database checks passed; storage was not restored or verified.'
+        : 'NOT restorable as-is — investigate database or storage mismatches before any reliance.',
     ].join('\n'),
   );
   if (!keepStaging) fs.rmSync(work, { recursive: true, force: true });
   log('recovery report written:', reportPath);
-  process.exit(integrityOk ? 0 : 1);
+  process.exit(integrityOk && storageOk ? 0 : 1);
 }
 
 const invokedDirectly =

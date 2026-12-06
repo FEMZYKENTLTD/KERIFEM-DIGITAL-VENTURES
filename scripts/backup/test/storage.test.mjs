@@ -90,7 +90,9 @@ const port = server.address().port;
 process.env.BACKUP_STORAGE_BASE_URL = `http://127.0.0.1:${port}`;
 process.env.BACKUP_STORAGE_SERVICE_KEY = 'mock-service-key-for-tests';
 
-const { snapshotStorage, restoreStorage, listBuckets } = await import('../lib/storage.mjs');
+const { snapshotStorage, restoreStorage, listBuckets, storageRestoreVerified } = await import(
+  '../lib/storage.mjs'
+);
 
 // Seed a bucket + two objects incl. tricky bytes.
 buckets.set('documents', {
@@ -134,6 +136,10 @@ const restore = await restoreStorage({
 });
 assert.deepEqual(restore.bucketsCreated, ['documents']);
 assert.equal(restore.objects.length, 2);
+assert.equal(storageRestoreVerified(restore), true);
+assert.equal(storageRestoreVerified({ objects: [{ ok: true, verified: false }] }), false);
+assert.equal(storageRestoreVerified({ objects: [{ ok: false, verified: false }] }), false);
+assert.equal(storageRestoreVerified({}), false);
 assert.ok(
   restore.objects.every((r) => r.ok),
   JSON.stringify(restore.objects),
