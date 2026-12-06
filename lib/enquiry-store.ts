@@ -1,5 +1,3 @@
-import 'server-only';
-
 import type { FormValues } from './enquiry';
 import type { NotificationDetail, NotificationStatus } from './notification';
 import type { WorkflowStatus } from './workflow';
@@ -51,33 +49,8 @@ async function enquiryApi(path: string, init: RequestInit = {}) {
   return response;
 }
 
-/**
- * Active-enquiry count for owner dashboards. Reads via the service role on
- * purpose: the enquiries table is intentionally not readable by the owner
- * JWT (zero-policy RLS), and an owner-JWT count silently returns 0.
- */
-export async function enquiriesActiveCount(): Promise<number | null> {
-  try {
-    const response = await enquiryApi('enquiries?select=id&deleted_at=is.null&limit=1', {
-      method: 'HEAD',
-      headers: { Prefer: 'count=exact' },
-    });
-    const range = response.headers.get('content-range'); // e.g. "0-0/2" or "*/0"
-    const total = range?.split('/')[1];
-    const n = Number(total);
-    return Number.isFinite(n) ? n : null;
-  } catch {
-    return null;
-  }
-}
-
 export function enquiryStore(query: string, init: RequestInit = {}) {
   return enquiryApi(`enquiries${query}`, init);
-}
-
-/** Generic REST access to other tables in the same store; additive, same config. */
-export function restStore(path: string, init: RequestInit = {}) {
-  return enquiryApi(path, init);
 }
 
 export async function enquiryMetrics() {

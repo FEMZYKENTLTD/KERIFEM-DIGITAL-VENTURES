@@ -72,7 +72,7 @@ export const serviceFunnel: Record<string, ServiceFunnel> = {
         a: 'Handover includes documentation and an acceptance checklist. Ongoing maintenance, training or extensions can be scoped separately — nothing is silently bundled.',
       },
     ],
-    budgetBand: '$1,000–$2,499',
+    budgetBand: '$1,000–$9,999+ USD',
     budgetNote:
       'Most focused first releases land in the Advanced band; smaller bounded tools can start lower. Scope, not wishful thinking, sets the number.',
   },
@@ -121,7 +121,7 @@ export const serviceFunnel: Record<string, ServiceFunnel> = {
         a: 'We can configure both, but ownership stays with you. Hosting and subscription costs are confirmed in the quote, not buried in it.',
       },
     ],
-    budgetBand: '$250–$499',
+    budgetBand: '$250–$4,999+ USD',
     budgetNote:
       'Single focused pages start in the Growth band; multi-page builds and storefronts usually land in Professional or Advanced.',
   },
@@ -256,7 +256,7 @@ export const serviceFunnel: Record<string, ServiceFunnel> = {
         a: 'Ready-to-publish exports for the agreed channels plus editable masters within agreed tools (e.g. Canva) where practical.',
       },
     ],
-    budgetBand: '$250–$499',
+    budgetBand: '$250–$499+ USD',
     budgetNote:
       'A focused campaign kit starts in Growth; multi-asset systems span Professional and above.',
   },
@@ -299,7 +299,7 @@ export const serviceFunnel: Record<string, ServiceFunnel> = {
         a: 'Yes, on a scoped cadence with a review step before anything publishes. No ghost work without your sign-off.',
       },
     ],
-    budgetBand: '$250–$499',
+    budgetBand: '$250–$499+ USD',
     budgetNote:
       'Single pages start in Growth; site-wide rewrites and documentation systems span Professional and Advanced.',
   },
@@ -342,7 +342,7 @@ export const serviceFunnel: Record<string, ServiceFunnel> = {
         a: 'Yes — that is where training pays back fastest. Share access constraints up front and we adapt.',
       },
     ],
-    budgetBand: '$100–$249',
+    budgetBand: '$100–$299+ USD',
     budgetNote:
       'Single-session focused topics start in Entry; multi-session team programmes span Growth and Professional.',
   },

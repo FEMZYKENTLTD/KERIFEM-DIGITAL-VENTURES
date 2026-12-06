@@ -1,13 +1,9 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { CorporateFooter, CorporateNav } from '@/components/Corporate';
-import { Suspense } from 'react';
-import Attribution from '@/components/Attribution';
 import SiteTelemetry from '@/components/SiteTelemetry';
-import AnalyticsTracker from '@/components/AnalyticsTracker';
 import SiteGuide from '@/components/SiteGuide';
 import JsonLd from '@/components/seo/JsonLd';
-import Reveal from '@/components/Reveal';
 import { pageMetadata } from '@/lib/metadata';
 import { BRAND, CONTACT, INDEXABLE, SITE_URL } from '@/lib/site';
 
@@ -20,10 +16,10 @@ export const metadata: Metadata = {
   },
   robots: { index: INDEXABLE, follow: INDEXABLE },
 };
-export const viewport: Viewport = { colorScheme: 'dark', themeColor: '#05081a' };
+export const viewport: Viewport = { colorScheme: 'dark', themeColor: '#0b1321' };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-palette="luminous" suppressHydrationWarning>
+    <html lang="en" data-palette="midnight" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -34,7 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{const p=localStorage.getItem('kerifem-palette-v3');if(p==='obsidian'||p==='champagne')document.documentElement.dataset.palette=p}catch{}",
+              "try{const p=localStorage.getItem('kerifem-palette-v2');if(p==='obsidian'||p==='champagne')document.documentElement.dataset.palette=p}catch{}",
           }}
         />
       </head>
@@ -45,14 +41,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           Skip to main content
         </a>
-        <Suspense fallback={null}>
-          <Attribution />
-        </Suspense>
         <CorporateNav />
         <main id="main">{children}</main>
         <CorporateFooter />
-        <AnalyticsTracker />
-        <Reveal />
         <SiteGuide />
         <JsonLd
           data={{

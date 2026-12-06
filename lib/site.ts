@@ -1,7 +1,8 @@
 export const BRAND = {
   name: 'KERIFEM DIGITAL VENTURES',
   wordmark: 'KERIFEM',
-  tagline: 'Digital Solutions. Intelligent Systems. Real-World Impact.',
+  tagline: 'Digital solutions. Intelligent systems.',
+  secondaryTagline: 'Engineering for real-world impact',
   registration: 'CAC registered business name',
   registrationShort: 'CAC registered business name',
   foundedYear: 2023,

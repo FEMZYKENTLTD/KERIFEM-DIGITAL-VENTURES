@@ -1,7 +1,5 @@
 import { z } from 'zod';
 import { BUDGET_OPTIONS, CONTACT_METHODS, SERVICE_OPTIONS, TIMELINES } from './content';
-import { LEGACY_BUDGET_OPTIONS } from './budget';
-import { attributionSchema } from './attribution';
 export const MIN_MESSAGE = 20;
 export const MAX_MESSAGE = 4000;
 
@@ -53,15 +51,10 @@ export const schema = z
       .string()
       .optional()
       .refine(
-        (value) =>
-          !value ||
-          BUDGET_OPTIONS.includes(value) ||
-          (LEGACY_BUDGET_OPTIONS as readonly string[]).includes(value),
+        (value) => !value || BUDGET_OPTIONS.includes(value as (typeof BUDGET_OPTIONS)[number]),
         'Select a valid budget range.',
       ),
     contactMethod: oneOf(CONTACT_METHODS, 'Let us know how you prefer to be contacted.'),
-    /** Campaign attribution (UTM, first touch). Optional and best-effort. */
-    attribution: attributionSchema.optional(),
     /** Honeypot — must stay empty or the submission is silently dropped. */
     botcheck: z.string().max(0).optional(),
   })

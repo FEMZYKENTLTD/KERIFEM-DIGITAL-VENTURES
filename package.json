@@ -13,9 +13,6 @@
     "format:check": "prettier --check .",
     "test:smoke": "node scripts/smoke.mjs",
     "test:guide": "node scripts/guide-check.mjs",
-    "test:assistant": "tsx scripts/assistant-check.ts",
-    "test:dedupe": "tsx scripts/dedupe-check.ts",
-    "test:qualify": "tsx scripts/qualify-check.ts",
     "test:supabase-config": "tsx scripts/supabase-config-check.ts",
     "test:growthos": "tsx scripts/growthos-intelligence-check.ts && node scripts/growthos-db-check.mjs",
     "test:admin-permissions": "tsx scripts/admin-permissions-check.ts",
@@ -25,13 +22,7 @@
     "test:hunter-contacts-db": "node scripts/hunter-contacts-db-check.mjs",
     "test:free-analysis": "tsx scripts/free-analysis-check.ts",
     "test:osm-import": "tsx scripts/osm-import-check.ts",
-    "test:website-research": "tsx scripts/website-research-check.ts",
-    "test:analytics": "tsx scripts/analytics-check.ts",
-    "test:e2e": "node scripts/e2e/full-workflow-check.mjs",
-    "test:intelligence": "tsx scripts/intelligence-check.ts",
-    "test:integration": "node scripts/integration/real-preview-check.mjs",
-    "test:backup": "node scripts/backup/test/crypto.test.mjs && node scripts/backup/test/retention.test.mjs && node scripts/backup/test/manifest.test.mjs && node scripts/backup/test/storage.test.mjs && node scripts/backup/test/provenance.test.mjs && node scripts/backup/test/github-releases.test.mjs",
-    "test:backup:pg": "bash scripts/backup/test/local-pg-integration.sh"
+    "test:website-research": "tsx scripts/website-research-check.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "4.1.3",

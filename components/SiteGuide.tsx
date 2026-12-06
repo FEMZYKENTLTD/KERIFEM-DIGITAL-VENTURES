@@ -4,12 +4,12 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { MessageCircle, X } from 'lucide-react';
-import { classifyIntent } from '@/lib/guide-intent';
+import { faq, processSteps } from '@/lib/commercial';
+import { reviewedGuideAnswers, reviewedGuideMatch } from '@/lib/guide-answers';
 import { searchGuide, type GuideResult } from '@/lib/guide-search';
+import { guideTokens as tokens, isAccountOrEmploymentPricing } from '@/lib/guide-language';
 import { serviceDetails } from '@/lib/service-details';
 import { services } from '@/lib/services';
-import { isAccountOrEmploymentPricing } from '@/lib/guide-language';
-import { resolvePronounFollowUp } from '@/lib/guide-followup';
 
 const serviceAliases = {
   software: 'desktop application internal tool approvals spreadsheet permissions',
@@ -43,6 +43,54 @@ function serviceAnswer(question: string, href?: string): GuideAnswer | undefined
   if (/\b(examples?|use cases?|suitable)\b/i.test(question)) parts.push(`Example: ${example}`);
   return parts.length ? { ...service, answer: parts.join('\n\n') } : undefined;
 }
+const topics = [
+  {
+    terms: 'quote quotation request form walkthrough apply submit enquiry',
+    answer:
+      'Choose a service, describe what you want to achieve, select a timeline, and add your preferred contact method. Budget and reference link are optional. The site shows a private summary after your enquiry is saved.',
+    href: '/contact',
+    label: 'Open Request a Quote',
+  },
+  {
+    terms: 'budget cost pricing price charge minimum rates dollar money usd',
+    answer:
+      'Focused engagements start at $100 USD. The published $100–$10,000+ range is indicative, not a cap or a quote. Scope, complexity, integrations, timing, and support affect the final price.',
+    href: '/services',
+    label: 'See services and pricing',
+  },
+  {
+    terms: 'process steps how work stages engagement',
+    answer: processSteps.map(([label], i) => `${i + 1}. ${label}`).join('\n'),
+    href: '/',
+    label: 'See how we work',
+  },
+  {
+    terms: 'portfolio projects samples examples case studies',
+    answer:
+      'The portfolio contains screenshot-backed case studies with context about what each project demonstrates.',
+    href: '/portfolio',
+    label: 'View the portfolio',
+  },
+  ...serviceTopics,
+  ...faq.map(([question, answer]) => ({
+    terms: question,
+    answer,
+    href: '/contact',
+    label: 'Request a Quote',
+  })),
+];
+function pick(question: string) {
+  const words = tokens(question);
+  const ranked = topics
+    .map((topic) => {
+      const keys = tokens(topic.terms);
+      return { topic, score: words.filter((word) => keys.includes(word)).length };
+    })
+    .sort((a, b) => b.score - a.score);
+  const [best, runnerUp] = ranked;
+  return best?.score && best.score > (runnerUp?.score ?? 0) ? best.topic : undefined;
+}
+
 type GuideAnswer = { answer: string; href?: string; label?: string; related?: GuideResult[] };
 
 export default function SiteGuide() {
@@ -51,7 +99,6 @@ export default function SiteGuide() {
   const [draft, setDraft] = useState('');
   const [history, setHistory] = useState<{ question: string; response: GuideAnswer }[]>([]);
   const [lastTopic, setLastTopic] = useState<GuideAnswer>();
-  const [thinking, setThinking] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const log = useRef<HTMLDivElement>(null);
@@ -63,115 +110,64 @@ export default function SiteGuide() {
   }, [history]);
   if (pathname.startsWith('/admin') || pathname.startsWith('/contact/thank-you')) return null;
 
-  function composeResponse(query: string): GuideAnswer {
+  function ask(question: string) {
+    const query = question.trim();
+    if (!query) return;
     const sensitive =
       /\b[^\s@]+@[^\s@]+\.[^\s@]+\b|(?:\d[\s().+-]*){7,}|\b(?:password|passcode|secret key|api key)\b/i.test(
         query,
       );
     const privatePricing = isAccountOrEmploymentPricing(query);
-    if (sensitive)
-      return {
-        answer:
-          'Please don’t enter contact details, passwords, or sensitive information here. Use the quote form for project enquiries.',
-        href: '/contact',
-        label: 'Open private enquiry form',
-      };
-    if (privatePricing)
-      return {
-        answer:
-          'I can explain public project pricing, but I can’t confirm pay, invoice amounts, or payment terms for a specific situation.',
-        href: '/contact',
-        label: 'Ask Kerifem directly',
-      };
-
-    // 1) Direct intent answers — the most trustworthy path.
-    const intentMatch = classifyIntent(query);
-    const serviceId = intentMatch?.intent.id.replace(/^service_/, '');
-    const serviceContextual =
-      intentMatch && serviceId && serviceId !== intentMatch.intent.id
-        ? serviceAnswer(query, `/services/${serviceId}`)
-        : !intentMatch
-          ? serviceAnswer(query, lastTopic?.href ?? pathname)
-          : undefined;
-    if (intentMatch) {
-      const { intent } = intentMatch;
-      return {
-        answer: serviceContextual?.answer ?? intent.answer,
-        href: intent.href,
-        label: intent.label,
-      };
-    }
-    if (serviceContextual) return serviceContextual;
-
-    // 1.5) Contextual follow-up — "how much is it?" against the last service/topic.
-    const followUp = resolvePronounFollowUp(query, lastTopic?.href);
-    if (followUp) return followUp;
-
-    // 2) BM25 knowledge search over published content.
-    const [primary, ...related] = searchGuide(query, 3);
-    if (primary)
-      return {
-        answer: primary.answer,
-        href: primary.href,
-        label: `Source: ${primary.title}`,
-        related,
-      };
-
-    // 3) Follow-up in the flow of the conversation.
-    if (/\b(more|next|start|proceed|details)\b/i.test(query) && lastTopic)
-      return {
-        answer:
-          'Start with the page for the topic we were discussing. When you’re ready, share your goal, timeline, and relevant requirements through Request a Quote.',
-        href: lastTopic.href,
-        label: lastTopic.label,
-      };
-
-    // 4) Honest fallback — never invent an answer.
-    return {
-      answer:
-        'I couldn’t find a reliable answer to that on the website. I can help with services, pricing, budget bands, the quote process, FEMZYK and KERIFEM, projects, or contact details — for anything else, please ask Kerifem directly.',
-      href: '/contact',
-      label: 'Ask Kerifem directly',
-    };
-  }
-
-  function ask(question: string) {
-    const query = question.trim();
-    if (!query || thinking) return;
-    setThinking(true);
-    // Brief visible typing feedback, then the deterministic local answer.
-    window.setTimeout(() => {
-      try {
-        const response = composeResponse(query);
-        const sensitive =
-          /\b[^\s@]+@[^\s@]+\.[^\s@]+\b|(?:\d[\s().+-]*){7,}|\b(?:password|passcode|secret key|api key)\b/i.test(
-            query,
-          );
-        if (!sensitive && response.href) setLastTopic(response);
-        setHistory((previous) => [
-          ...previous.slice(-11),
-          { question: sensitive ? 'Sensitive details omitted' : query, response },
-        ]);
-        setDraft('');
-      } catch (error) {
-        console.error('[SiteGuide] Failed to compose answer', error);
-        setHistory((previous) => [
-          ...previous.slice(-11),
-          {
-            question: query,
-            response: {
-              answer:
-                'Something went wrong while searching the site guide. Please try again, or ask Kerifem directly.',
-              href: '/contact',
-              label: 'Ask Kerifem directly',
-            },
-          },
-        ]);
-        setDraft('');
-      } finally {
-        setThinking(false);
-      }
-    }, 240);
+    const reviewed = sensitive || privatePricing ? undefined : reviewedGuideMatch(query);
+    const results = sensitive || privatePricing || reviewed ? [] : searchGuide(query);
+    const [primary, ...related] = results;
+    const match = sensitive || privatePricing ? undefined : reviewed || pick(query);
+    const indexed = primary
+      ? { answer: primary.answer, href: primary.href, label: `Source: ${primary.title}`, related }
+      : undefined;
+    const contextual =
+      !sensitive && !privatePricing && (!match || match.href.startsWith('/services/'))
+        ? serviceAnswer(query, match?.href ?? lastTopic?.href ?? pathname)
+        : undefined;
+    const topic = reviewed || contextual || indexed || match;
+    const followUp =
+      !sensitive && !topic && /\b(more|next|start|proceed|details)\b/i.test(query)
+        ? lastTopic
+        : undefined;
+    const response: GuideAnswer = sensitive
+      ? {
+          answer:
+            'Please don’t enter contact details, passwords, or sensitive information here. Use the quote form for project enquiries.',
+          href: '/contact',
+          label: 'Open private enquiry form',
+        }
+      : privatePricing
+        ? {
+            answer:
+              'I can explain public project pricing, but I can’t confirm pay, invoice amounts, or payment terms for a specific situation.',
+            href: '/contact',
+            label: 'Ask Kerifem directly',
+          }
+        : topic ||
+          (followUp
+            ? {
+                answer:
+                  'Start with the page for the topic we were discussing. When you’re ready, share your goal, timeline, and relevant requirements through Request a Quote.',
+                href: followUp.href,
+                label: followUp.label,
+              }
+            : {
+                answer:
+                  'I couldn’t find a reliable answer in the website guide. Try asking about pricing, WordPress, software, automation, timelines, or the quote process.',
+                href: '/contact',
+                label: 'Ask Kerifem directly',
+              });
+    if (topic) setLastTopic(topic);
+    setHistory((previous) => [
+      ...previous.slice(-11),
+      { question: sensitive ? 'Sensitive details omitted' : query, response },
+    ]);
+    setDraft('');
   }
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -233,22 +229,12 @@ export default function SiteGuide() {
                 )}
               </div>
             ))}
-            {thinking && (
-              <div className="kv-guide-thinking" role="status" aria-live="polite">
-                <span />
-                <span />
-                <span />
-                <span className="sr-only">Searching the website…</span>
-              </div>
-            )}
           </div>
           {history.length === 0 && (
             <div className="kv-guide-prompts">
               {[
-                'Who owns this website?',
-                'What services are offered?',
                 'How do I request a quote?',
-                'What budget should I choose?',
+                ...reviewedGuideAnswers.slice(0, 2).map(({ question }) => question),
               ].map((question) => (
                 <button type="button" key={question} onClick={() => ask(question)}>
                   {question}
@@ -265,7 +251,7 @@ export default function SiteGuide() {
               aria-label="Your question"
               placeholder="Ask about Kerifem…"
             />
-            <button disabled={!draft.trim() || thinking}>{thinking ? '…' : 'Send'}</button>
+            <button disabled={!draft.trim()}>Send</button>
           </form>
           <footer>
             <small>Website guide · chat stays in this tab</small>

@@ -1,85 +1,36 @@
-import type React from 'react';
 import { faq, processSteps } from '@/lib/commercial';
-import Link from 'next/link';
-import { ArrowRight, ChevronDown, Globe2, Sparkles } from 'lucide-react';
-import { Capabilities, Quote, SectionTitle, Work } from '@/components/Corporate';
 import Image from 'next/image';
+import Link from 'next/link';
+import { ArrowRight, Globe2 } from 'lucide-react';
+import { Capabilities, Quote, SectionTitle, Work } from '@/components/Corporate';
+import Workstation from '@/components/Workstation';
 import ImmersiveScene from '@/components/ImmersiveScene';
-import StudioImageParallax from '@/components/StudioImageParallax';
 
 export default function HomePage() {
   return (
     <>
-      <section className="studio-hero" aria-labelledby="hero-title">
-        <div className="studio-hero-space" aria-hidden="true">
-          <div className="studio-aurora studio-aurora-a" />
-          <div className="studio-aurora studio-aurora-b" />
-          <div className="studio-aurora studio-aurora-c" />
-          <div className="studio-grid-floor" />
-          <div className="studio-beam studio-beam-a" />
-          <div className="studio-beam studio-beam-b" />
-          <div className="studio-scanline" />
-        </div>
-        <ImmersiveScene />
-        <div className="kv-wrap studio-hero-stage">
-          <div className="studio-hero-content">
-            <p className="kv-label studio-hero-label">
-              <span className="kv-dot" /> TECHNOLOGY & DIGITAL SOLUTIONS
-            </p>
-            <h1 id="hero-title" className="studio-hero-title">
-              <span className="studio-hero-line">Digital solutions.</span>
-              <span className="studio-hero-line studio-gradient-text">Intelligent systems.</span>
-              <span className="studio-hero-line studio-amber-text">Real-world impact.</span>
-            </h1>
-            <p className="studio-hero-copy">
-              KERIFEM DIGITAL VENTURES is a remote-first digital technology studio building
-              software, websites, AI integration and automation for teams across the US, Europe,
-              Africa and beyond — engineered to do real work, not just look good in a screenshot.
-            </p>
-            <div className="kv-actions studio-hero-actions">
-              <Quote />
-              <Link className="kv-secondary" href="/portfolio">
-                Explore Our Work <ArrowRight size={16} aria-hidden />
-              </Link>
-            </div>
-            <ul className="studio-hero-points" aria-label="What we do">
-              {['Software', 'Web', 'AI & Automation', 'Design', 'Writing', 'Training'].map(
-                (item) => (
-                  <li key={item}>{item}</li>
-                ),
-              )}
-            </ul>
-            <p className="studio-hero-meta">
-              <Sparkles size={14} aria-hidden /> FEMZYK since 2023 · KERIFEM DIGITAL VENTURES today
-              · Replies within 24 hours
-            </p>
+      <section className="kv-wrap kv-hero">
+        <div className="kv-hero-copy">
+          <p className="kv-label">
+            <span className="kv-dot" /> TECHNOLOGY & DIGITAL SOLUTIONS
+          </p>
+          <h1>
+            Digital solutions.
+            <br />
+            <em>Intelligent systems.</em>
+          </h1>
+          <p>
+            KERIFEM DIGITAL VENTURES builds software, websites and connected workflows that help
+            teams work better and serve their customers.
+          </p>
+          <div className="kv-actions">
+            <Quote />
+            <Link className="kv-secondary" href="/portfolio">
+              Explore Our Work <ArrowRight size={16} aria-hidden />
+            </Link>
           </div>
-          <figure className="studio-image-frame">
-            <div className="studio-image-aura" aria-hidden="true" />
-            <div className="studio-image-orbit" aria-hidden="true">
-              <span>✳</span>
-            </div>
-            <StudioImageParallax>
-              <Image
-                className="studio-image"
-                src="/studio/kerifem-digital-studio.webp"
-                alt="The KERIFEM Digital Studio — a workstation with dual monitors showing code, the project.ts panel floating in front, captioned IDEAS INTO INTERFACES and THE KERIFEM APPROACH: Built with intention."
-                width={908}
-                height={714}
-                priority
-                sizes="(max-width: 640px) 94vw, (max-width: 1024px) 640px, 540px"
-              />
-            </StudioImageParallax>
-            <figcaption className="studio-image-caption">
-              <span className="kv-dot" aria-hidden="true" /> KERIFEM DIGITAL STUDIO — the room where
-              the work happens
-            </figcaption>
-          </figure>
         </div>
-        <a className="studio-scroll" href="#services" aria-label="Scroll to services">
-          <ChevronDown size={18} aria-hidden />
-          <span>Scroll</span>
-        </a>
+        <Workstation />
       </section>
       <div className="kv-strip">
         <div className="kv-wrap">
@@ -91,11 +42,7 @@ export default function HomePage() {
           </span>
         </div>
       </div>
-      <section
-        className="kv-wrap studio-statement"
-        aria-labelledby="studio-statement-title"
-        data-reveal
-      >
+      <section className="kv-wrap studio-statement" aria-labelledby="studio-statement-title">
         <div className="studio-statement-orbit" aria-hidden="true">
           <span>✳</span>
         </div>
@@ -127,7 +74,39 @@ export default function HomePage() {
           </span>
         </div>
       </div>
-      <section className="kv-wrap kv-section" id="services" data-reveal>
+      <section className="kv-wrap immersive-section" aria-labelledby="immersive-heading">
+        <div className="immersive-copy">
+          <p className="kv-label">THE DIGITAL STUDIO / AN INTERACTIVE STUDY</p>
+          <h2 id="immersive-heading">
+            Ideas are just the <em>beginning.</em>
+          </h2>
+          <p>
+            We connect creative thinking with the technology to bring it to life — from a clear idea
+            to a useful digital experience.
+          </p>
+          <div className="immersive-actions">
+            <Link className="kv-button" href="/services">
+              Explore our capabilities <ArrowRight size={16} aria-hidden />
+            </Link>
+            <Link className="kv-text-link" href="/portfolio">
+              See the work <ArrowRight size={16} aria-hidden />
+            </Link>
+          </div>
+          <div className="immersive-index" aria-hidden="true">
+            <span>01 / THINK</span>
+            <span>02 / BUILD</span>
+            <span>03 / CONNECT</span>
+          </div>
+        </div>
+        <div className="immersive-visual">
+          <ImmersiveScene />
+          <div className="immersive-visual-label" aria-hidden="true">
+            <span>KERIFEM / DIGITAL FORM</span>
+            <span>INTERACTIVE STUDY — 01</span>
+          </div>
+        </div>
+      </section>
+      <section className="kv-wrap kv-section" id="services">
         <SectionTitle
           label="01 / CAPABILITIES"
           title="What we build"
@@ -136,7 +115,7 @@ export default function HomePage() {
         />
         <Capabilities />
       </section>
-      <section className="kv-wrap kv-section" id="portfolio" data-reveal>
+      <section className="kv-wrap kv-section" id="portfolio">
         <SectionTitle
           label="02 / SELECTED WORK"
           title="Built for real problems"
@@ -145,7 +124,7 @@ export default function HomePage() {
         />
         <Work />
       </section>
-      <section className="kv-wrap kv-section kv-split" id="about" data-reveal>
+      <section className="kv-wrap kv-section kv-split" id="about">
         <div>
           <p className="kv-label">03 / COMPANY</p>
           <h2>From FEMZYK to KERIFEM DIGITAL VENTURES</h2>
@@ -159,9 +138,23 @@ export default function HomePage() {
           <Link className="kv-text-link" href="/about">
             Read our story <ArrowRight size={16} aria-hidden />
           </Link>
+          <a
+            className="kv-founder-inline"
+            href="/founder/studio-portrait.webp"
+            target="_blank"
+            rel="noopener"
+            aria-label="Open the full-size portrait of founder Olufemi Benua Keripe in a new tab"
+          >
+            <Image src="/founder/studio-portrait.webp" width={72} height={72} alt="" sizes="72px" />
+            <span>
+              <small>FOUNDER / KERIFEM</small>
+              <strong>Olufemi Benua Keripe</strong>
+              <span>View portrait ↗</span>
+            </span>
+          </a>
         </div>
       </section>
-      <section className="kv-wrap kv-section" data-reveal>
+      <section className="kv-wrap kv-section">
         <SectionTitle label="DELIVERY" title="Why work with us?" />
         <p className="mb-6 max-w-3xl text-white/75">
           We design around your workflow, build for the right platform, and document what you
@@ -171,12 +164,7 @@ export default function HomePage() {
         <h3 className="mb-4 text-xl">How we work</h3>
         <ol className="kv-grid">
           {processSteps.map(([step, brief], index) => (
-            <li
-              className="kv-card"
-              key={step}
-              data-reveal
-              style={{ '--reveal-delay': `${index * 80}ms` } as React.CSSProperties}
-            >
+            <li className="kv-card" key={step}>
               <span className="kv-label">0{index + 1}</span>
               <h4 className="mb-2 mt-2 font-semibold">{step}</h4>
               <p>{brief}</p>
@@ -184,7 +172,7 @@ export default function HomePage() {
           ))}
         </ol>
       </section>
-      <section className="kv-wrap kv-section kv-faq" data-reveal>
+      <section className="kv-wrap kv-section kv-faq">
         <SectionTitle label="ANSWERS" title="Frequently asked questions" />
         {faq.map(([question, answer]) => (
           <details key={question}>
@@ -193,7 +181,7 @@ export default function HomePage() {
           </details>
         ))}
       </section>
-      <section className="kv-wrap kv-section kv-split" id="contact" data-reveal>
+      <section className="kv-wrap kv-section kv-split" id="contact">
         <div>
           <p className="kv-label">04 / ENQUIRIES</p>
           <h2>What are you building?</h2>

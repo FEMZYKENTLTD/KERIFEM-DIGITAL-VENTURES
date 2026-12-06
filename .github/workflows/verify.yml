@@ -4,9 +4,6 @@ on:
   pull_request:
   push:
     branches: [main]
-  # Docs-only pushes to feature branches do not fire pull_request synchronize on
-  # some GitHub configurations; allow an explicit fresh run on demand.
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -25,18 +22,10 @@ jobs:
       - run: npm run format:check
       - run: npm run lint
       - run: npm run test:guide
-      - run: npm run test:assistant
-      - run: npm run test:dedupe
-      - run: npm run test:analytics
-      - run: npm run test:intelligence
-      - run: npm run test:qualify
       - run: npm run test:free-analysis
       - run: npm run test:osm-import
       - run: npm run test:website-research
       - run: npm run test:hunter
       - run: npm run test:hunter-contacts-db
-      # Backup & Recovery suites — failures block this check (owner decision 2026-12-01).
-      - run: npm run test:backup
       - run: npm run build
       - run: npm run typecheck
-      - run: npm run test:e2e

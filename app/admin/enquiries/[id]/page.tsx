@@ -5,8 +5,7 @@ import { z } from 'zod';
 import { requireOwner } from '@/lib/admin-auth';
 import { categoryHint } from '@/lib/brevo';
 import { enquiryStore, type Enquiry } from '@/lib/enquiry-store';
-import { CONTACT_METHODS, SERVICE_OPTIONS, TIMELINES } from '@/lib/content';
-import { BUDGET_OPTIONS, budgetDetail } from '@/lib/budget';
+import { BUDGET_OPTIONS, CONTACT_METHODS, SERVICE_OPTIONS, TIMELINES } from '@/lib/content';
 import {
   DELIVERY_LABELS,
   notificationLabel,
@@ -23,7 +22,6 @@ import {
   saveEnquiry,
   setWorkflowStatus,
 } from '../../actions';
-import { promoteEnquiryToProspect } from '../promote-actions';
 import { WORKFLOW_STATUSES, workflowLabel } from '@/lib/workflow';
 
 const fields = [
@@ -46,11 +44,11 @@ export default async function EnquiryPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ notice?: string; match?: string; reasons?: string }>;
+  searchParams: Promise<{ notice?: string }>;
 }) {
   await requireOwner();
   const { id } = await params;
-  const { notice, match, reasons } = await searchParams;
+  const { notice } = await searchParams;
   let row: Enquiry | undefined;
   if (id !== 'new') {
     if (!z.string().uuid().safeParse(id).success) notFound();
@@ -105,19 +103,6 @@ export default async function EnquiryPage({
           ))}
         </form>
       )}
-      {row && <AttributionPanel attribution={row.payload.attribution} />}
-      {row && !row.deleted_at && (
-        <form action={promoteEnquiryToProspect.bind(null, id)} className="admin-workflow">
-          <p className="admin-hint">
-            Add this enquiry to the GrowthOS pipeline as a prospect. Attribution travels with it.
-          </p>
-          <label style={{ display: 'flex', gap: '8px', alignItems: 'center', fontWeight: 400 }}>
-            <input type="checkbox" name="confirmDuplicate" value="yes" />
-            This is a different business — create it anyway if duplicates are flagged.
-          </label>
-          <button className="admin-secondary">Add to GrowthOS pipeline</button>
-        </form>
-      )}
       {row && <AlertDiagnostics enquiry={row} />}
       {row && ['failed', 'not_configured', 'ambiguous'].includes(row.notification) && (
         <form action={retryAlert.bind(null, id)}>
@@ -153,23 +138,15 @@ export default async function EnquiryPage({
                     ? 'Brevo reports that the message was delivered to the mailbox provider. Confirm the inbox separately.'
                     : notice === 'delivery-unknown'
                       ? 'Delivery could not be confirmed yet. Check Brevo logs and the business inbox.'
-                      : notice === 'promoted'
-                        ? 'Added to the GrowthOS pipeline as a prospect.'
-                        : notice === 'promote-failed'
-                          ? 'Could not create the prospect. Check the GrowthOS connection and try again.'
-                          : notice === 'promote-unavailable'
-                            ? 'Could not read this enquiry to promote it.'
-                            : notice === 'duplicate'
-                              ? `Possible duplicate — nothing was created.${match ? ` Open the existing record: /admin/growth-os/prospects/${match}` : ''}${reasons ? ` Signals: ${decodeURIComponent(reasons)}` : ''}`
-                              : notice === 'status'
-                                ? 'Order status updated.'
-                                : notice === 'restored'
-                                  ? 'Enquiry restored to the inbox.'
-                                  : notice === 'invalid'
-                                    ? 'Some fields did not meet the quote form requirements. Check the required fields and project description.'
-                                    : notice === 'confirm'
-                                      ? 'Confirm the recycle bin or permanent deletion step before continuing.'
-                                      : 'The change could not be confirmed. Check the inbox before retrying.'}
+                      : notice === 'status'
+                        ? 'Order status updated.'
+                        : notice === 'restored'
+                          ? 'Enquiry restored to the inbox.'
+                          : notice === 'invalid'
+                            ? 'Some fields did not meet the quote form requirements. Check the required fields and project description.'
+                            : notice === 'confirm'
+                              ? 'Confirm the recycle bin or permanent deletion step before continuing.'
+                              : 'The change could not be confirmed. Check the inbox before retrying.'}
         </p>
       )}
       <form action={saveEnquiry.bind(null, id)} className="admin-editor">
@@ -185,27 +162,17 @@ export default async function EnquiryPage({
             />
           </label>
         ))}
-        {choices.map(([key, label, options, required]) => {
-          const current = row?.payload[key] || '';
-          const merged =
-            current && !(options as readonly string[]).includes(current)
-              ? [...options, current]
-              : [...options];
-          return (
-            <label key={key}>
-              {label}
-              {key === 'budget' && row ? (
-                <span className="admin-hint">{budgetDetail(current)}</span>
-              ) : null}
-              <select name={key} required={required} defaultValue={current}>
-                <option value="">{required ? 'Select an option' : 'Not specified'}</option>
-                {merged.map((value) => (
-                  <option key={value}>{value}</option>
-                ))}
-              </select>
-            </label>
-          );
-        })}
+        {choices.map(([key, label, options, required]) => (
+          <label key={key}>
+            {label}
+            <select name={key} required={required} defaultValue={row?.payload[key] || ''}>
+              <option value="">{required ? 'Select an option' : 'Not specified'}</option>
+              {options.map((value) => (
+                <option key={value}>{value}</option>
+              ))}
+            </select>
+          </label>
+        ))}
         <label className="admin-span">
           Project description
           <textarea
@@ -287,55 +254,5 @@ function AlertDiagnostics({ enquiry }: { enquiry: Enquiry }) {
       </dl>
       {category ? <p className="admin-hint">{categoryHint(category)}</p> : null}
     </div>
-  );
-}
-
-function AttributionPanel({
-  attribution,
-}: {
-  attribution?: {
-    source?: string;
-    medium?: string;
-    campaign?: string;
-    content?: string;
-    term?: string;
-    landing?: string;
-    capturedAt?: string;
-  };
-}) {
-  if (!attribution || (!attribution.source && !attribution.landing)) {
-    return (
-      <section className="admin-panel">
-        <h2>Campaign attribution</h2>
-        <p className="admin-hint">
-          No campaign data recorded — the visitor arrived directly or storage was unavailable.
-        </p>
-      </section>
-    );
-  }
-  const rows = [
-    ['Source', attribution.source ?? 'Direct'],
-    ['Medium', attribution.medium ?? '—'],
-    ['Campaign', attribution.campaign ?? '—'],
-    ['Content', attribution.content ?? '—'],
-    ['Term', attribution.term ?? '—'],
-    ['Landing page', attribution.landing ?? '—'],
-    ['Captured (first touch)', attribution.capturedAt ?? '—'],
-  ];
-  return (
-    <section className="admin-panel">
-      <h2>Campaign attribution</h2>
-      <p className="admin-hint">
-        First-touch UTM data captured when the visitor landed. Preserved when the enquiry is edited.
-      </p>
-      <dl className="admin-dl">
-        {rows.map(([key, value]) => (
-          <div key={key}>
-            <dt>{key}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
   );
 }
