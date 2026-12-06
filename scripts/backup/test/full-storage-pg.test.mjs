@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 const body = Buffer.from('Synthetic brief file\n'); // 21 bytes
 const source = new Map([['synthetic/brief.txt', body]]);
 const target = new Map();
-function mock(objects, initialBucket) {
+function mock(objects, initialBucket, failFirstUpload = false) {
   let hasBucket = initialBucket;
   const bucket = { id: 'growth-os-documents', name: 'growth-os-documents', public: false };
   const server = http.createServer(async (req, res) => {
@@ -53,6 +53,10 @@ function mock(objects, initialBucket) {
         return res.end(objects.get(key));
       }
       if (req.method === 'POST') {
+        if (failFirstUpload) {
+          failFirstUpload = false;
+          return send(503, { error: 'synthetic failure' });
+        }
         const chunks = [];
         for await (const chunk of req) chunks.push(chunk);
         objects.set(key, Buffer.concat(chunks));
@@ -65,7 +69,7 @@ function mock(objects, initialBucket) {
   return server;
 }
 const from = mock(source, true),
-  to = mock(target, false);
+  to = mock(target, false, true);
 await Promise.all([once(from, 'listening'), once(to, 'listening')]);
 try {
   const proc = spawn('bash', ['scripts/backup/test/local-pg-integration.sh'], {
@@ -76,18 +80,19 @@ try {
       ...(process.env.PGBIN ? { PGBIN: process.env.PGBIN } : {}),
       ...(process.env.PGPORT ? { PGPORT: process.env.PGPORT } : {}),
       STORAGE_DRILL: '1',
+      STORAGE_FAILURE_DRILL: '1',
       BACKUP_STORAGE_BASE_URL: `http://127.0.0.1:${from.address().port}`,
       TEST_STORAGE_TARGET_URL: `http://127.0.0.1:${to.address().port}`,
     },
   });
   const [code] = await once(proc, 'exit');
-  assert.equal(code, 0, 'database + storage pipeline must succeed');
+  assert.equal(code, 0, 'partial storage failure followed by disposable retry must succeed');
   assert.equal(target.size, 1);
   assert.deepEqual(target.get('synthetic/brief.txt'), body);
   const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
   assert.equal(sha(target.get('synthetic/brief.txt')), sha(body));
   console.log(
-    'Synthetic database document path resolves to restored object; independently verified SHA-256:',
+    'Synthetic database document path resolves after failure and retry; independently verified SHA-256:',
     sha(body),
   );
 } finally {

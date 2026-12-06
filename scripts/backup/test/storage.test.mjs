@@ -182,6 +182,22 @@ assert.deepEqual(store.get('documents/notes.txt').bytes, savedObject);
 const retry = await restoreStorage({ objects: [snapshot.objects[0]], bucketConfig: [] });
 assert.equal(storageRestoreVerified(retry), true);
 
+// Existing target behavior: the current implementation intentionally upserts.
+// This test is descriptive, NOT a safety approval for non-disposable targets.
+const existing = snapshot.objects.find((o) => o.path === 'notes.txt');
+store.set('documents/notes.txt', {
+  bytes: Buffer.from('previous synthetic target'),
+  mimetype: 'text/plain',
+  createdAt: '2026-01-01T00:00:00Z',
+});
+const replaced = await restoreStorage({ objects: [existing], bucketConfig: [] });
+assert.equal(storageRestoreVerified(replaced), true);
+assert.deepEqual(
+  store.get('documents/notes.txt').bytes,
+  before.get('documents/notes.txt').bytes,
+  'existing object is overwritten by upsert',
+);
+
 // A successful HTTP upload with corrupt read-back must never pass verification.
 corruptReadback = true;
 const corrupt = await restoreStorage({ objects: [snapshot.objects[0]], bucketConfig: [] });
