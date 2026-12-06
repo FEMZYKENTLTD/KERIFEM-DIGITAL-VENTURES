@@ -50,3 +50,33 @@ Explicitly NOT covered by the browser matrix: real provider email delivery,
 non-intercepted contact submission against a live backend, exhaustive
 per-page link-crawl beyond the 17 routes, screen-reader (NVDA/VoiceOver)
 walkthroughs, and cross-browser (Firefox/WebKit) execution.
+
+## Application-layer authorization (2026-12-06)
+
+`npm run test:admin-authorization` — **28 checks, 0 failures**. It boots the
+production build against the disposable mock with bearer-token enforcement
+switched on, so every backend call must present the owner token, then drives
+real HTTP:
+
+- 9 admin surfaces (`/admin`, GrowthOS home/prospects/tasks/notifications/
+  projects/pipeline, `/admin/analytics`, the CSV export route) refuse an
+  anonymous visitor — HTML pages redirect to `/admin/sign-in`, the export route
+  answers `401`.
+- The same 9 surfaces refuse a **confirmed non-owner user with a valid session**
+  the same way.
+- The owner reaches the workspace (200) and receives the task-creation form.
+- Server-action POSTs from anonymous and non-owner sessions are redirected to
+  sign-in and **store no row**; the identical POST from the owner is accepted.
+- An invalid/expired bearer token is refused.
+
+Scope limit, stated deliberately: this is the Next.js layer (session cookie →
+`requireOwner` → owner email confirmation). It is **not** database RLS proof.
+Database RLS and trigger authorization are proven separately by the disposable
+PostgreSQL drills (`scripts/growthos/postgres-lifecycle-check.sql`,
+`audit-integrity-check.sql`, `document-identity-check.sql`,
+`anon-privilege-check.sql`, `analytics-purge-check.sql`), which the same CI job
+now runs.
+
+Not covered: a real hosted Supabase session (mocked GoTrue `/auth/v1/user`),
+multi-manager roles (the staged permission matrix is policy-only and not wired to
+sessions), and MFA/password policies.

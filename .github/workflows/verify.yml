@@ -41,7 +41,7 @@ jobs:
       - run: npm run build
       - run: npm run typecheck
       - run: npm run test:e2e
-      - run: npm run test:growthos
+      - run: npm run test:admin-authorization
       - run: npm run test:admin-permissions
       # Database security regressions (audit actor identity, direct-write denial,
       # RLS, purge/anon privileges) run against a disposable PostgreSQL cluster.

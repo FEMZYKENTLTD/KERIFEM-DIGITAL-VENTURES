@@ -108,6 +108,12 @@ function applyEmbed(db, rows, sourceTable, embedKey, columnList) {
 
 export function createMockSupabase() {
   const fault = { auditReady: false, lifecycleReady: false, accessAudit: false };
+  // Rejects every request whose bearer token is not the owner token, so the
+  // server-side authorization path can be exercised (RLS is emulated by the
+  // adapter's owner check, not by row policies).
+  let requireOwnerToken = false;
+  const authRejected = (req) =>
+    requireOwnerToken && req.headers.authorization !== 'Bearer e2e-test-token';
   const tables = {
     enquiries: [],
     growth_prospects: [],
@@ -354,6 +360,11 @@ export function createMockSupabase() {
   }
 
   function handleRest(req, res, url) {
+    if (authRejected(req)) {
+      res.writeHead(401, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ message: 'JWT required', code: 'PGRST301' }));
+      return true;
+    }
     const table = decodeURIComponent(url.pathname.replace(/^\/rest\/v1\//, ''));
     if (!table || table.startsWith('rpc/')) return false;
 
@@ -542,6 +553,14 @@ export function createMockSupabase() {
       );
     }
 
+    if (path.startsWith('/rest/v1/rpc/') && authRejected(req)) {
+      res.writeHead(401, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({ message: 'JWT required', code: 'PGRST301' }));
+    }
+    if (path.startsWith('/storage/v1/object/') && authRejected(req)) {
+      res.writeHead(401, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({ message: 'JWT required' }));
+    }
     if (path.startsWith('/rest/v1/rpc/')) {
       const fn = path.slice('/rest/v1/rpc/'.length);
       if (fn === 'growth_lifecycle_audit_ready') {
@@ -672,6 +691,9 @@ export function createMockSupabase() {
     tables,
     storageObjects,
     fault,
+    setRequireOwnerToken(value) {
+      requireOwnerToken = Boolean(value);
+    },
     listen(port = 4191) {
       return new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
     },

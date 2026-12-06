@@ -27,6 +27,7 @@
     "test:osm-import": "tsx scripts/osm-import-check.ts",
     "test:website-research": "tsx scripts/website-research-check.ts",
     "test:analytics": "tsx scripts/analytics-check.ts",
+    "test:admin-authorization": "node scripts/e2e/admin-authorization-check.mjs",
     "test:e2e": "node scripts/e2e/full-workflow-check.mjs",
     "test:intelligence": "tsx scripts/intelligence-check.ts",
     "test:integration": "node scripts/integration/real-preview-check.mjs",
