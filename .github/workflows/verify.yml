@@ -24,6 +24,7 @@ jobs:
       - run: npm ci
       - run: npm run format:check
       - run: npm run lint
+      - run: npm run test:zod-resolver
       - run: npm run test:guide
       - run: npm run test:assistant
       - run: npm run test:dedupe
