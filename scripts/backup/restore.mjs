@@ -25,6 +25,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseEncryptionKey, decryptBackup, sha256Hex } from './lib/crypto.mjs';
 import { verifyManifestAgainstFiles, assertManifestExpectation } from './lib/manifest.mjs';
 import { restoreStorage, storageRestoreVerified } from './lib/storage.mjs';
+import { prepareStorageRestore } from './lib/storage-preflight.mjs';
 
 export const PRODUCTION_PROJECT_REF = 'enhvqlqsuulfjyvmqxxv';
 
@@ -178,6 +179,31 @@ async function main() {
       `bundle decrypted and verified (${Object.keys(fileMap).length} files, backup_id=${manifestOnDisk.backup_id})`,
     );
 
+    // Validate the storage manifest and its declared bytes before any target mutation.
+    let storagePlan = null;
+    const storageManifestPath = 'storage/storage-manifest.json';
+    if (
+      !skipStorage &&
+      manifestOnDisk.kind === 'full' &&
+      !Object.hasOwn(fileMap, storageManifestPath)
+    ) {
+      throw new Error('full backup has no storage manifest; storage restore incomplete');
+    }
+    if (!skipStorage && Object.hasOwn(fileMap, storageManifestPath)) {
+      const declared = new Set(manifestOnDisk.artifacts.map((entry) => entry.path));
+      if (!declared.has(storageManifestPath)) {
+        throw new Error('storage manifest is not declared by the backup manifest');
+      }
+      const declaredFiles = Object.fromEntries(
+        Object.entries(fileMap).filter(([name]) => declared.has(name)),
+      );
+      storagePlan = prepareStorageRestore(
+        JSON.parse(fileMap[storageManifestPath].toString('utf8')),
+        declaredFiles,
+      );
+      log(`storage preflight passed (${storagePlan.objects.length} object(s))`);
+    }
+
     const psqlBin =
       process.env.PSQL_BIN || (process.env.PGBIN ? path.join(process.env.PGBIN, 'psql') : 'psql');
     const pgRestoreBin =
@@ -315,25 +341,11 @@ async function main() {
       status: skipStorage ? 'skipped (--skip-storage)' : 'not-configured',
       objects: [],
     };
-    const storageManifestPath = path.join(bundleDir, 'storage', 'storage-manifest.json');
-    if (!skipStorage && manifestOnDisk.kind === 'full' && !fs.existsSync(storageManifestPath)) {
-      throw new Error('full backup has no storage manifest; storage restore incomplete');
-    }
-    if (!skipStorage && fs.existsSync(storageManifestPath)) {
-      const storageManifest = JSON.parse(fs.readFileSync(storageManifestPath, 'utf8'));
-      const storageDir = path.join(bundleDir, 'storage');
-      const objects = storageManifest.objects.map((o) => ({
-        ...o,
-        _bytes: fs.readFileSync(path.join(storageDir, o.bucket, o.path)),
-      }));
-      storageResult = await restoreStorage({
-        objects,
-        bucketConfig: storageManifest.buckets,
-        log: (m) => log(m),
-      });
+    if (storagePlan) {
+      storageResult = await restoreStorage({ ...storagePlan, log: (m) => log(m) });
     }
 
-    const storageAttempted = !skipStorage && fs.existsSync(storageManifestPath);
+    const storageAttempted = storagePlan !== null;
     const storageOk = !storageAttempted || storageRestoreVerified(storageResult);
     if (!storageOk)
       log('STORAGE RESTORE FAILED: at least one object was not uploaded and checksum-verified');

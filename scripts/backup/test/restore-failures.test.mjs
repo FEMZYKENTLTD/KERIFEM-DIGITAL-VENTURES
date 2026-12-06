@@ -73,8 +73,61 @@ try {
   assert.match(run(), /manifest verification failed:.*invalid sha256/);
   makeBundle({ ...manifest, kind: 'full' });
   assert.match(run(), /manifest verification failed:.*storage manifest is not declared/);
+  // The storage index can refer to bytes not declared by the outer manifest.
+  // These failures must happen before the deliberately unreachable target is contacted.
+  const storageDir = path.join(root, 'storage');
+  fs.mkdirSync(storageDir, { recursive: true });
+  const content = Buffer.from('synthetic object');
+  const object = {
+    bucket: 'documents',
+    path: 'missing.txt',
+    bytes: content.length,
+    sha256: sha256Hex(content),
+  };
+  const storageManifest = (objects) => {
+    const bytes = Buffer.from(JSON.stringify({ buckets: [{ id: 'documents' }], objects }));
+    fs.writeFileSync(path.join(storageDir, 'storage-manifest.json'), bytes);
+    return buildManifest({
+      backupId: 'kerifem-backup-synthetic',
+      kind: 'full',
+      artifacts: [
+        { path: 'database.dump', bytes: dump.length, sha256: sha256Hex(dump) },
+        { path: 'storage/storage-manifest.json', bytes: bytes.length, sha256: sha256Hex(bytes) },
+      ],
+    });
+  };
+  let frozen = makeBundle(storageManifest([object]));
+  assert.match(run(), /missing referenced storage artifact/);
+  assert.deepEqual(fs.readFileSync(artifactPath), frozen);
+  frozen = makeBundle(storageManifest([object, object]));
+  // Missing data is detected before duplicate in this case; build a declared object below.
+  assert.match(run(), /missing referenced storage artifact/);
+  fs.mkdirSync(path.join(storageDir, 'documents'));
+  fs.writeFileSync(path.join(storageDir, 'documents', 'missing.txt'), content);
+  const full = storageManifest([object, object]);
+  full.artifacts.push({
+    path: 'storage/documents/missing.txt',
+    bytes: content.length,
+    sha256: sha256Hex(content),
+  });
+  frozen = makeBundle(full);
+  assert.match(run(), /duplicate storage target/);
+  assert.deepEqual(fs.readFileSync(artifactPath), frozen);
+  const invalid = storageManifest([{ ...object, path: '../escape' }]);
+  frozen = makeBundle(invalid);
+  assert.match(run(), /invalid storage object reference/);
+  assert.deepEqual(fs.readFileSync(artifactPath), frozen);
+  const badHash = storageManifest([{ ...object, sha256: '0'.repeat(64) }]);
+  badHash.artifacts.push({
+    path: 'storage/documents/missing.txt',
+    bytes: content.length,
+    sha256: sha256Hex(content),
+  });
+  frozen = makeBundle(badHash);
+  assert.match(run(), /invalid storage object size or checksum/);
+  assert.deepEqual(fs.readFileSync(artifactPath), frozen);
   console.log(
-    'restore process rejects checksum, wrong-key, ciphertext and incomplete manifest failures; staging cleaned',
+    'restore process rejects missing, duplicate, unsafe and inconsistent storage references before database access; input and staging preserved',
   );
 } finally {
   fs.rmSync(work, { recursive: true, force: true });
