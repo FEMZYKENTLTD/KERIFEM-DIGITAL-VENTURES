@@ -69,6 +69,7 @@ if [ "${GROWTHOS_DB_DRILL:-0}" = 1 ]; then
   echo "== isolated database-backed GrowthOS lifecycle and RLS"
   "$PSQL" -v ON_ERROR_STOP=1 -d "$DB_SRC" -f "$ROOT/scripts/growthos/postgres-lifecycle-check.sql"
   "$PSQL" -v ON_ERROR_STOP=1 -d "$DB_SRC" -f "$ROOT/scripts/growthos/audit-proposal-check.sql"
+  "$PSQL" -v ON_ERROR_STOP=1 -d "$DB_SRC" -f "$ROOT/scripts/growthos/crm-document-proposal-check.sql"
 fi
 SOURCE_COUNT=$("$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -At -d "$DB_SRC" -c 'select count(*) from public.growth_prospects;')
 echo "seeded growth_prospects: $SOURCE_COUNT rows"
@@ -126,6 +127,22 @@ if [ "${STORAGE_DRILL:-0}" = 1 ]; then
   export BACKUP_STORAGE_BASE_URL="$TEST_STORAGE_TARGET_URL"
 else
   RESTORE_FLAGS+=(--skip-storage)
+fi
+if [ "${STORAGE_FAILURE_DRILL:-0}" = 1 ]; then
+  [ "${STORAGE_DRILL:-0}" = 1 ] || { echo "failure drill requires mock storage"; exit 1; }
+  BEFORE_SHA=$(sha256sum "$ARTIFACT" | cut -d' ' -f1)
+  set +e
+  failed_output="$(node "$ROOT/scripts/backup/restore.mjs" "${RESTORE_FLAGS[@]}" 2>&1)"
+  failed_status=$?
+  set -e
+  [ "$failed_status" -ne 0 ] || { echo "unexpected storage failure success"; exit 1; }
+  [[ "$failed_output" == *"database restored via pg_restore"* ]] || { echo "database did not reach expected stage"; exit 1; }
+  [[ "$failed_output" == *"STORAGE RESTORE FAILED"* ]] || { echo "missing storage failure indication"; exit 1; }
+  [ "$(sha256sum "$ARTIFACT" | cut -d' ' -f1)" = "$BEFORE_SHA" ] || { echo "backup changed after failure"; exit 1; }
+  [ "$("$PSQL" -At -d "$DB_DST" -c 'select count(*) from public.growth_prospects')" = "$SOURCE_COUNT" ] || { echo "expected database partial state absent"; exit 1; }
+  echo "PASS: failed Storage returned nonzero after DB restoration; backup unchanged; partial target remains"
+  # Retry is explicitly destructive to this disposable target only.
+  RESTORE_FLAGS+=(--wipe-target)
 fi
 restore_output="$(node "$ROOT/scripts/backup/restore.mjs" "${RESTORE_FLAGS[@]}" 2>&1)" || { echo "$restore_output"; echo "RESTORE FAILED"; exit 1; }
 echo "$restore_output"
