@@ -166,6 +166,22 @@ const after = await listBuckets();
 assert.equal(after[0].public, false);
 assert.equal(after[0].file_size_limit, 1048576);
 
+// Duplicate destinations are rejected before any bucket or object changes.
+const savedObject = Buffer.from(store.get('documents/notes.txt').bytes);
+const savedBuckets = buckets.size;
+await assert.rejects(
+  restoreStorage({
+    objects: [snapshot.objects[0], snapshot.objects[0]],
+    bucketConfig: snapshot.bucketConfig,
+  }),
+  /duplicate storage target/,
+);
+assert.equal(buckets.size, savedBuckets);
+assert.deepEqual(store.get('documents/notes.txt').bytes, savedObject);
+// Corrected input remains retryable.
+const retry = await restoreStorage({ objects: [snapshot.objects[0]], bucketConfig: [] });
+assert.equal(storageRestoreVerified(retry), true);
+
 // A successful HTTP upload with corrupt read-back must never pass verification.
 corruptReadback = true;
 const corrupt = await restoreStorage({ objects: [snapshot.objects[0]], bucketConfig: [] });

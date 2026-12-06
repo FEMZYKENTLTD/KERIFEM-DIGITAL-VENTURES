@@ -141,6 +141,14 @@ export async function restoreStorage({ objects, bucketConfig, log = () => {} } =
   if (String(targetUrl).includes('enhvqlqsuulfjyvmqxxv')) {
     throw new Error('refusing storage restore: target references the production project ref');
   }
+  // Reject duplicate targets before making any remote changes. Upserts otherwise
+  // silently overwrite an earlier entry in a malformed snapshot.
+  const targets = new Set();
+  for (const obj of objects ?? []) {
+    const key = JSON.stringify([obj.bucket, obj.path]);
+    if (targets.has(key)) throw new Error(`duplicate storage target: ${obj.bucket}/${obj.path}`);
+    targets.add(key);
+  }
   // 1) recreate buckets that do not exist (config captured at backup time)
   const existing = new Set((await listBuckets()).map((b) => b.id));
   const created = [];
