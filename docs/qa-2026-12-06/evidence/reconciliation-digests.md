@@ -20,4 +20,4 @@ fixture and repository migrations through `20261130173246`.
 Full objects table (per-table digests) captured with
 `scripts/db/catalog-table-digest.sql`; production rows were retrieved for all
 130 (category, table) groups and matched the replay for every relation except
-`enquiries`. Analysis: `deliverables/11-object-level-reconciliation-2026-12-06.md`.
+`enquiries`. Analysis: `deliverables/13-object-level-reconciliation-2026-12-06.md`.
