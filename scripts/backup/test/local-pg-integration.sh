@@ -63,6 +63,11 @@ for migration in "$ROOT"/supabase/migrations/*.sql; do
     -c "insert into supabase_migrations.schema_migrations(version, name) values ('$version', '$(basename "$migration")') on conflict do nothing;" >/dev/null
 done
 
+if [ "${GROWTHOS_DB_DRILL:-0}" = 1 ]; then
+  echo "== reapply document identity migration on disposable schema"
+  "$PSQL" -v ON_ERROR_STOP=1 -q -d "$DB_SRC" -f "$ROOT/supabase/migrations/20261201000006_document_event_identity.sql"
+fi
+
 echo "== seeding synthetic data with tricky values"
 "$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -d "$DB_SRC" -f "$SEED" >/dev/null
 if [ "${GROWTHOS_DB_DRILL:-0}" = 1 ]; then
@@ -70,6 +75,7 @@ if [ "${GROWTHOS_DB_DRILL:-0}" = 1 ]; then
   "$PSQL" -v ON_ERROR_STOP=1 -d "$DB_SRC" -f "$ROOT/scripts/growthos/postgres-lifecycle-check.sql"
   "$PSQL" -v ON_ERROR_STOP=1 -d "$DB_SRC" -f "$ROOT/scripts/growthos/audit-proposal-check.sql"
   "$PSQL" -v ON_ERROR_STOP=1 -d "$DB_SRC" -f "$ROOT/scripts/growthos/crm-document-proposal-check.sql"
+  "$PSQL" -v ON_ERROR_STOP=1 -d "$DB_SRC" -f "$ROOT/scripts/growthos/document-identity-check.sql"
 fi
 SOURCE_COUNT=$("$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -At -d "$DB_SRC" -c 'select count(*) from public.growth_prospects;')
 echo "seeded growth_prospects: $SOURCE_COUNT rows"
@@ -80,7 +86,7 @@ if [ "${STORAGE_DRILL:-0}" = 1 ]; then
     [[ "$url" =~ ^http://127\.0\.0\.1:[0-9]+$ ]] || { echo "unsafe mock storage URL"; exit 1; }
   done
   export BACKUP_STORAGE_SERVICE_KEY=synthetic-test-key
-  "$PSQL" -v ON_ERROR_STOP=1 -q -d "$DB_SRC" -c "insert into public.growth_documents (entity_type,entity_id,file_name,content_type,size_bytes,storage_path) select 'prospect',id,'brief.txt','text/plain',21,'synthetic/brief.txt' from public.growth_prospects order by id limit 1;"
+  "$PSQL" -v ON_ERROR_STOP=1 -q -d "$DB_SRC" -c "select set_config('app.uid', 'c4bc43b2-d5bd-448e-bac8-02f87df9dcc8', false); insert into public.growth_documents (entity_type,entity_id,file_name,content_type,size_bytes,storage_path) select 'prospect',id,'brief.txt','text/plain',21,'synthetic/brief.txt' from public.growth_prospects order by id limit 1;"
   echo "== synthetic document reference seeded"
 fi
 

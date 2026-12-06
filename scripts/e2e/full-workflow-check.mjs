@@ -634,6 +634,22 @@ try {
       }),
       'evidence-brief.pdf',
     );
+    mock.fault.auditReady = true;
+    const refusedUpload = await fetch(`${APP}/admin/growth-os/prospects/${prospectId}`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { cookie: OWNER_COOKIE },
+      body: payload,
+    });
+    ok(
+      (refusedUpload.headers.get('location') ?? '').includes('docnotice=save-failed'),
+      'audit readiness failure refuses upload',
+    );
+    ok(
+      mock.storageObjects.size === 0 && mock.tables.growth_documents.length === 0,
+      'readiness failure creates no object or row',
+    );
+    mock.fault.auditReady = false;
     const uploadResponse = await fetch(`${APP}/admin/growth-os/prospects/${prospectId}`, {
       method: 'POST',
       redirect: 'manual',
@@ -669,6 +685,18 @@ try {
     const downloadForm = extractForm(docsAfterHtml, 'data-form="download"');
     ok(Boolean(downloadForm), 'download form rendered');
     if (downloadForm) {
+      mock.fault.accessAudit = true;
+      const refusedDownload = await postBoundForm(
+        `/admin/growth-os/prospects/${prospectId}`,
+        downloadForm,
+        {},
+      );
+      ok(
+        (refusedDownload.location || '').includes('docnotice=download-failed') &&
+          !(refusedDownload.location || '').includes('/storage/v1/object/sign/'),
+        'audit error does not release signed URL',
+      );
+      mock.fault.accessAudit = false;
       const download = await postBoundForm(
         `/admin/growth-os/prospects/${prospectId}`,
         downloadForm,
@@ -681,7 +709,10 @@ try {
       );
     }
     const events = mock.tables.growth_document_events.map((row) => row.event);
-    ok(events.includes('uploaded') && events.includes('downloaded'), 'audit events recorded');
+    ok(
+      events.includes('uploaded') && events.includes('download_authorized'),
+      'mock document audit events recorded',
+    );
     const deleteForm = extractForm(docsAfterHtml, 'data-form="delete"');
     ok(Boolean(deleteForm), 'delete form rendered');
     if (deleteForm) {

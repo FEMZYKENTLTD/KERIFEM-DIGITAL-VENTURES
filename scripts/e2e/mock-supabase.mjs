@@ -107,6 +107,7 @@ function applyEmbed(db, rows, sourceTable, embedKey, columnList) {
 }
 
 export function createMockSupabase() {
+  const fault = { auditReady: false, accessAudit: false };
   const tables = {
     enquiries: [],
     growth_prospects: [],
@@ -248,6 +249,15 @@ export function createMockSupabase() {
         row.updated_at = row.updated_at ?? nowIso();
       }
       tables[table].push(row);
+      if (table === 'growth_documents')
+        insertRows('growth_document_events', [
+          {
+            document_id: row.id,
+            event: 'uploaded',
+            actor: 'c4bc43b2-d5bd-448e-bac8-02f87df9dcc8',
+            detail: 'Document uploaded',
+          },
+        ]);
       inserted.push(row);
     }
     return inserted;
@@ -363,7 +373,19 @@ export function createMockSupabase() {
       }
       if (req.method === 'PATCH') {
         const rows = query();
-        for (const row of rows) Object.assign(row, inputRows[0] ?? {}, { updated_at: nowIso() });
+        for (const row of rows) {
+          const wasDeleted = row.deleted_at;
+          Object.assign(row, inputRows[0] ?? {}, { updated_at: nowIso() });
+          if (viewName === 'growth_documents' && !wasDeleted && row.deleted_at)
+            insertRows('growth_document_events', [
+              {
+                document_id: row.id,
+                event: 'deleted',
+                actor: 'c4bc43b2-d5bd-448e-bac8-02f87df9dcc8',
+                detail: 'Document deleted',
+              },
+            ]);
+        }
         if (prefer.includes('return=representation')) {
           const wantsObject = String(req.headers.accept ?? '').includes(
             'application/vnd.pgrst.object+json',
@@ -430,6 +452,41 @@ export function createMockSupabase() {
 
     if (path.startsWith('/rest/v1/rpc/')) {
       const fn = path.slice('/rest/v1/rpc/'.length);
+      if (fn === 'growth_document_audit_ready') {
+        if (fault.auditReady) {
+          res.writeHead(503, { 'content-type': 'application/json' });
+          return res.end(JSON.stringify({ message: 'synthetic audit failure' }));
+        }
+        res.writeHead(200, { 'content-type': 'application/json' });
+        return res.end('true');
+      }
+      if (fn === 'growth_authorize_document_access') {
+        if (fault.accessAudit) {
+          res.writeHead(503, { 'content-type': 'application/json' });
+          return res.end(JSON.stringify({ message: 'synthetic audit failure' }));
+        }
+        let body = '';
+        req.on('data', (chunk) => (body += chunk));
+        req.on('end', () => {
+          const id = JSON.parse(body).p_document;
+          const doc = tables.growth_documents.find((row) => row.id === id && !row.deleted_at);
+          if (!doc) {
+            res.writeHead(404, { 'content-type': 'application/json' });
+            return res.end(JSON.stringify({ message: 'document not found' }));
+          }
+          insertRows('growth_document_events', [
+            {
+              document_id: id,
+              event: 'download_authorized',
+              actor: 'c4bc43b2-d5bd-448e-bac8-02f87df9dcc8',
+              detail: 'Short-lived document access authorized',
+            },
+          ]);
+          res.writeHead(200, { 'content-type': 'application/json' });
+          return res.end('null');
+        });
+        return;
+      }
       if (fn === 'enquiry_metrics') {
         const active = tables.enquiries.filter((r) => !r.deleted_at);
         const services = {};
@@ -514,6 +571,7 @@ export function createMockSupabase() {
     server,
     tables,
     storageObjects,
+    fault,
     listen(port = 4191) {
       return new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
     },
