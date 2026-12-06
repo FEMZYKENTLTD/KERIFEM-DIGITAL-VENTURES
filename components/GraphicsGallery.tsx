@@ -38,12 +38,15 @@ export function GraphicsGallery({
   const [startScrollLeft, setStartScrollLeft] = useState(0);
 
   const rafRef = useRef<number | null>(null);
-  const reducedMotion = useMemo(
-    () =>
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-    [],
-  );
+  // Start consistently on the server and client, then follow preference changes.
+  const [reducedMotion, setReducedMotion] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setReducedMotion(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
 
   // --- Auto-scroll ---------------------------------------------------------
   // Seamless loop technique: items are duplicated (rendered twice), the track
@@ -56,6 +59,7 @@ export function GraphicsGallery({
     if (!track) return;
 
     let running = true;
+    let remainder = 0;
 
     const step = () => {
       if (!running || hovered || focused || isDragging) {
@@ -64,7 +68,11 @@ export function GraphicsGallery({
       }
       if (!track) return;
       const half = track.scrollWidth / 2;
-      track.scrollLeft += scrollSpeed;
+      // scrollLeft may round fractional assignments; accumulate until a full pixel.
+      remainder += scrollSpeed;
+      const pixels = Math.floor(remainder);
+      remainder -= pixels;
+      track.scrollLeft += pixels;
       if (track.scrollLeft >= half) {
         // Snap back to the start — visually seamless due to duplication.
         track.scrollLeft = 0;
@@ -88,9 +96,12 @@ export function GraphicsGallery({
       const itemCount = items.length;
       if (itemCount === 0 || trackWidth === 0) return;
       const scrollAmount = Math.max(80, trackWidth * 0.34);
-      track.scrollBy({ left: offset * scrollAmount, behavior: 'smooth' });
+      track.scrollBy({
+        left: offset * scrollAmount,
+        behavior: reducedMotion ? 'instant' : 'smooth',
+      });
     },
-    [items.length],
+    [items.length, reducedMotion],
   );
 
   const previous = useCallback(() => scrollByItems(-1), [scrollByItems]);
@@ -180,6 +191,8 @@ export function GraphicsGallery({
         if (e.key === 'ArrowRight') goLightbox(1);
         return;
       }
+      if (!trackRef.current?.closest('.graphics-gallery-wrap')?.contains(document.activeElement))
+        return;
       if (e.key === 'ArrowLeft') previous();
       if (e.key === 'ArrowRight') next();
     };
@@ -287,8 +300,6 @@ export function GraphicsGallery({
                         <Image
                           src={resolvedItem.image}
                           alt={resolvedItem.alt}
-                          width={resolvedItem.width}
-                          height={resolvedItem.height}
                           sizes="(max-width: 760px) 150px, 220px"
                           className="graphics-image"
                           style={{
@@ -340,7 +351,7 @@ export function GraphicsGallery({
             if (e.key === 'Escape') closeLightbox();
           }}
         >
-          <div className="graphics-lightbox-backdrop" onClick={(e) => e.stopPropagation()} />
+          <div className="graphics-lightbox-backdrop" />
           <div className="graphics-lightbox-panel" onClick={(e) => e.stopPropagation()}>
             <button
               aria-label="Close lightbox"
@@ -370,8 +381,6 @@ export function GraphicsGallery({
               <Image
                 src={currentItem.image}
                 alt={currentItem.alt}
-                width={currentItem.width}
-                height={currentItem.height}
                 sizes="(max-width: 760px) 92vw, 90vw"
                 className="graphics-lightbox-image"
                 style={{
