@@ -254,3 +254,10 @@ isolated GrowthOS authorization/lifecycle testing and all remaining recovery
 failure cases are still outstanding. No production operation or paid service was
 used. All production changes, deployment and merge remain subject to separate
 explicit owner approval.
+
+### Additional isolated lifecycle and browser milestone
+
+- **PARTIALLY VERIFIED:** `GROWTHOS_DB_DRILL=1` with `npm run test:backup:pg` executed synthetic linked lifecycle inserts and owner/non-owner RLS against disposable PostgreSQL 16.2, checked invalid task status and missing foreign key rejection and task trigger audit rows. Direct owner insertion into activity was denied, confirming the existing audit policy gap. This does not verify API authorization, sessions, UI workflows, or production behavior. The SQL transaction rolls back.
+- **PARTIALLY VERIFIED:** Real Chromium browser QA now runs; see `docs/qa-2026-12-06/README.md` and machine-readable results for scope and limitations. Fixed a previously empty gallery, scrolling target/animation conflict and reduced-motion mobile collapse. Accessibility, contact browser flows and complete project coverage remain outstanding.
+- **PARTIALLY VERIFIED:** Real local FEMZYK MARKET homepage and listing served with synthetic local data; a genuine homepage capture replaces its placeholder in the portfolio. No checkout, admin, payment or hosted system validated. Airline .NET execution and genuine captures remain blocked by missing SDK/runtime and external dependencies.
+- Migration reconciliation/approval package, individual remaining recovery failures, server authorization, and complete latest-head CI remain outstanding. No production migration, repair, data change, deployment or restore is authorized by these isolated tests; separate written owner approval remains required.
