@@ -112,3 +112,82 @@ request approval for execution based on this interim milestone.
   `libnspr4.so`, `libnss3.so` and `libnssutil3.so`. No browser QA was completed
   by this attempt. Provision suitable browser libraries and rerun actual
   desktop/tablet/mobile tests, including all gallery interactions and images.
+
+## Consolidated continuation: security and synthetic storage drill
+
+This section supersedes earlier notes about the unresolved Zod advisory and
+storage being excluded from every drill. It is not a release acceptance report.
+
+### Security — implemented and regression-tested
+
+- Direct Zod 3.25.76 was in the affected range `<4.6.6` for
+  GHSA-mrhx-c7xc-m3w5. Upgraded to 4.6.7. The incompatible one-argument
+  `z.record` in the OpenStreetMap importer was changed to use a string key
+  schema; importer tests pass. Bounded collections are used in intelligence,
+  Hunter and OSM validation. The upgrade remediates the reported package
+  advisory, not every possible application-level denial-of-service risk.
+- Contact form resolver 4.1.3 expected `ZodError.errors`, which Zod 4 does not
+  expose. Upgraded `@hookform/resolvers` to 5.2.2 (compatible with the installed
+  React Hook Form 7.92.0). `test:zod-resolver` checks real enquiry schema valid,
+  invalid and honeypot paths and is in CI. Browser validation is still untested.
+- `npm ci` succeeded; `npm ls` confirms Zod 4.6.7, resolver 5.2.2, PostCSS
+  8.5.34 and cross-spawn 7.1.2. `npm audit --omit=dev` reports **0** findings.
+  Full `npm audit` still reports five moderate development dependency findings:
+  GHSA-c6wh-w8c3-cv3g via ESLint 8 → file-entry-cache → flat-cache → rimraf →
+  glob 7.2.3. A fix suggested by npm requires a major ESLint upgrade and remains
+  outstanding. Prior critical development cross-spawn findings were addressed
+  by lockfile update to 7.1.2; the audit fix also updated typescript-eslint
+  8.72.2 → 8.74.0 and its minimatch dependency 10.2.6 → 11.0.10. These changes
+  were checked with Node 22 and the combined checks below.
+- Passed after clean install: typecheck, lint, format check, build, resolver,
+  OSM, backup unit, GrowthOS mock/in-memory, assistant, qualification, guide,
+  dedupe, analytics, intelligence, free-analysis, website-research, Hunter
+  mock, Hunter database mock and `test:e2e`. The last ran 111 checks using a
+  mock Supabase service; it exercises a connected simulated lifecycle but does
+  **not** verify hosted RLS, real integrations, or browser interactions.
+
+### Recovery — isolated DB plus mock storage passed
+
+`PGBIN=<PostgreSQL binary directory> npm run test:backup:full` uses two
+loopback-only mock Storage REST services and a disposable PostgreSQL 16.2
+cluster with synthetic records only. It strips inherited credentials from the
+child environment. The drill created an encrypted artifact, read it back,
+verified its manifest and SHA-256, restored to a second database and uploaded a
+21-byte synthetic document to the empty target mock. The restored database
+record contained `synthetic/brief.txt`, matching the restored mock object, whose
+independently calculated SHA-256 was
+`e4877630426660dcda040084341d5374a3cc19a091f16b0956a6cf6555f48383`.
+The eight-file bundle included the database dump and storage manifest/object;
+34 tables, 34 policies and 15 functions matched the test's structural probes,
+with four prospect records and owner/non-owner prospect RLS checks passing.
+
+The restore previously exited successfully even if a storage upload or
+read-back checksum failed; it now reports failure and exits nonzero. Bucket
+creation failures also fail the restore, and a full backup without a storage
+manifest is rejected. Tests cover verification-result logic; additional
+process-level failure-injection tests remain desirable. The mock storage test
+is not a hosted Supabase drill. It does not cover every object, missing/orphan
+reconciliation, duplicate collisions, concurrent writes, ACL semantics,
+off-site recovery, auth users or production credentials. Existing uploads are
+upserted by restore: use a disposable target and never rely on this test as
+permission to overwrite files.
+
+### Database and product status
+
+A fresh read-only history check still returned 17 entries. For the complete
+historical mapping and caveat that names alone cannot prove SQL equivalence,
+see `deliverables/05-historical-migration-reconciliation-strategy.md`. The
+production catalog count returned 55 GrowthOS indexes, five non-internal
+triggers, 13 GrowthOS-named functions and 34 foreign keys; counts are not a
+schema diff. The synthetic migration application in the recovery drill is not a
+verified production starting schema, does not test a complete migration package
+or 000006, and does not establish production owner audit/task workflows.
+Comprehensive object-by-object comparison, migration sequence validation and
+rollback planning remain outstanding. No production changes were made.
+
+Browser QA and both genuine screenshots remain blocked by missing Chromium NSS
+libraries and, for Airline, the unavailable .NET SDK. No browser-based pass is
+claimed. Provision compatible offline/approved browser dependencies and .NET,
+then run the actual applications with isolated data. Production migrations,
+repairs, storage/infrastructure changes, deployment, destructive operations,
+paid services and PR merge remain subject to separate explicit owner approval.
