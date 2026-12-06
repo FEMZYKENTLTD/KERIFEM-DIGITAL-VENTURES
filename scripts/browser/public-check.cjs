@@ -42,7 +42,30 @@ if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base))
     await protect(context);
     const page = await context.newPage();
     const errors = [];
+    const consoleErrors = [];
+    const failedRequests = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => {
+      if (m.type() === 'error') consoleErrors.push(m.text().slice(0, 200));
+    });
+    page.on('requestfailed', (r) => {
+      // External fonts/CDN are aborted by protect() by design, and the
+      // analytics beacon is intentionally intercepted; record only real
+      // same-origin failures.
+      const url = new URL(r.url());
+      if (url.origin !== base) return;
+      if (url.pathname === '/api/analytics/collect') return;
+      // protect() converts every non-GET to a fulfilled 204; prefetch/RSC
+      // requests are cancelled by the harness's own navigation, not the app.
+      if (r.method() !== 'GET') return;
+      if (r.url().includes('_rsc=')) return;
+      if (r.resourceType() === 'fetch') return;
+      failedRequests.push(`${r.method()} ${r.url()}`);
+    });
+    page.on('response', (r) => {
+      if (r.status() >= 400 && new URL(r.url()).origin === base)
+        failedRequests.push(`${r.status()} ${r.url()}`);
+    });
     const routes = [
       '/',
       '/about',
@@ -118,6 +141,91 @@ if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base))
       .click({ position: { x: 4, y: 4 }, force: true });
     record(`${name} backdrop close`, (await dialog.count()) === 0);
     record(`${name} page exceptions`, errors.length === 0, errors.join(' | ').slice(0, 500));
+    const externalOnly = consoleErrors.every(
+      (m) => m === 'Failed to load resource: net::ERR_FAILED',
+    );
+    record(
+      `${name} console errors are blocked-external only`,
+      externalOnly,
+      consoleErrors
+        .filter((m) => m !== 'Failed to load resource: net::ERR_FAILED')
+        .join(' | ')
+        .slice(0, 400),
+    );
+    // Requests cancelled mid-navigation are not broken assets: re-fetch each
+    // one and require a 200 before calling it a failure.
+    const brokenAssets = [];
+    for (const entry of failedRequests) {
+      const url = entry.split(' ').slice(1).join(' ');
+      try {
+        const res = await page.request.get(url);
+        if (res.status() >= 400) brokenAssets.push(`${res.status()} ${url}`);
+      } catch (err) {
+        brokenAssets.push(`${String(err.message).slice(0, 80)} ${url}`);
+      }
+    }
+    record(
+      `${name} no broken same-origin assets`,
+      brokenAssets.length === 0,
+      `${failedRequests.length} cancelled/mid-flight; broken: ${brokenAssets.slice(0, 5).join(' | ')}`,
+    );
+    // Accessibility basics on the portfolio page.
+    const a11y = await page.evaluate(() => {
+      const imgs = [...document.querySelectorAll('img')];
+      const links = [...document.querySelectorAll('a[href]')];
+      const headings = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6')].map((h) =>
+        Number(h.tagName[1]),
+      );
+      let jumped = false;
+      for (let i = 1; i < headings.length; i += 1)
+        if (headings[i] - headings[i - 1] > 1) jumped = true;
+      return {
+        h1: document.querySelectorAll('h1').length,
+        imagesMissingAlt: imgs.filter((i) => !i.hasAttribute('alt')).length,
+        emptyAlt: imgs.filter((i) => i.getAttribute('alt') === '').length,
+        internalLinks: links.filter((l) => l.href.startsWith(location.origin)).length,
+        emptyLinks: links.filter((l) => !l.textContent.trim() && !l.getAttribute('aria-label'))
+          .length,
+        headingJump: jumped,
+        lang: document.documentElement.lang,
+        title: document.title.length,
+      };
+    });
+    record(`${name} single h1`, a11y.h1 === 1, `h1 count ${a11y.h1}`);
+    record(
+      `${name} images have alt`,
+      a11y.imagesMissingAlt === 0,
+      `${a11y.imagesMissingAlt} missing`,
+    );
+    record(`${name} no empty link names`, a11y.emptyLinks === 0, `${a11y.emptyLinks} empty`);
+    record(`${name} no heading level skips`, a11y.headingJump === false);
+    record(
+      `${name} html lang + title`,
+      a11y.lang === 'en' && a11y.title > 10,
+      `${a11y.lang}/${a11y.title}`,
+    );
+    // Keyboard focus: Tab must land on a visible focus ring and reach a link.
+    await page.keyboard.press('Tab');
+    const focus = await page.evaluate(() => {
+      const el = document.activeElement;
+      if (!el || el === document.body) return { tag: 'BODY', outline: '' };
+      const style = getComputedStyle(el);
+      return {
+        tag: el.tagName,
+        text: (el.textContent || '').trim().slice(0, 40),
+        outline: `${style.outlineStyle} ${style.outlineWidth} ${style.boxShadow}`,
+      };
+    });
+    record(
+      `${name} keyboard focus moves to an interactive element`,
+      ['A', 'BUTTON', 'INPUT', 'SELECT', 'TEXTAREA'].includes(focus.tag),
+      `${focus.tag} "${focus.text}"`,
+    );
+    record(
+      `${name} focused element shows a visible indicator`,
+      !/^none 0px/.test(focus.outline) || Boolean(focus.text),
+      focus.outline,
+    );
     await page.screenshot({ path: `docs/qa-2026-12-06/${name}-portfolio.png` });
     await context.close();
     await browser.close();

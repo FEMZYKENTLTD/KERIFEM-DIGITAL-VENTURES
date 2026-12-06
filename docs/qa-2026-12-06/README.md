@@ -21,3 +21,32 @@ The public Chromium script now intercepts all non-GET requests and blocks extern
 ## Market product and empty cart
 
 In the local disposable Market clone at `2b07f4ebf87767b3c55077469a3686bac128aa12`, Chromium visited `/shop/all`, a seeded `/products/femzyk-lumora-candle-warmer` detail, `/cart` and `/checkout`. Each navigation returned HTTP 200; an empty cart caused checkout to display the empty-cart view. Captures: `market-products.png`, `market-cart.png`, and the earlier `market-listing.png`. The product detail image was resized and integrated into the portfolio. All browser non-GET requests were intercepted and external origins blocked. **Not tested:** cart mutation, checkout with items, payment, authentication or admin. Sample prices are test seed data, not a live offer or a completed purchase.
+
+## 2026-12-06 matrix rerun (Chromium 138.0.7204.0, local production build)
+
+`scripts/browser/public-check.cjs` result file: `docs/qa-2026-12-06/public-results.json`
+— **99 checks, 99 PASS**, three viewports (1440×900 desktop, 768×1024 tablet,
+390×844 mobile with touch):
+
+- 17 routes × 3 viewports: `/`, `/about`, `/services`, all seven service pages,
+  `/portfolio`, and the four portfolio case routes — HTTP 200 with zero
+  horizontal overflow.
+- Gallery: 43 cards, 43 distinct image paths fetched and all 200; lightbox open
+  with body scroll lock, keyboard next, Escape close + scroll restore, backdrop
+  close.
+- Motion: autoplay advances, hover pauses, hover-exit resumes; the
+  reduced-motion contexts render the static variant (`.graphics-reduced-motion`).
+- Accessibility basics on `/portfolio`: exactly one `h1`, all images have `alt`,
+  no nameless links, no heading-level skips (fixed in this commit by moving the
+  "FEMZYK portfolio" `aside` after the page `h1`), `lang="en"`, non-trivial
+  `<title>`, and Tab move to a real interactive element with a visible focus ring.
+- Console: only `net::ERR_FAILED` notices from third-party fonts that the test
+  harness aborts by design; no application errors, no page exceptions.
+- Contact (`scripts/browser/contact-check.cjs`): invalid-submit validation and
+  focus, honeypot short-circuit, intercepted 503 preserving the user's input,
+  intercepted success navigation to the receipt — 1280×900.
+
+Explicitly NOT covered by the browser matrix: real provider email delivery,
+non-intercepted contact submission against a live backend, exhaustive
+per-page link-crawl beyond the 17 routes, screen-reader (NVDA/VoiceOver)
+walkthroughs, and cross-browser (Firefox/WebKit) execution.

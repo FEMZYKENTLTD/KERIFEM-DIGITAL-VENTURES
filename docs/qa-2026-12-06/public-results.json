@@ -117,6 +117,51 @@
       "detail": ""
     },
     {
+      "name": "desktop console errors are blocked-external only",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "desktop no broken same-origin assets",
+      "status": "PASS",
+      "detail": "0 cancelled/mid-flight; broken: "
+    },
+    {
+      "name": "desktop single h1",
+      "status": "PASS",
+      "detail": "h1 count 1"
+    },
+    {
+      "name": "desktop images have alt",
+      "status": "PASS",
+      "detail": "0 missing"
+    },
+    {
+      "name": "desktop no empty link names",
+      "status": "PASS",
+      "detail": "0 empty"
+    },
+    {
+      "name": "desktop no heading level skips",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "desktop html lang + title",
+      "status": "PASS",
+      "detail": "en/36"
+    },
+    {
+      "name": "desktop keyboard focus moves to an interactive element",
+      "status": "PASS",
+      "detail": "A \"KERIFEM DIGITAL VENTURESDigital solution\""
+    },
+    {
+      "name": "desktop focused element shows a visible indicator",
+      "status": "PASS",
+      "detail": "solid 2px none"
+    },
+    {
       "name": "tablet /",
       "status": "PASS",
       "detail": "HTTP 200; horizontal overflow 0px"
@@ -230,6 +275,51 @@
       "name": "tablet page exceptions",
       "status": "PASS",
       "detail": ""
+    },
+    {
+      "name": "tablet console errors are blocked-external only",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "tablet no broken same-origin assets",
+      "status": "PASS",
+      "detail": "0 cancelled/mid-flight; broken: "
+    },
+    {
+      "name": "tablet single h1",
+      "status": "PASS",
+      "detail": "h1 count 1"
+    },
+    {
+      "name": "tablet images have alt",
+      "status": "PASS",
+      "detail": "0 missing"
+    },
+    {
+      "name": "tablet no empty link names",
+      "status": "PASS",
+      "detail": "0 empty"
+    },
+    {
+      "name": "tablet no heading level skips",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "tablet html lang + title",
+      "status": "PASS",
+      "detail": "en/36"
+    },
+    {
+      "name": "tablet keyboard focus moves to an interactive element",
+      "status": "PASS",
+      "detail": "A \"KERIFEM DIGITAL VENTURESDigital solution\""
+    },
+    {
+      "name": "tablet focused element shows a visible indicator",
+      "status": "PASS",
+      "detail": "solid 2px none"
     },
     {
       "name": "mobile /",
@@ -347,19 +437,64 @@
       "detail": ""
     },
     {
+      "name": "mobile console errors are blocked-external only",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "mobile no broken same-origin assets",
+      "status": "PASS",
+      "detail": "3 cancelled/mid-flight; broken: "
+    },
+    {
+      "name": "mobile single h1",
+      "status": "PASS",
+      "detail": "h1 count 1"
+    },
+    {
+      "name": "mobile images have alt",
+      "status": "PASS",
+      "detail": "0 missing"
+    },
+    {
+      "name": "mobile no empty link names",
+      "status": "PASS",
+      "detail": "0 empty"
+    },
+    {
+      "name": "mobile no heading level skips",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "mobile html lang + title",
+      "status": "PASS",
+      "detail": "en/36"
+    },
+    {
+      "name": "mobile keyboard focus moves to an interactive element",
+      "status": "PASS",
+      "detail": "A \"KERIFEM DIGITAL VENTURESDigital solution\""
+    },
+    {
+      "name": "mobile focused element shows a visible indicator",
+      "status": "PASS",
+      "detail": "solid 2px none"
+    },
+    {
       "name": "desktop autoplay",
       "status": "PASS",
-      "detail": "scrollLeft 1 → 15"
+      "detail": "scrollLeft 3 → 20"
     },
     {
       "name": "desktop hover pause",
       "status": "PASS",
-      "detail": "scrollLeft 16 → 16"
+      "detail": "scrollLeft 20 → 20"
     },
     {
       "name": "desktop hover resume",
       "status": "PASS",
-      "detail": "scrollLeft 16 → 25"
+      "detail": "scrollLeft 20 → 32"
     }
   ]
 }

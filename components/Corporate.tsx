@@ -28,7 +28,7 @@ export function CorporateNav() {
   return (
     <header className="kv-nav" id="top">
       <div className="kv-wrap kv-nav-inner">
-        <Link href="/" className="kv-brand">
+        <Link href="/" className="kv-brand" aria-label="KERIFEM DIGITAL VENTURES — home">
           <Image
             className="kv-brand-logo"
             src="/brand/kerifem.webp"
