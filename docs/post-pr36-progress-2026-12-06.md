@@ -191,3 +191,66 @@ claimed. Provision compatible offline/approved browser dependencies and .NET,
 then run the actual applications with isolated data. Production migrations,
 repairs, storage/infrastructure changes, deployment, destructive operations,
 paid services and PR merge remain subject to separate explicit owner approval.
+
+## Six-priority continuation — partial engineering milestone
+
+This entry supersedes the earlier statement that the development audit still
+reports the ESLint/glob advisory. The six-priority assignment is **not
+complete**.
+
+### Dependency security
+
+`GHSA-c6wh-w8c3-cv3g` affected transitive `glob` through ESLint 8.57.1 →
+file-entry-cache 6.0.1 → flat-cache 3.2.0 → rimraf 3.0.2 → glob 7.2.3; npm
+reported five moderate package findings for that one underlying advisory.
+ESLint 9.39.5 uses file-entry-cache 8.0.0 → flat-cache 4.0.1 without that
+rimraf/glob path. Next's ESLint configuration declares ESLint 9 compatible.
+Both `npm audit` and `npm audit --omit=dev` reported zero findings after a clean
+`npm ci`. Lint, typecheck, format, build and the tests listed below passed.
+The version upgrade is a major change: ESLint 9's legacy-config mode is
+explicitly enabled for the existing `.eslintrc.json`; ESLint warns that this
+mode is deprecated and npm warns that this ESLint version is unsupported.
+Migration to a supported flat-config toolchain remains a maintenance task.
+This is not evidence that all other security risks are resolved.
+
+### Recovery negative tests
+
+Manifest verification now rejects invalid/missing sizes or SHA-256, duplicate
+and unsafe artifact paths, a missing database dump declaration, and a full
+backup without a declared storage manifest. This stricter validation applies
+to legacy format-1 manifests as well; incomplete legacy backups may now be
+rejected and require careful investigation, not an integrity bypass. Failed
+restores now clean their temporary staging directory on normal exceptions unless
+`--keep-staging` is explicitly requested. Forced termination (such as SIGKILL)
+cannot be guaranteed to clean temporary files.
+
+`npm run test:backup` passed, including process-level checks that a bad sidecar,
+wrong key, altered ciphertext, missing artifact digest and incomplete full
+manifest fail before database interaction, retain the original input artifact,
+and clean staging. Mock-storage unit tests also detect corrupted read-back and
+bucket-creation failure. `test:backup:full` passed again with PostgreSQL 16.2
+and one synthetic object. **Not yet covered end-to-end:** missing referenced
+files, duplicate target paths, orphan detection, interrupted restores and real
+hosted/off-site storage. The current storage restore uses upsert and does not
+establish safe collision handling. A complete disaster-recovery acceptance is
+not claimed.
+
+### Regression, PR and remaining work
+
+Clean install, full and production audits, lint, typecheck, format, build,
+backup, Zod resolver, GrowthOS in-memory/mock and the 111-check mock lifecycle
+passed locally. These do not substitute for a real browser or hosted
+integration. Before this continuation, PR #37 pointed to this branch and its
+quality and Vercel preview checks passed; Supabase preview was skipped without
+an identified reason. PR #36 was the merged predecessor on the earlier branch;
+PR #37 is based on its merge commit, not a renamed PR #36 branch.
+
+A fresh read-only migration-history check in this continuation again returned
+17 entries, matching the previously documented list.
+
+The comprehensive production schema inventory and safe migration package,
+browser and accessibility QA, the two genuine portfolio screenshots, full
+isolated GrowthOS authorization/lifecycle testing and all remaining recovery
+failure cases are still outstanding. No production operation or paid service was
+used. All production changes, deployment and merge remain subject to separate
+explicit owner approval.
