@@ -60,9 +60,7 @@ export const work: Project[] = [
     copy: 'A JavaFX e-commerce front end with product catalog, shopping cart, order placement and input validation, sharing the same domain classes with a console demonstration.',
     stack: 'Java · JavaFX · Maven',
     repo: `${github}FEMZYK-ECommerceSystem`,
-    shots: [
-      ['/projects/femzyk-ecommerce-placeholder.svg', 'E-commerce system placeholder'],
-    ],
+    shots: [['/projects/femzyk-ecommerce-placeholder.svg', 'E-commerce system placeholder']],
   },
   {
     title: 'Airline & WhatsApp AI Bot',
@@ -70,9 +68,7 @@ export const work: Project[] = [
     copy: 'A multi-channel service-request platform integrating WhatsApp and Telegram with airline flight search (Amadeus API + scraping), Azure OpenAI RAG, JWT admin API, SQLite and Docker.',
     stack: '.NET 8 · Azure OpenAI · WhatsApp · Telegram',
     repo: `${github}AIRLINE-SCRAPING-WHATSAPP-BOT`,
-    shots: [
-      ['/projects/airline-whatsapp-bot-placeholder.svg', 'Airline WhatsApp bot placeholder'],
-    ],
+    shots: [['/projects/airline-whatsapp-bot-placeholder.svg', 'Airline WhatsApp bot placeholder']],
   },
   {
     title: 'FEMZYK Chat Application',
@@ -80,9 +76,7 @@ export const work: Project[] = [
     copy: 'A socket-based chat application: a central server assigns unique user IDs, broadcasts messages live across connected clients, and handles concurrent logins with thread-safe state.',
     stack: 'Java · Sockets · Maven',
     repo: `${github}FEMZYK-ChatApplication`,
-    shots: [
-      ['/projects/femzyk-chat-placeholder.svg', 'Chat application placeholder'],
-    ],
+    shots: [['/projects/femzyk-chat-placeholder.svg', 'Chat application placeholder']],
   },
   {
     title: 'FEMZYK MARKET',
@@ -90,8 +84,6 @@ export const work: Project[] = [
     copy: 'A Next.js 15 storefront and operations app with customer accounts, guest checkout, admin console, support tickets, service-project workspaces and payment-provider adapters.',
     stack: 'Next.js 15 · TypeScript · Tailwind · SQLite',
     repo: `${github}FeMzYK-MARKET`,
-    shots: [
-      ['/projects/femzyk-market-placeholder.svg', 'FEMZYK MARKET placeholder'],
-    ],
+    shots: [['/projects/femzyk-market-placeholder.svg', 'FEMZYK MARKET placeholder']],
   },
 ];

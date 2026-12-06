@@ -9,23 +9,24 @@
 
 ## 1. Implemented and Tested
 
-| Area | Item | Status | Evidence |
-|------|------|--------|----------|
-| TypeScript | `tsc --noEmit` | ✅ Pass (0 errors) | `npm run typecheck` |
-| Linting | `eslint app components lib` | ✅ Pass (0 errors, 0 warnings) | `npm run lint` |
-| Build | `next build` | ✅ Pass (41 pages prerendered) | `npm run build` |
-| Heading | "Explore some of the works behind the claims" | ✅ Implemented | `app/portfolio/page.tsx` line 13 |
-| Gallery component | Auto-scrolling marquee + lightbox | ✅ Implemented | `components/GraphicsGallery.tsx` |
-| Gallery styles | CSS in `app/globals.css` | ✅ Implemented | Lines ~3532–3932 |
-| Gallery data | `GRAPHICS_GALLERY_ITEMS` (14 items) | ✅ Implemented | `lib/graphics-gallery.ts` |
-| Graphics assets | 14 images extracted from Google Drive | ✅ Integrated | `public/graphics/*.png` |
-| New projects | 4 added to `work` array | ✅ Implemented | `lib/corporate.ts` |
-| Case studies | 4 added to `cases` array | ✅ Implemented | `lib/cases.ts` |
-| Placeholder SVGs | 4 created for new projects | ⚠️ Pending real screenshots | `public/projects/*.svg` |
-| HTML entities | Fixed `&amp;` / `&bull;` | ✅ Fixed | `lib/corporate.ts` lines 68, 91 |
-| Lightbox click-outside | Panel click no longer closes lightbox | ✅ Fixed | `components/GraphicsGallery.tsx` line 351 |
+| Area                   | Item                                          | Status                         | Evidence                                  |
+| ---------------------- | --------------------------------------------- | ------------------------------ | ----------------------------------------- |
+| TypeScript             | `tsc --noEmit`                                | ✅ Pass (0 errors)             | `npm run typecheck`                       |
+| Linting                | `eslint app components lib`                   | ✅ Pass (0 errors, 0 warnings) | `npm run lint`                            |
+| Build                  | `next build`                                  | ✅ Pass (41 pages prerendered) | `npm run build`                           |
+| Heading                | "Explore some of the works behind the claims" | ✅ Implemented                 | `app/portfolio/page.tsx` line 13          |
+| Gallery component      | Auto-scrolling marquee + lightbox             | ✅ Implemented                 | `components/GraphicsGallery.tsx`          |
+| Gallery styles         | CSS in `app/globals.css`                      | ✅ Implemented                 | Lines ~3532–3932                          |
+| Gallery data           | `GRAPHICS_GALLERY_ITEMS` (14 items)           | ✅ Implemented                 | `lib/graphics-gallery.ts`                 |
+| Graphics assets        | 14 images extracted from Google Drive         | ✅ Integrated                  | `public/graphics/*.png`                   |
+| New projects           | 4 added to `work` array                       | ✅ Implemented                 | `lib/corporate.ts`                        |
+| Case studies           | 4 added to `cases` array                      | ✅ Implemented                 | `lib/cases.ts`                            |
+| Placeholder SVGs       | 4 created for new projects                    | ⚠️ Pending real screenshots    | `public/projects/*.svg`                   |
+| HTML entities          | Fixed `&amp;` / `&bull;`                      | ✅ Fixed                       | `lib/corporate.ts` lines 68, 91           |
+| Lightbox click-outside | Panel click no longer closes lightbox         | ✅ Fixed                       | `components/GraphicsGallery.tsx` line 351 |
 
 **Gallery features verified in code:**
+
 - Seamless looping marquee (duplicated items, snap-back at 50%)
 - Pause on hover/focus (track + all controls)
 - Prev/Next arrow navigation (~34% viewport per click)
@@ -45,18 +46,18 @@
 
 The following features are implemented in code but **cannot be visually verified** in this sandbox (no browser available):
 
-| Feature | Implementation | Verification Method |
-|---------|---------------|---------------------|
-| Auto-scrolling marquee movement | CSS `graphics-marquee` keyframe + RAFF loop | Manual visual review via `npm run dev` |
-| Prev/Next arrow navigation | `scrollByItems()` with `behavior: 'smooth'` | Manual visual review |
-| Touch drag/swipe | Pointer + touch event handlers | Manual visual review on mobile device |
-| Keyboard navigation | `window.addEventListener('keydown')` | Manual visual review |
-| Lightbox open/close | `lightboxIndex` state + dialog rendering | Manual visual review |
-| Lightbox prev/next | `goLightbox()` with modular indexing | Manual visual review |
-| Reduced-motion behavior | `prefers-reduced-motion: reduce` media query | Manual visual review |
-| Image loading (real binaries) | Next.js Image with `fill` + `sizes` | ✅ All 14 files verified present |
-| Layout shift prevention | `aspectRatio` inline style + fixed frame height | Verified at code level |
-| Mobile page scrolling | `overflow-x: auto` on viewport | Manual visual review on mobile device |
+| Feature                         | Implementation                                  | Verification Method                    |
+| ------------------------------- | ----------------------------------------------- | -------------------------------------- |
+| Auto-scrolling marquee movement | CSS `graphics-marquee` keyframe + RAFF loop     | Manual visual review via `npm run dev` |
+| Prev/Next arrow navigation      | `scrollByItems()` with `behavior: 'smooth'`     | Manual visual review                   |
+| Touch drag/swipe                | Pointer + touch event handlers                  | Manual visual review on mobile device  |
+| Keyboard navigation             | `window.addEventListener('keydown')`            | Manual visual review                   |
+| Lightbox open/close             | `lightboxIndex` state + dialog rendering        | Manual visual review                   |
+| Lightbox prev/next              | `goLightbox()` with modular indexing            | Manual visual review                   |
+| Reduced-motion behavior         | `prefers-reduced-motion: reduce` media query    | Manual visual review                   |
+| Image loading (real binaries)   | Next.js Image with `fill` + `sizes`             | ✅ All 14 files verified present       |
+| Layout shift prevention         | `aspectRatio` inline style + fixed frame height | Verified at code level                 |
+| Mobile page scrolling           | `overflow-x: auto` on viewport                  | Manual visual review on mobile device  |
 
 **To verify:** Run `npm run dev` locally, open `http://localhost:3000/portfolio`, and inspect at desktop, tablet, and mobile breakpoints.
 
@@ -68,12 +69,12 @@ The following features are implemented in code but **cannot be visually verified
 
 **Project portfolio — 4 placeholder SVGs remain (real screenshots still needed):**
 
-| Project | Placeholder | Real Screenshot Needed | Source Repository |
-|---------|-------------|----------------------|-------------------|
-| FEMZYK E-Commerce System | `femzyk-ecommerce-placeholder.svg` | ✅ Yes | https://github.com/FEMZYKENTLTD/FEMZYK-ECommerceSystem |
-| Airline & WhatsApp AI Bot | `airline-whatsapp-bot-placeholder.svg` | ✅ Yes | https://github.com/FEMZYKENTLTD/AIRLINE-SCRAPING-WHATSAPP-BOT |
-| FEMZYK Chat Application | `femzyk-chat-placeholder.svg` | ✅ Yes | https://github.com/FEMZYKENTLTD/FEMZYK-ChatApplication |
-| FEMZYK MARKET | `femzyk-market-placeholder.svg` | ✅ Yes | https://github.com/FEMZYKENTLTD/FeMzYK-MARKET |
+| Project                   | Placeholder                            | Real Screenshot Needed | Source Repository                                             |
+| ------------------------- | -------------------------------------- | ---------------------- | ------------------------------------------------------------- |
+| FEMZYK E-Commerce System  | `femzyk-ecommerce-placeholder.svg`     | ✅ Yes                 | https://github.com/FEMZYKENTLTD/FEMZYK-ECommerceSystem        |
+| Airline & WhatsApp AI Bot | `airline-whatsapp-bot-placeholder.svg` | ✅ Yes                 | https://github.com/FEMZYKENTLTD/AIRLINE-SCRAPING-WHATSAPP-BOT |
+| FEMZYK Chat Application   | `femzyk-chat-placeholder.svg`          | ✅ Yes                 | https://github.com/FEMZYKENTLTD/FEMZYK-ChatApplication        |
+| FEMZYK MARKET             | `femzyk-market-placeholder.svg`        | ✅ Yes                 | https://github.com/FEMZYKENTLTD/FeMzYK-MARKET                 |
 
 ---
 
@@ -108,23 +109,23 @@ The following features are implemented in code but **cannot be visually verified
 
 ### Repositories inspected (FEMZYKENTLTD org)
 
-| Repo | Category | Status | Tech Stack | Link |
-|------|----------|--------|------------|------|
-| KERIFEM-DIGITAL-VENTURES | Portfolio site | Active | Next.js 15, TypeScript, Tailwind, SQLite | https://github.com/FEMZYKENTLTD/KERIFEM-DIGITAL-VENTURES |
-| FEMZYK-ECommerceSystem | E-commerce desktop | Completed | Java, JavaFX, Maven, JDK 17+ | https://github.com/FEMZYKENTLTD/FEMZYK-ECommerceSystem |
-| AIRLINE-SCRAPING-WHATSAPP-BOT | Automation & AI | Completed | .NET 8, Azure OpenAI, Amadeus API, WhatsApp, Telegram, SQLite, JWT, Docker | https://github.com/FEMZYKENTLTD/AIRLINE-SCRAPING-WHATSAPP-BOT |
-| FEMZYK-ChatApplication | Real-time networking | Completed | Java, Sockets, Maven | https://github.com/FEMZYKENTLTD/FEMZYK-ChatApplication |
-| FeMzYK-MARKET | Web storefront | Active | Next.js 15, TypeScript, Tailwind, Node 22, SQLite | https://github.com/FEMZYKENTLTD/FeMzYK-MARKET |
-| vantera-membership-platform | Membership platform | Empty (no content) | — | https://github.com/FEMZYKENTLTD/vantera-membership-platform |
+| Repo                          | Category             | Status             | Tech Stack                                                                 | Link                                                          |
+| ----------------------------- | -------------------- | ------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| KERIFEM-DIGITAL-VENTURES      | Portfolio site       | Active             | Next.js 15, TypeScript, Tailwind, SQLite                                   | https://github.com/FEMZYKENTLTD/KERIFEM-DIGITAL-VENTURES      |
+| FEMZYK-ECommerceSystem        | E-commerce desktop   | Completed          | Java, JavaFX, Maven, JDK 17+                                               | https://github.com/FEMZYKENTLTD/FEMZYK-ECommerceSystem        |
+| AIRLINE-SCRAPING-WHATSAPP-BOT | Automation & AI      | Completed          | .NET 8, Azure OpenAI, Amadeus API, WhatsApp, Telegram, SQLite, JWT, Docker | https://github.com/FEMZYKENTLTD/AIRLINE-SCRAPING-WHATSAPP-BOT |
+| FEMZYK-ChatApplication        | Real-time networking | Completed          | Java, Sockets, Maven                                                       | https://github.com/FEMZYKENTLTD/FEMZYK-ChatApplication        |
+| FeMzYK-MARKET                 | Web storefront       | Active             | Next.js 15, TypeScript, Tailwind, Node 22, SQLite                          | https://github.com/FEMZYKENTLTD/FeMzYK-MARKET                 |
+| vantera-membership-platform   | Membership platform  | Empty (no content) | —                                                                          | https://github.com/FEMZYKENTLTD/vantera-membership-platform   |
 
 ### Four projects added to portfolio
 
-| # | Project | Category | Verification |
-|---|---------|----------|--------------|
-| 1 | FEMZYK E-Commerce System | E-commerce desktop | README: JavaFX e-commerce front end, product catalog, shopping cart, order placement, input validation, Maven build |
-| 2 | Airline & WhatsApp AI Bot | Automation & AI | README: .NET 8, WhatsApp/Telegram, Amadeus API + scraping, Azure OpenAI RAG, JWT admin API, SQLite, Docker |
-| 3 | FEMZYK Chat Application | Real-time networking | README: Java socket chat, ChatServer/ChatClient, unique user IDs, live broadcast, thread-safe state, Maven |
-| 4 | FEMZYK MARKET | Web storefront | README: Next.js 15 storefront, customer accounts, guest checkout, admin console, support tickets, payment adapters |
+| #   | Project                   | Category             | Verification                                                                                                        |
+| --- | ------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| 1   | FEMZYK E-Commerce System  | E-commerce desktop   | README: JavaFX e-commerce front end, product catalog, shopping cart, order placement, input validation, Maven build |
+| 2   | Airline & WhatsApp AI Bot | Automation & AI      | README: .NET 8, WhatsApp/Telegram, Amadeus API + scraping, Azure OpenAI RAG, JWT admin API, SQLite, Docker          |
+| 3   | FEMZYK Chat Application   | Real-time networking | README: Java socket chat, ChatServer/ChatClient, unique user IDs, live broadcast, thread-safe state, Maven          |
+| 4   | FEMZYK MARKET             | Web storefront       | README: Next.js 15 storefront, customer accounts, guest checkout, admin console, support tickets, payment adapters  |
 
 All descriptions verified against actual README content. No metrics invented. All repo links are real GitHub URLs.
 
@@ -135,6 +136,7 @@ All descriptions verified against actual README content. No metrics invented. Al
 **Source:** https://femzyk.my.canva.site/femzyk (published Canva portfolio)
 
 **Identified design pieces:**
+
 - `SAMPLE 1`, `ID CARD 2`, `CV 3`, `CERTIFICATE` — named design links (webpage URLs, not direct images)
 - 30+ `_assets/media/*.png` images — direct PNG assets
 - `_assets/video/*.jpg` — video thumbnails
@@ -146,6 +148,7 @@ All descriptions verified against actual README content. No metrics invented. Al
 ## 8. Files Changed / Assets Added
 
 **Modified:**
+
 - `app/portfolio/page.tsx` — heading updated, `GraphicsGallery` rendered below Work section
 - `app/globals.css` — gallery + lightbox CSS appended (~130 lines)
 - `lib/corporate.ts` — 4 new projects added; HTML entities fixed
@@ -153,6 +156,7 @@ All descriptions verified against actual README content. No metrics invented. Al
 - `lib/graphics-gallery.ts` — replaced all placeholder URLs with 14 actual local file entries
 
 **New:**
+
 - `components/GraphicsGallery.tsx` — auto-scrolling gallery component with lightbox (~430 lines)
 - `public/graphics/` — 14 PNG images extracted from Google Drive
 - `public/projects/femzyk-ecommerce-placeholder.svg`
@@ -170,12 +174,12 @@ All descriptions verified against actual README content. No metrics invented. Al
 
 ## 9. Build and Validation Results
 
-| Check | Command | Result |
-|-------|---------|--------|
-| TypeScript typecheck | `npm run typecheck` (`tsc --noEmit`) | ✅ Pass (0 errors) |
-| ESLint | `npm run lint` (`eslint app components lib`) | ✅ Pass (0 errors, 0 warnings) |
-| Production build | `npm run build` (`next build`) | ✅ Pass (all 41 pages prerendered successfully) |
-| Tests | No test script defined in `package.json` | ⚠️ N/A (no test infrastructure) |
+| Check                | Command                                      | Result                                          |
+| -------------------- | -------------------------------------------- | ----------------------------------------------- |
+| TypeScript typecheck | `npm run typecheck` (`tsc --noEmit`)         | ✅ Pass (0 errors)                              |
+| ESLint               | `npm run lint` (`eslint app components lib`) | ✅ Pass (0 errors, 0 warnings)                  |
+| Production build     | `npm run build` (`next build`)               | ✅ Pass (all 41 pages prerendered successfully) |
+| Tests                | No test script defined in `package.json`     | ⚠️ N/A (no test infrastructure)                 |
 
 **Build output:** All 41 pages prerendered as static content. First Load JS shared: ~103 kB. No compilation or prerendering errors.
 
@@ -188,6 +192,7 @@ All descriptions verified against actual README content. No metrics invented. Al
 **Resolved:** All 14 graphics-design images have been supplied and integrated.
 
 **Still needed:**
+
 1. **Project screenshots** for 4 new projects — capture from repositories and place in `public/projects/`, then update `lib/corporate.ts`
 2. **Visual QA** — run `npm run dev` and inspect desktop/tablet/mobile
 
@@ -195,16 +200,16 @@ All descriptions verified against actual README content. No metrics invented. Al
 
 ## 11. Release Readiness
 
-| Gate | Status |
-|------|--------|
-| Typecheck | ✅ Pass |
-| Lint | ✅ Pass |
-| Build | ✅ Pass |
-| Existing functionality preserved | ✅ |
-| New project data verified against READMEs | ✅ |
-| Graphics binaries integrated | ✅ 14 images in `public/graphics/` |
-| Visual/screenshots verified | ⚠️ Manual review needed |
-| Production deployment | ❌ Not performed (per constraints) |
-| PR opened/merged | ❌ Not performed (per constraints — feature branch only) |
+| Gate                                      | Status                                                   |
+| ----------------------------------------- | -------------------------------------------------------- |
+| Typecheck                                 | ✅ Pass                                                  |
+| Lint                                      | ✅ Pass                                                  |
+| Build                                     | ✅ Pass                                                  |
+| Existing functionality preserved          | ✅                                                       |
+| New project data verified against READMEs | ✅                                                       |
+| Graphics binaries integrated              | ✅ 14 images in `public/graphics/`                       |
+| Visual/screenshots verified               | ⚠️ Manual review needed                                  |
+| Production deployment                     | ❌ Not performed (per constraints)                       |
+| PR opened/merged                          | ❌ Not performed (per constraints — feature branch only) |
 
 **Recommendation:** Implementation is complete and verified at the code level. All 14 graphics-design images from the Google Drive folder are integrated into the gallery. Once project screenshots are supplied and visual review is completed, the branch is ready for review and merge approval. No production deployment or PR merge should occur without owner authorization.

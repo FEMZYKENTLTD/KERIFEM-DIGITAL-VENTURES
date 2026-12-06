@@ -8,18 +8,19 @@
 
 ## 1. Headline
 
-| Area | State | Blocker? |
-|------|-------|----------|
-| Public website | Operational — 26 public routes HTTP 200, desktop+mobile, reduced-motion | No |
-| Admin sign-in / route protection | Operational — all `/admin/*` URLs redirect to sign-in | No |
-| GrowthOS lifecycle (prospects, tasks, pipeline, proposals, projects, analytics) | **Partially impaired** — prospect CRUD works; 13 lifecycle tables render **silently empty** under the owner JWT (000004 not applied); task status changes to `in_progress`/`cancelled` fail with `notice=failed` (000002 not applied) | **Yes** |
-| GrowthOS notifications & documents | **Unavailable** — tables + bucket not present remotely (000002/000003 not applied) | **Yes** |
-| `growth_activity` audit writes | **Silently failing** — app-level inserts (task_assigned, document_uploaded, document_deleted, 8 crm_* events) refused by missing INSERT policy + CHECK-constraint gaps; swallowed by try/catch | **Yes (data-integrity)** |
-| Backup / DR | **Not ready** — zero off-site bytes; `growth_backup_runs` ledger (000005) not applied; destination not provisioned; cron suspended | **Yes** |
-| CI / tests | Green locally: `test:backup` 6/6 PASS; prior CI run 46752523904 success; mocked e2e 111/111 | No |
-| PR #36 (repo-quality/docs PR) | Open/unmerged on GitHub; **not present in this local tree** (local tree is at `a707f8f`); merging = push to `main` = automatic production build + promotion (no ignore mechanism) | Decision pending |
+| Area                                                                            | State                                                                                                                                                                                                                                 | Blocker?                 |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| Public website                                                                  | Operational — 26 public routes HTTP 200, desktop+mobile, reduced-motion                                                                                                                                                               | No                       |
+| Admin sign-in / route protection                                                | Operational — all `/admin/*` URLs redirect to sign-in                                                                                                                                                                                 | No                       |
+| GrowthOS lifecycle (prospects, tasks, pipeline, proposals, projects, analytics) | **Partially impaired** — prospect CRUD works; 13 lifecycle tables render **silently empty** under the owner JWT (000004 not applied); task status changes to `in_progress`/`cancelled` fail with `notice=failed` (000002 not applied) | **Yes**                  |
+| GrowthOS notifications & documents                                              | **Unavailable** — tables + bucket not present remotely (000002/000003 not applied)                                                                                                                                                    | **Yes**                  |
+| `growth_activity` audit writes                                                  | **Silently failing** — app-level inserts (task*assigned, document_uploaded, document_deleted, 8 crm*\* events) refused by missing INSERT policy + CHECK-constraint gaps; swallowed by try/catch                                       | **Yes (data-integrity)** |
+| Backup / DR                                                                     | **Not ready** — zero off-site bytes; `growth_backup_runs` ledger (000005) not applied; destination not provisioned; cron suspended                                                                                                    | **Yes**                  |
+| CI / tests                                                                      | Green locally: `test:backup` 6/6 PASS; prior CI run 46752523904 success; mocked e2e 111/111                                                                                                                                           | No                       |
+| PR #36 (repo-quality/docs PR)                                                   | Open/unmerged on GitHub; **not present in this local tree** (local tree is at `a707f8f`); merging = push to `main` = automatic production build + promotion (no ignore mechanism)                                                     | Decision pending         |
 
 **Most important outstanding blockers (in order):**
+
 1. Owner decision on migrations 000001–000005 (none approved → GrowthOS stays impaired).
 2. `growth_activity` RLS INSERT gap (decision F) — silent audit-data loss.
 3. Backup destination provisioning + first verified off-site backup (G1–G5).
@@ -41,27 +42,27 @@
 
 ## 3. What is impaired / unavailable (verified)
 
-| Feature | Gap | Required migration | Evidence |
-|---------|-----|-------------------|----------|
-| Lifecycle screens (pipeline, proposals, projects, retention, onboarding) | 13 tables have RLS + **zero policies** → owner JWT sees 0 rows silently | 000004 | `[PROD-RO] migration-review §7.4` + `[SRC] 000004.sql` |
-| Task status `in_progress`/`cancelled` + `closed_at`/`assignee`/`priority` | `growth_tasks` remotely = 8 base columns, status check `(open,done)` only | 000002 | `[SRC] task-actions.ts` + `[PROD-RO] remote schema` |
-| Notifications inbox / unread badge / due-overdue sweep | `growth_notifications` / `_task_assignments` / `_notification_preferences` absent | 000002 | `[SRC] lib/growth-notifications.ts` |
-| Document upload/download/soft-delete + audit events | `growth_documents` / `growth_document_events` absent; bucket absent | 000003 | `[SRC] document-actions.ts` + `[PROD-RO] storage.buckets = 0 rows` |
-| Backup run ledger on `/admin/backup` | `growth_backup_runs` absent | 000005 | `[SRC] 000005.sql` |
-| Attribution view least-privilege | Wide PUBLIC/anon/authenticated grants persist | 000001 | `[PROD-RO] migration-review §2.5` |
+| Feature                                                                   | Gap                                                                               | Required migration | Evidence                                                           |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------ |
+| Lifecycle screens (pipeline, proposals, projects, retention, onboarding)  | 13 tables have RLS + **zero policies** → owner JWT sees 0 rows silently           | 000004             | `[PROD-RO] migration-review §7.4` + `[SRC] 000004.sql`             |
+| Task status `in_progress`/`cancelled` + `closed_at`/`assignee`/`priority` | `growth_tasks` remotely = 8 base columns, status check `(open,done)` only         | 000002             | `[SRC] task-actions.ts` + `[PROD-RO] remote schema`                |
+| Notifications inbox / unread badge / due-overdue sweep                    | `growth_notifications` / `_task_assignments` / `_notification_preferences` absent | 000002             | `[SRC] lib/growth-notifications.ts`                                |
+| Document upload/download/soft-delete + audit events                       | `growth_documents` / `growth_document_events` absent; bucket absent               | 000003             | `[SRC] document-actions.ts` + `[PROD-RO] storage.buckets = 0 rows` |
+| Backup run ledger on `/admin/backup`                                      | `growth_backup_runs` absent                                                       | 000005             | `[SRC] 000005.sql`                                                 |
+| Attribution view least-privilege                                          | Wide PUBLIC/anon/authenticated grants persist                                     | 000001             | `[PROD-RO] migration-review §2.5`                                  |
 
 ---
 
 ## 4. Evidence key
 
-| Label | Meaning |
-|-------|---------|
-| `[PROD-RO]` | Verified through production read-only inspection (Supabase connector, project `enhvqlqsuulfjyvmqxxv`) |
-| `[SRC]` | Verified through source-code inspection (repo working tree) |
-| `[LOCAL]` | Verified through local execution or tests (this sandbox) |
-| `[PREVIEW]` | Verified through preview deployment |
-| `[INFERRED]` | Inferred but not directly tested |
-| `[NOT-VERIFIED]` | Not yet verified |
+| Label            | Meaning                                                                                               |
+| ---------------- | ----------------------------------------------------------------------------------------------------- |
+| `[PROD-RO]`      | Verified through production read-only inspection (Supabase connector, project `enhvqlqsuulfjyvmqxxv`) |
+| `[SRC]`          | Verified through source-code inspection (repo working tree)                                           |
+| `[LOCAL]`        | Verified through local execution or tests (this sandbox)                                              |
+| `[PREVIEW]`      | Verified through preview deployment                                                                   |
+| `[INFERRED]`     | Inferred but not directly tested                                                                      |
+| `[NOT-VERIFIED]` | Not yet verified                                                                                      |
 
 ---
 

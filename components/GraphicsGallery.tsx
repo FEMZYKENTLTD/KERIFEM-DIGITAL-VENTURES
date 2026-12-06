@@ -2,14 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
-import {
-  ArrowLeft,
-  ArrowRight,
-  ChevronLeft,
-  ChevronRight,
-  Maximize,
-  X,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Maximize, X } from 'lucide-react';
 
 import type { GraphicDesignGalleryProps } from '@/lib/graphics-gallery';
 
@@ -87,30 +80,30 @@ export function GraphicsGallery({
   }, [items.length, scrollSpeed, hovered, focused, isDragging, reducedMotion]);
 
   // --- Manual navigation ---------------------------------------------------
-  const scrollByItems = useCallback((offset: number) => {
-    const track = trackRef.current;
-    if (!track) return;
-    const trackWidth = track.clientWidth;
-    const itemCount = items.length;
-    if (itemCount === 0 || trackWidth === 0) return;
-    const scrollAmount = Math.max(80, trackWidth * 0.34);
-    track.scrollBy({ left: offset * scrollAmount, behavior: 'smooth' });
-  }, [items.length]);
+  const scrollByItems = useCallback(
+    (offset: number) => {
+      const track = trackRef.current;
+      if (!track) return;
+      const trackWidth = track.clientWidth;
+      const itemCount = items.length;
+      if (itemCount === 0 || trackWidth === 0) return;
+      const scrollAmount = Math.max(80, trackWidth * 0.34);
+      track.scrollBy({ left: offset * scrollAmount, behavior: 'smooth' });
+    },
+    [items.length],
+  );
 
   const previous = useCallback(() => scrollByItems(-1), [scrollByItems]);
   const next = useCallback(() => scrollByItems(1), [scrollByItems]);
 
   // --- Drag / swipe --------------------------------------------------------
-  const onMouseDown = useCallback(
-    (e: React.MouseEvent) => {
-      const track = trackRef.current;
-      if (!track) return;
-      setIsDragging(true);
-      setStartX(e.clientX);
-      setStartScrollLeft(track.scrollLeft);
-    },
-    [],
-  );
+  const onMouseDown = useCallback((e: React.MouseEvent) => {
+    const track = trackRef.current;
+    if (!track) return;
+    setIsDragging(true);
+    setStartX(e.clientX);
+    setStartScrollLeft(track.scrollLeft);
+  }, []);
 
   const onMouseMove = useCallback(
     (e: MouseEvent) => {
@@ -137,16 +130,13 @@ export function GraphicsGallery({
     };
   }, [onMouseMove, onMouseUp]);
 
-  const onTouchStart = useCallback(
-    (e: React.TouchEvent) => {
-      const track = trackRef.current;
-      if (!track) return;
-      setIsDragging(true);
-      setStartX(e.touches[0].clientX);
-      setStartScrollLeft(track.scrollLeft);
-    },
-    [],
-  );
+  const onTouchStart = useCallback((e: React.TouchEvent) => {
+    const track = trackRef.current;
+    if (!track) return;
+    setIsDragging(true);
+    setStartX(e.touches[0].clientX);
+    setStartScrollLeft(track.scrollLeft);
+  }, []);
 
   const onTouchMove = useCallback(
     (e: React.TouchEvent) => {
@@ -203,7 +193,7 @@ export function GraphicsGallery({
   useEffect(() => {
     if (!isLightboxOpen) return;
     const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = prev;
     };
@@ -269,14 +259,10 @@ export function GraphicsGallery({
               onTouchEnd={onTouchEnd}
               role="list"
             >
-              {scrollItems.map((item: typeof items[number], index: number) => {
+              {scrollItems.map((item: (typeof items)[number], index: number) => {
                 const isDuplicate = index >= items.length;
-                const resolvedItem = isDuplicate
-                  ? items[index - items.length]
-                  : item;
-                const resolvedIndex = isDuplicate
-                  ? index - items.length
-                  : index;
+                const resolvedItem = isDuplicate ? items[index - items.length] : item;
+                const resolvedIndex = isDuplicate ? index - items.length : index;
                 return (
                   <li
                     key={`${resolvedItem.id}-${index}`}
@@ -285,9 +271,7 @@ export function GraphicsGallery({
                   >
                     <button
                       aria-label={`View ${resolvedItem.title}`}
-                      aria-pressed={
-                        isLightboxOpen && lightboxIndex === resolvedIndex
-                      }
+                      aria-pressed={isLightboxOpen && lightboxIndex === resolvedIndex}
                       className="graphics-card"
                       onClick={() => openLightbox(resolvedIndex)}
                       onFocus={() => setFocused(true)}
@@ -423,9 +407,9 @@ export function GraphicsGallery({
             </button>
 
             <p className="graphics-lightbox-caption">
-              {currentItem.title}{' · '}
-              {currentItem.category.charAt(0).toUpperCase() +
-                currentItem.category.slice(1)}
+              {currentItem.title}
+              {' · '}
+              {currentItem.category.charAt(0).toUpperCase() + currentItem.category.slice(1)}
             </p>
             <p className="graphics-lightbox-counter">
               {lightboxIndex + 1} of {items.length}

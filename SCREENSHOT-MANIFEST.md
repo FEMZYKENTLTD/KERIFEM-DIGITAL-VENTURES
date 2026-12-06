@@ -8,13 +8,13 @@
 
 ## Existing Projects — Real Screenshots (from `public/projects/`)
 
-| Project | Screenshot Files | Source Repository | Caption |
-|---------|-----------------|-------------------|---------|
-| Knowledge Land CBT Suite | klc-splash.png, klc-1..5.webp | klc-exam-portal | Startup screen, question importer, exam manager, grading scale, practice exam, student interface |
-| FEMZYK Fleet & Transport | fleet-1.webp, fleet-2.webp | FEMZYK-Enterprise-Fleet-and-Transport-Management-System | Dashboard, reporting workspace |
-| Contact Book Pro | contacts-1.webp, contacts-2.webp | Contact_Book_Pro | New contact form, recycle bin |
-| Stock Analysis JavaFX | stock-1..5.webp | stock-analysis-javafx | Workspace, average, maximum, occurrence, cumulative sum |
-| ResumeRank | resumerank.webp | Resume-Screening-Classifier | Document screening dashboard |
+| Project                  | Screenshot Files                 | Source Repository                                       | Caption                                                                                          |
+| ------------------------ | -------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Knowledge Land CBT Suite | klc-splash.png, klc-1..5.webp    | klc-exam-portal                                         | Startup screen, question importer, exam manager, grading scale, practice exam, student interface |
+| FEMZYK Fleet & Transport | fleet-1.webp, fleet-2.webp       | FEMZYK-Enterprise-Fleet-and-Transport-Management-System | Dashboard, reporting workspace                                                                   |
+| Contact Book Pro         | contacts-1.webp, contacts-2.webp | Contact_Book_Pro                                        | New contact form, recycle bin                                                                    |
+| Stock Analysis JavaFX    | stock-1..5.webp                  | stock-analysis-javafx                                   | Workspace, average, maximum, occurrence, cumulative sum                                          |
+| ResumeRank               | resumerank.webp                  | Resume-Screening-Classifier                             | Document screening dashboard                                                                     |
 
 **Evidence:** `public/projects/README.txt` documents each screenshot's source repository and original file path.
 
@@ -22,19 +22,21 @@
 
 ## Newly Added Projects — Placeholder SVGs Only
 
-| Project | Placeholder File | Real Screenshot Needed? | Repository |
-|---------|-----------------|------------------------|------------|
-| FEMZYK E-Commerce System | `femzyk-ecommerce-placeholder.svg` | ✅ Yes | https://github.com/FEMZYKENTLTD/FEMZYK-ECommerceSystem |
-| Airline & WhatsApp AI Bot | `airline-whatsapp-bot-placeholder.svg` | ✅ Yes | https://github.com/FEMZYKENTLTD/AIRLINE-SCRAPING-WHATSAPP-BOT |
-| FEMZYK Chat Application | `femzyk-chat-placeholder.svg` | ✅ Yes | https://github.com/FEMZYKENTLTD/FEMZYK-ChatApplication |
-| FEMZYK MARKET | `femzyk-market-placeholder.svg` | ✅ Yes | https://github.com/FEMZYKENTLTD/FeMzYK-MARKET |
+| Project                   | Placeholder File                       | Real Screenshot Needed? | Repository                                                    |
+| ------------------------- | -------------------------------------- | ----------------------- | ------------------------------------------------------------- |
+| FEMZYK E-Commerce System  | `femzyk-ecommerce-placeholder.svg`     | ✅ Yes                  | https://github.com/FEMZYKENTLTD/FEMZYK-ECommerceSystem        |
+| Airline & WhatsApp AI Bot | `airline-whatsapp-bot-placeholder.svg` | ✅ Yes                  | https://github.com/FEMZYKENTLTD/AIRLINE-SCRAPING-WHATSAPP-BOT |
+| FEMZYK Chat Application   | `femzyk-chat-placeholder.svg`          | ✅ Yes                  | https://github.com/FEMZYKENTLTD/FEMZYK-ChatApplication        |
+| FEMZYK MARKET             | `femzyk-market-placeholder.svg`        | ✅ Yes                  | https://github.com/FEMZYKENTLTD/FeMzYK-MARKET                 |
 
 ---
 
 ## Screenshot Recommendations for New Projects
 
 ### 1. FEMZYK E-Commerce System (Java/JavaFX)
+
 **Suggested captures:**
+
 - Main product catalog window
 - Shopping cart view
 - Order placement dialog
@@ -43,7 +45,9 @@
 **Where to find:** Check `FEMZYK-ECommerceSystem` repo for `docs/screenshots/` or `assets/` directories. If none exist, capture from a local build.
 
 ### 2. Airline & WhatsApp AI Bot (.NET 8)
+
 **Suggested captures:**
+
 - WhatsApp/Telegram chat interface
 - Flight search results
 - Admin API dashboard
@@ -52,7 +56,9 @@
 **Where to find:** Check `AIRLINE-SCRAPING-WHATSAPP-BOT` repo for `docs/screenshots/` or `assets/` directories. If none exist, capture from a local build or deployment.
 
 ### 3. FEMZYK Chat Application (Java Sockets)
+
 **Suggested captures:**
+
 - Chat server console
 - Client chat window
 - Multiple concurrent clients
@@ -61,7 +67,9 @@
 **Where to find:** Check `FEMZYK-ChatApplication` repo for `docs/screenshots/` or `assets/` directories.
 
 ### 4. FEMZYK MARKET (Next.js 15)
+
 **Suggested captures:**
+
 - Storefront homepage
 - Customer account page
 - Admin console

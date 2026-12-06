@@ -11,6 +11,7 @@
 **Finding:** `growth_activity` grants `authenticated` only SELECT, with a single policy `growth_activity_owner` (SELECT, `growth_is_owner()`). There is **no INSERT privilege and no INSERT policy** for any client role. `[PROD-RO: connector pg_policies query — 1 row only]`
 
 **Evidence:**
+
 - Connector `pg_policies` on `growth_activity`: `policyname=growth_activity_owner, cmd=SELECT, qual=growth_is_owner(), with_check=NULL` — exactly one row. `[PROD-RO]`
 - Foundation migration `20261123000000_growthos_foundation.sql`: `revoke all ... from public, anon, authenticated; grant select on public.growth_activity to authenticated;` — no INSERT grant ever. `[SRC]`
 - App-level writers (`logActivity`) in `task-actions.ts`, `document-actions.ts`, `crm-actions.ts` insert to `growth_activity` inside try/catch that swallows all errors. `[SRC]`
@@ -93,14 +94,14 @@
 
 ## Summary register
 
-| ID | Severity | Finding | Evidence | Owner decision |
-|----|----------|---------|----------|----------------|
-| J-01 | High | `growth_activity` no INSERT policy → silent audit loss | `[PROD-RO]` + `[SRC]` | F (000006) |
-| J-02 | High | `crm_*` events fail CHECK constraint → silent loss | `[SRC]` | F (000006) |
-| J-03 | Medium | 13 lifecycle tables zero policies → silent-empty | `[PROD-RO]` + `[SRC]` | C (000004) |
-| J-04 | Low | Attribution view wide grants | `[PROD-RO]` + `[SRC]` | C (000001) |
-| J-05 | Medium | `service_role` broad privileges | `[SRC]` | Optional follow-up |
-| J-06 | Info | Auth/session posture sound | `[SRC]` | — |
-| J-07 | Info | Document storage design sound (bucket absent) | `[SRC]` + `[PROD-RO]` | B (000003) |
-| J-08 | Low | `growth_touch_prospect` not secdef | `[SRC]` | Review |
-| J-09 | Info | Staged manager access not connected | `[SRC]` | — |
+| ID   | Severity | Finding                                                | Evidence              | Owner decision     |
+| ---- | -------- | ------------------------------------------------------ | --------------------- | ------------------ |
+| J-01 | High     | `growth_activity` no INSERT policy → silent audit loss | `[PROD-RO]` + `[SRC]` | F (000006)         |
+| J-02 | High     | `crm_*` events fail CHECK constraint → silent loss     | `[SRC]`               | F (000006)         |
+| J-03 | Medium   | 13 lifecycle tables zero policies → silent-empty       | `[PROD-RO]` + `[SRC]` | C (000004)         |
+| J-04 | Low      | Attribution view wide grants                           | `[PROD-RO]` + `[SRC]` | C (000001)         |
+| J-05 | Medium   | `service_role` broad privileges                        | `[SRC]`               | Optional follow-up |
+| J-06 | Info     | Auth/session posture sound                             | `[SRC]`               | —                  |
+| J-07 | Info     | Document storage design sound (bucket absent)          | `[SRC]` + `[PROD-RO]` | B (000003)         |
+| J-08 | Low      | `growth_touch_prospect` not secdef                     | `[SRC]`               | Review             |
+| J-09 | Info     | Staged manager access not connected                    | `[SRC]`               | —                  |

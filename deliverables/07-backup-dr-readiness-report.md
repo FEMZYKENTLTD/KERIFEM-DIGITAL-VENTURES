@@ -8,40 +8,40 @@
 
 ## 1. What is implemented vs simulated vs stub
 
-| Capability | State | Evidence |
-|------------|-------|----------|
-| Encryption (AES-256-GCM, 12-byte IV, 16-byte tag, `KERIFEMBK1` framing) | **Implemented + unit-tested** | `[LOCAL] crypto.test.mjs PASS`; `scripts/backup/lib/crypto.mjs` |
-| SHA-256 integrity (sidecar `.sha256`; authenticity = GCM) | **Implemented + unit-tested** | `[LOCAL] manifest.test.mjs PASS` |
-| Manifest provenance | **Implemented + unit-tested** | `[LOCAL] provenance.test.mjs PASS` |
-| Destination safety gate F9 (fail-closed: repo alias, PAT shape, private check, unauthenticated asset fetch → revoked) | **Implemented + unit-tested (mocked, 8 scenarios)** | `[LOCAL] github-releases.test.mjs PASS`; `scripts/backup/lib/destinations.mjs` `assertBackupRepoSafe()` |
-| pg_dump / pg_restore (`--exclude-schema=auth`, tar-member confinement, `--no-same-owner`, `--single-transaction`, restore refuses production ref / non-empty target) | **Implemented** (not executed against production) | `[SRC] backup.mjs, restore.mjs` |
-| Retention (daily 7 / weekly 4 / monthly 12; F4 no-known-verified ⇒ deletes refused) | **Implemented + unit-tested** | `[LOCAL] retention.test.mjs PASS` |
-| `growth_backup_runs` ledger (migration 000005) | **NOT applied** — table absent remotely | `[PROD-RO: storage/table absent] [SRC: 000005.sql]` |
-| `/admin/backup` dashboard (3-state done/pending/unknown) | **Implemented** — degrades honestly when ledger absent | `[SRC] app/admin/backup/*` |
-| Local PG16 end-to-end drill | **PASSED locally** (34/34 tables, row counts, unicode, RLS non-owner 0 rows, anon denied) | `[LOCAL: scripts/backup/test/local-pg-integration.sh — ALL STAGES PASSED]` — **local only, not off-site, not Supabase, not production** |
+| Capability                                                                                                                                                           | State                                                                                     | Evidence                                                                                                                                |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Encryption (AES-256-GCM, 12-byte IV, 16-byte tag, `KERIFEMBK1` framing)                                                                                              | **Implemented + unit-tested**                                                             | `[LOCAL] crypto.test.mjs PASS`; `scripts/backup/lib/crypto.mjs`                                                                         |
+| SHA-256 integrity (sidecar `.sha256`; authenticity = GCM)                                                                                                            | **Implemented + unit-tested**                                                             | `[LOCAL] manifest.test.mjs PASS`                                                                                                        |
+| Manifest provenance                                                                                                                                                  | **Implemented + unit-tested**                                                             | `[LOCAL] provenance.test.mjs PASS`                                                                                                      |
+| Destination safety gate F9 (fail-closed: repo alias, PAT shape, private check, unauthenticated asset fetch → revoked)                                                | **Implemented + unit-tested (mocked, 8 scenarios)**                                       | `[LOCAL] github-releases.test.mjs PASS`; `scripts/backup/lib/destinations.mjs` `assertBackupRepoSafe()`                                 |
+| pg_dump / pg_restore (`--exclude-schema=auth`, tar-member confinement, `--no-same-owner`, `--single-transaction`, restore refuses production ref / non-empty target) | **Implemented** (not executed against production)                                         | `[SRC] backup.mjs, restore.mjs`                                                                                                         |
+| Retention (daily 7 / weekly 4 / monthly 12; F4 no-known-verified ⇒ deletes refused)                                                                                  | **Implemented + unit-tested**                                                             | `[LOCAL] retention.test.mjs PASS`                                                                                                       |
+| `growth_backup_runs` ledger (migration 000005)                                                                                                                       | **NOT applied** — table absent remotely                                                   | `[PROD-RO: storage/table absent] [SRC: 000005.sql]`                                                                                     |
+| `/admin/backup` dashboard (3-state done/pending/unknown)                                                                                                             | **Implemented** — degrades honestly when ledger absent                                    | `[SRC] app/admin/backup/*`                                                                                                              |
+| Local PG16 end-to-end drill                                                                                                                                          | **PASSED locally** (34/34 tables, row counts, unicode, RLS non-owner 0 rows, anon denied) | `[LOCAL: scripts/backup/test/local-pg-integration.sh — ALL STAGES PASSED]` — **local only, not off-site, not Supabase, not production** |
 
 ---
 
 ## 2. What is NOT proven / not done
 
-| Item | Status | Evidence |
-|------|--------|----------|
-| Any off-site backup (GitHub Releases, B2, R2) | **Zero bytes** | `[NOT-VERIFIED]`; security-review §3 |
-| Disposable-Supabase restore drill | **Not authorised / not run** | `[NOT-VERIFIED]`; branching → HTTP 402 entitlement_required |
-| Real production backup | **None executed** | Standing constraint |
-| Production restore drill | **None performed** | Standing constraint |
-| Encryption key in owner's password manager; PAT expiry calendar | **Not done** | `[NOT-VERIFIED]` owner action |
-| Daily cron re-enabled | **Suspended** | `[SRC] backup.yml no schedule` |
+| Item                                                            | Status                       | Evidence                                                    |
+| --------------------------------------------------------------- | ---------------------------- | ----------------------------------------------------------- |
+| Any off-site backup (GitHub Releases, B2, R2)                   | **Zero bytes**               | `[NOT-VERIFIED]`; security-review §3                        |
+| Disposable-Supabase restore drill                               | **Not authorised / not run** | `[NOT-VERIFIED]`; branching → HTTP 402 entitlement_required |
+| Real production backup                                          | **None executed**            | Standing constraint                                         |
+| Production restore drill                                        | **None performed**           | Standing constraint                                         |
+| Encryption key in owner's password manager; PAT expiry calendar | **Not done**                 | `[NOT-VERIFIED]` owner action                               |
+| Daily cron re-enabled                                           | **Suspended**                | `[SRC] backup.yml no schedule`                              |
 
 ---
 
 ## 3. Destination readiness
 
-| Destination | Ready? | Notes |
-|-------------|--------|-------|
-| Local (PG16 fixture) | **Tested** | `[LOCAL]` drill passed |
+| Destination                                  | Ready?                        | Notes                                                                                                                                                          |
+| -------------------------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Local (PG16 fixture)                         | **Tested**                    | `[LOCAL]` drill passed                                                                                                                                         |
 | GitHub Releases (new dedicated PRIVATE repo) | **Selected, not provisioned** | Owner must create repo + fine-grained PAT (Contents: read+write, this repo only, ≤90 d) + set secrets + incognito check. `[NOT-VERIFIED — no repo exists yet]` |
-| B2 / R2 | **Reviewed, not selected** | `[SRC] docs/backup-destinations-2026-12-01.md` — readiness assessed, not provisioned |
+| B2 / R2                                      | **Reviewed, not selected**    | `[SRC] docs/backup-destinations-2026-12-01.md` — readiness assessed, not provisioned                                                                           |
 
 GitHub Releases is the intended primary (subject to F9 gate). No credentials requested/handled by assistant. `[CONSTRAINT]`
 

@@ -483,7 +483,6 @@ export const GRAPHICS_GALLERY_ITEMS: GraphicDesignItem[] = [
     width: 2048,
     height: 1152,
   },
-
 ];
 
 /**

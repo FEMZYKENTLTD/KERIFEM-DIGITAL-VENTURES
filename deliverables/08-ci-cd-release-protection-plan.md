@@ -8,13 +8,13 @@
 
 ## 1. Vercel deployment-trigger findings (verified)
 
-| Question | Finding | Evidence |
-|----------|---------|----------|
-| `vercel.json` present? | **No** | `[SRC: grep repo — no vercel.json]` |
-| `.vercelignore` present? | **No** | `[SRC]` |
-| `ignoreCommand` / `commandForIgnoringBuildStep` anywhere? | **No** | `[SRC: repo + package.json grep]` |
-| `commandForIgnoringBuildStep` on observed production deployments? | **`null` on every recent production deployment** (`4117046`, `aa2f2e9`, earlier) | `[PROD-RO: vercel connector deployment metadata]` |
-| Consequence of merging to `main`? | **Push to `main` = automatic production build + promotion**; not ignored, not build-skipped | `[PROD-RO + SRC]` |
+| Question                                                          | Finding                                                                                     | Evidence                                          |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `vercel.json` present?                                            | **No**                                                                                      | `[SRC: grep repo — no vercel.json]`               |
+| `.vercelignore` present?                                          | **No**                                                                                      | `[SRC]`                                           |
+| `ignoreCommand` / `commandForIgnoringBuildStep` anywhere?         | **No**                                                                                      | `[SRC: repo + package.json grep]`                 |
+| `commandForIgnoringBuildStep` on observed production deployments? | **`null` on every recent production deployment** (`4117046`, `aa2f2e9`, earlier)            | `[PROD-RO: vercel connector deployment metadata]` |
+| Consequence of merging to `main`?                                 | **Push to `main` = automatic production build + promotion**; not ignored, not build-skipped | `[PROD-RO + SRC]`                                 |
 
 **PR #36 implications:** PR #36 itself adds **no runtime surface** (docs/guide rewrite). Merging it = push to `main` = automatic production no-op rebuild + promotion. It would rebuild identical output. It must stay **open and unmerged** until the owner accepts that consequence (decision H).
 
@@ -22,13 +22,13 @@
 
 ## 2. Available release-protection controls (evaluated, not applied)
 
-| Control | Applicability | Limitation |
-|---------|---------------|------------|
-| Vercel ignored-build (`ignoreCommand` in `vercel.json` or `commandForIgnoringBuildStep` project setting) | Would skip builds for doc-only changes | Not present; adding `vercel.json` = project-settings change (out of scope this assignment) |
-| Vercel branch protection / deploy approvals | Can require approval before production promotion | Vercel project setting — out of scope; requires owner action in Vercel dashboard |
-| GitHub branch protection (require PR review, status checks, restrict merges) | Can block direct pushes to `main`; require PR checks green | Repo setting — out of scope; requires owner action in GitHub |
-| GitHub `verify.yml` CI gate | `quality` job + `test:backup` blocking; green in CI 46752523904 | CI green ≠ production-safe (migrations not applied) |
-| `backup.yml` `workflow_dispatch` only (cron suspended) | Prevents scheduled backup runs | Already in place (`df5fee8`) |
+| Control                                                                                                  | Applicability                                                   | Limitation                                                                                 |
+| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Vercel ignored-build (`ignoreCommand` in `vercel.json` or `commandForIgnoringBuildStep` project setting) | Would skip builds for doc-only changes                          | Not present; adding `vercel.json` = project-settings change (out of scope this assignment) |
+| Vercel branch protection / deploy approvals                                                              | Can require approval before production promotion                | Vercel project setting — out of scope; requires owner action in Vercel dashboard           |
+| GitHub branch protection (require PR review, status checks, restrict merges)                             | Can block direct pushes to `main`; require PR checks green      | Repo setting — out of scope; requires owner action in GitHub                               |
+| GitHub `verify.yml` CI gate                                                                              | `quality` job + `test:backup` blocking; green in CI 46752523904 | CI green ≠ production-safe (migrations not applied)                                        |
+| `backup.yml` `workflow_dispatch` only (cron suspended)                                                   | Prevents scheduled backup runs                                  | Already in place (`df5fee8`)                                                               |
 
 ---
 

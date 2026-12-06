@@ -3627,7 +3627,9 @@ body::after {
   border-radius: 10px;
   overflow: hidden;
   background: #0c0c0c;
-  transition: border-color 0.2s ease, transform 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    transform 0.2s ease;
 }
 
 .graphics-card:focus-visible .graphics-frame,
@@ -3664,7 +3666,11 @@ body::after {
   position: absolute;
   inset: auto 12px 12px;
   margin: 0;
-  font: 600 11px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace;
+  font:
+    600 11px/1.4 ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: #f4f1ed;
@@ -3690,7 +3696,10 @@ body::after {
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease,
+    transform 0.2s ease;
   outline: none;
   z-index: 4;
   padding: 0;
@@ -3799,7 +3808,11 @@ body::after {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font: 600 11px/1.4 ui-monospace, SFMono-Regular, Consolas, monospace;
+  font:
+    600 11px/1.4 ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--brand-gold, #d4af37);
@@ -3832,7 +3845,9 @@ body::after {
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: border-color 0.2s ease, background 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease;
   outline: none;
   z-index: 5;
   padding: 0;
@@ -3863,7 +3878,9 @@ body::after {
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: border-color 0.2s ease, background 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease;
   outline: none;
   padding: 0;
   z-index: 4;
@@ -3897,7 +3914,11 @@ body::after {
 .graphics-lightbox-caption {
   grid-column: 2;
   margin: 0;
-  font: 600 13px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+  font:
+    600 13px/1.5 ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: #e0bf72;
