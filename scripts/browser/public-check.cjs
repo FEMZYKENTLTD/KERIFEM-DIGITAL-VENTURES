@@ -19,6 +19,14 @@ if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base))
   const record = (name, ok, detail = '') =>
     results.push({ name, status: ok ? 'PASS' : 'FAIL', detail });
   const slugs = ['software', 'web', 'ai', 'automation', 'design', 'writing', 'training'];
+  async function protect(context) {
+    await context.route('**/*', (route) => {
+      const req = route.request();
+      if (new URL(req.url()).origin !== base) return route.abort();
+      if (!['GET', 'HEAD'].includes(req.method())) return route.fulfill({ status: 204, body: '' });
+      return route.continue();
+    });
+  }
   for (const [name, width, height] of [
     ['desktop', 1440, 900],
     ['tablet', 768, 1024],
@@ -31,6 +39,7 @@ if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base))
       reducedMotion: 'reduce',
       hasTouch: name === 'mobile',
     });
+    await protect(context);
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -40,6 +49,9 @@ if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base))
       '/services',
       '/contact',
       ...slugs.map((s) => `/services/${s}`),
+      ...['knowledge-land-cbt', 'femzyk-fleet', 'resumerank', 'contact-book-pro'].map(
+        (s) => `/portfolio/${s}`,
+      ),
       '/portfolio',
     ];
     for (const route of routes) {
@@ -116,6 +128,7 @@ if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base))
     viewport: { width: 1280, height: 800 },
     reducedMotion: 'no-preference',
   });
+  await protect(page.context());
   await page.goto(base + '/portfolio', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(2500);
   const vp = page.locator('.graphics-viewport');

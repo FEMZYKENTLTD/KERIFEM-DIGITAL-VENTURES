@@ -13,3 +13,11 @@ Reproduction: provision Playwright Core and Sparticuz Chromium externally, and r
 ## Contact flow continuation
 
 **PARTIALLY VERIFIED:** `scripts/browser/contact-check.cjs` ran Chromium 138.0.7204.0 at 1280×900 against the local production build. Invalid fields displayed an error and focused the first invalid field without a request; a populated hidden honeypot prevented submission; an intercepted synthetic 503 retained input and displayed the unconfigured message; an intercepted synthetic success navigated to the receipt. All non-GET requests were intercepted, external origins blocked, and only synthetic data was used. No real enquiry or provider was contacted. The test does not verify server-side honeypot behavior in a browser, provider failures, all viewports or assistive technology.
+
+## Additional route coverage
+
+The public Chromium script now intercepts all non-GET requests and blocks external origins. A new three-viewport run visited the four project routes `knowledge-land-cbt`, `femzyk-fleet`, `resumerank` and `contact-book-pro` in addition to the prior routes; each returned 200 without page-wide horizontal overflow. Gallery and existing lightbox assertions passed; `public-results.json` contains individual results. HTTP status and overflow do not verify each project's functionality or all images. Touch/swipe, exhaustive console/network failures, external links and full accessibility remain unverified. The production build served only as a local test target.
+
+## Market product and empty cart
+
+In the local disposable Market clone at `2b07f4ebf87767b3c55077469a3686bac128aa12`, Chromium visited `/shop/all`, a seeded `/products/femzyk-lumora-candle-warmer` detail, `/cart` and `/checkout`. Each navigation returned HTTP 200; an empty cart caused checkout to display the empty-cart view. Captures: `market-products.png`, `market-cart.png`, and the earlier `market-listing.png`. The product detail image was resized and integrated into the portfolio. All browser non-GET requests were intercepted and external origins blocked. **Not tested:** cart mutation, checkout with items, payment, authentication or admin. Sample prices are test seed data, not a live offer or a completed purchase.

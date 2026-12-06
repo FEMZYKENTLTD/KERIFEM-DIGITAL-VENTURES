@@ -84,6 +84,9 @@ export const work: Project[] = [
     copy: 'A Next.js 15 storefront and operations app with customer accounts, guest checkout, admin console, support tickets, service-project workspaces and payment-provider adapters.',
     stack: 'Next.js 15 · TypeScript · Tailwind · SQLite',
     repo: `${github}FeMzYK-MARKET`,
-    shots: [['/projects/femzyk-market-storefront.webp', 'FEMZYK MARKET local storefront']],
+    shots: [
+      ['/projects/femzyk-market-storefront.webp', 'FEMZYK MARKET local storefront'],
+      ['/projects/femzyk-market-product.webp', 'FEMZYK MARKET sample product detail'],
+    ],
   },
 ];

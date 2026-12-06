@@ -57,6 +57,26 @@
       "detail": "HTTP 200; horizontal overflow 0px"
     },
     {
+      "name": "desktop /portfolio/knowledge-land-cbt",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /portfolio/femzyk-fleet",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /portfolio/resumerank",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /portfolio/contact-book-pro",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
       "name": "desktop /portfolio",
       "status": "PASS",
       "detail": "HTTP 200; horizontal overflow 0px"
@@ -148,6 +168,26 @@
     },
     {
       "name": "tablet /services/training",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /portfolio/knowledge-land-cbt",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /portfolio/femzyk-fleet",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /portfolio/resumerank",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /portfolio/contact-book-pro",
       "status": "PASS",
       "detail": "HTTP 200; horizontal overflow 0px"
     },
@@ -247,6 +287,26 @@
       "detail": "HTTP 200; horizontal overflow 0px"
     },
     {
+      "name": "mobile /portfolio/knowledge-land-cbt",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /portfolio/femzyk-fleet",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /portfolio/resumerank",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /portfolio/contact-book-pro",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
       "name": "mobile /portfolio",
       "status": "PASS",
       "detail": "HTTP 200; horizontal overflow 0px"
@@ -289,17 +349,17 @@
     {
       "name": "desktop autoplay",
       "status": "PASS",
-      "detail": "scrollLeft 0 → 9"
+      "detail": "scrollLeft 1 → 15"
     },
     {
       "name": "desktop hover pause",
       "status": "PASS",
-      "detail": "scrollLeft 10 → 10"
+      "detail": "scrollLeft 16 → 16"
     },
     {
       "name": "desktop hover resume",
       "status": "PASS",
-      "detail": "scrollLeft 10 → 19"
+      "detail": "scrollLeft 16 → 25"
     }
   ]
 }

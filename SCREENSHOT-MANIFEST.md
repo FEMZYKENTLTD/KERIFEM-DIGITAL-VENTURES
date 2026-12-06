@@ -90,3 +90,5 @@
 ### Local Market storefront capture (2026-12-06)
 
 `public/projects/femzyk-market-storefront.webp` is a Chromium capture of the actual local storefront at repository commit `2b07f4ebf87767b3c55077469a3686bac128aa12`. It was re-encoded as WebP, without metadata. The app used an isolated local SQLite database; no live payments or customer records were used. This image shows only the homepage, not evidence of checkout or admin functionality. The original placeholder remains in the repository.
+
+`public/projects/femzyk-market-product.webp` shows a real local product detail view using the Market application's sample data, not a real purchase or verification of cart/checkout. Captured at repository commit `2b07f4ebf87767b3c55077469a3686bac128aa12`, then resized to 1200px and re-encoded as WebP.
