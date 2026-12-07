@@ -53,27 +53,27 @@ jobs:
           ls /usr/lib/postgresql/*/bin/initdb
       # Browser, accessibility and performance checks against the real
       # production build. Run here so the gallery controls, image delivery and
-      # a11y assertions cannot silently rot between releases.
+      # a11y assertions cannot silently rot between releases. scripts/browser/
+      # launch.cjs accepts either a bundled BROWSER_MODULES tree or this
+      # ordinary Playwright install.
       - name: Install Chromium for browser checks
-        run: npx --yes playwright@1.49.1 install --with-deps chromium
-      - name: Browser + accessibility suite (107 checks)
+        run: |
+          npm i --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Browser, accessibility and performance suites
         run: |
           npm run start -- -p 3210 &
-          for i in $(seq 1 40); do
+          for i in $(seq 1 60); do
             curl -sf -o /dev/null http://127.0.0.1:3210/ && break
             sleep 2
           done
-          BROWSER_MODULES="$(npm root)/.." LOCAL_BASE_URL=http://127.0.0.1:3210 \
-            node scripts/browser/public-check.cjs
-      - name: Performance measurement (records real numbers, never fails on score)
-        run: |
-          npm run start -- -p 3210 &
-          for i in $(seq 1 40); do
-            curl -sf -o /dev/null http://127.0.0.1:3210/ && break
-            sleep 2
-          done
-          BROWSER_MODULES="$(npm root)/.." LOCAL_BASE_URL=http://127.0.0.1:3210 \
-            node scripts/browser/perf-check.cjs
+          curl -sf -o /dev/null http://127.0.0.1:3210/ || {
+            echo "production server never became ready on 3210" >&2
+            exit 1
+          }
+          LOCAL_BASE_URL=http://127.0.0.1:3210 node scripts/browser/public-check.cjs
+          LOCAL_BASE_URL=http://127.0.0.1:3210 node scripts/browser/perf-check.cjs
+          pkill -f 'next-server' || true
       - name: Upload performance and browser evidence
         if: always()
         uses: actions/upload-artifact@v4

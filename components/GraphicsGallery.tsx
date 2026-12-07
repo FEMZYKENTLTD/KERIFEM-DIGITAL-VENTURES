@@ -160,7 +160,18 @@ export function GraphicsGallery({
       running = false;
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     };
-  }, [items.length, scrollSpeed, hovered, isDragging, reducedMotion, lightboxIndex, paused]);
+    // `explicit` is read indirectly through `paused`; it is in the list so a
+    // change from 'auto' to 'playing' restarts the loop deterministically.
+  }, [
+    items.length,
+    scrollSpeed,
+    hovered,
+    isDragging,
+    reducedMotion,
+    lightboxIndex,
+    paused,
+    explicit,
+  ]);
 
   // --- Manual navigation ---------------------------------------------------
   const scrollByItems = useCallback(

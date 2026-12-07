@@ -8,13 +8,8 @@
  *
  *   LOCAL_BASE_URL=http://127.0.0.1:3200 BROWSER_MODULES=... node scripts/browser/perf-check.cjs
  */
-const path = require('node:path');
 const fs = require('node:fs');
-
-const modules = process.env.BROWSER_MODULES;
-if (!modules) throw new Error('Set BROWSER_MODULES to a directory containing playwright-core');
-const { chromium } = require(path.join(modules, 'playwright-core'));
-const executable = require(path.join(modules, '@sparticuz/chromium'));
+const { createLauncher } = require('./launch.cjs');
 
 const base = process.env.LOCAL_BASE_URL || 'http://127.0.0.1:3200';
 const ROUTES = ['/', '/portfolio', '/services/creative-canvas', '/contact'];
@@ -34,8 +29,8 @@ const PROFILES = {
 
 // The bundled single-process Chromium is fragile when several contexts are
 // created and torn down in sequence, so each measurement gets a fresh browser.
-const launch = async () =>
-  chromium.launch({ executablePath: await executable.executablePath(), args: executable.args });
+const { launch: launchBrowser } = createLauncher(process.env.BROWSER_MODULES);
+const launch = () => launchBrowser();
 
 (async () => {
   const results = [];
@@ -50,16 +45,34 @@ const launch = async () =>
         hasTouch: profileName === 'mobile',
       });
       const page = await context.newPage();
+      // Count bytes from body sizes, not just content-length: a gzip/br
+      // response or a chunked one reports no content-length, which previously
+      // made every stylesheet and script weigh 0 KB in the report.
       const transfers = new Map();
       page.on('response', async (res) => {
         try {
           const req = res.request();
           const type = req.resourceType();
           const headers = await res.allHeaders();
-          const len = Number(headers['content-length'] || 0);
-          transfers.set(res.url(), { type, len, url: res.url() });
+          let len = Number(headers['content-length'] || 0);
+          if (!len) {
+            const body = await res.body().catch(() => null);
+            len = body ? body.length : 0;
+          }
+          const entry = transfers.get(res.url());
+          transfers.set(res.url(), {
+            type,
+            len: Math.max(len, entry ? entry.len : 0),
+            url: res.url(),
+          });
         } catch {}
       });
+      // Redirects and retries can land the same URL twice; count it once.
+      const uniqueTransfers = () => {
+        const seen = new Map();
+        for (const t of transfers.values()) if (!seen.has(t.url)) seen.set(t.url, t);
+        return seen;
+      };
 
       if (profile.throttling) {
         const cdp = await context.newCDPSession(page);
@@ -103,7 +116,7 @@ const launch = async () =>
       let total = 0;
       let imageBytes = 0;
       let fullSizeGraphics = 0;
-      for (const t of transfers.values()) {
+      for (const t of uniqueTransfers().values()) {
         byType[t.type] = (byType[t.type] || 0) + t.len;
         total += t.len;
         if (t.type === 'image') imageBytes += t.len;
@@ -117,7 +130,7 @@ const launch = async () =>
         lcpMs: vitals.lcp,
         lcpElement: vitals.lcpElement,
         cls: vitals.cls,
-        requests: transfers.size,
+        requests: uniqueTransfers().size,
         totalKB: Math.round(total / 1024),
         imageKB: Math.round(imageBytes / 1024),
         jsKB: Math.round((byType.script || 0) / 1024),

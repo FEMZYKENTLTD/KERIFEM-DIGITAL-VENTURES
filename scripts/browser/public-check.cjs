@@ -1,19 +1,17 @@
-/** Browser QA against an unconfigured LOCAL server. Requires external Playwright + Chromium. */
+/**
+ * Browser QA against an unconfigured LOCAL server.
+ *
+ * Needs a Chromium: either BROWSER_MODULES pointing at a directory holding
+ * playwright-core + @sparticuz/chromium (offline sandbox), or an ordinary
+ * Playwright install with its browser downloaded (CI). See scripts/browser/launch.cjs.
+ */
 const fs = require('node:fs');
-const path = require('node:path');
-const root = process.env.BROWSER_MODULES;
-if (!root)
-  throw new Error(
-    'Set BROWSER_MODULES to a directory containing playwright-core and @sparticuz/chromium',
-  );
-const { chromium } = require(path.resolve(root, 'playwright-core'));
-const executable = require(path.resolve(root, '@sparticuz/chromium'));
+const { createLauncher } = require('./launch.cjs');
 const base = process.env.LOCAL_BASE_URL || 'http://127.0.0.1:3001';
 if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base))
   throw new Error('Only an isolated localhost server is allowed');
 (async () => {
-  const launch = async () =>
-    chromium.launch({ executablePath: await executable.executablePath(), args: executable.args });
+  const { launch } = createLauncher(process.env.BROWSER_MODULES);
   let browserVersion = '';
   const results = [];
   const record = (name, ok, detail = '') =>
