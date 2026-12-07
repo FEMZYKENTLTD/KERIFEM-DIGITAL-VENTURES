@@ -118,6 +118,28 @@ jobs:
             echo "::warning title=WebKit not verified::WebKit could not be installed or run on this runner; Safari behaviour remains NOT TESTED."
           fi
           exit $code
+      - name: Write the QA summary
+        if: always()
+        run: |
+          {
+            echo '## Browser, accessibility and performance evidence'
+            echo
+            echo '| Output | Checks | Failures |'
+            echo '| --- | --- | --- |'
+            for f in docs/qa-2026-12-06/public-results*.json; do
+              [ -f "$f" ] || continue
+              node -e '
+                const d = require("./" + process.argv[1]);
+                const bad = d.results.filter((r) => r.status !== "PASS");
+                console.log(`| ${d.browser} | ${d.results.length} | ${bad.length} |`);
+                for (const b of bad) console.log(`| ↳ FAIL ${b.name} | ${b.detail} |`);
+              ' "$f"
+            done
+            if [ -f docs/qa-2026-12-06/perf-summary.md ]; then
+              echo
+              cat docs/qa-2026-12-06/perf-summary.md
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload performance and browser evidence
         if: always()
         uses: actions/upload-artifact@v4
