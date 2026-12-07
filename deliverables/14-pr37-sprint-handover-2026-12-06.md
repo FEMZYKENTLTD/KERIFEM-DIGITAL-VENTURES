@@ -183,8 +183,9 @@ suspended by owner decision). Cross-service restore is explicitly **not** atomic
 
 ## 5. Browser QA
 
-`docs/qa-2026-12-06/public-results.json` — **99 checks, 99 PASS**, Chromium
-138.0.7204.0, local production build:
+`docs/qa-2026-12-06/public-results.json` — **107 checks, 107 PASS**, Chromium
+138.0.7204.0, local production build (regenerate with the command in section 9;
+CI now runs the same suite on every push):
 
 - 17 routes × 3 viewports (1440×900, 768×1024, 390×844 touch): HTTP 200, no
   horizontal overflow.
@@ -215,6 +216,39 @@ submission, screen-reader walkthroughs, Firefox/WebKit.
   (`SSL_ERROR_SYSCALL`); re-verified this sprint (`dotnet` not found). No
   screenshots or functionality claims were fabricated.
 
+### 6.1 Placeholders removed (VERIFIED)
+
+No image slot on the public site is a stand-in any more. Four placeholder SVGs
+were deleted; every remaining slot shows a genuine capture of the real
+application and is listed with its provenance in `public/projects/README.txt`:
+
+| Project           | Images now shipped                                                                        |
+| ----------------- | ----------------------------------------------------------------------------------------- |
+| E-commerce        | `femzyk-ecommerce-gui.png`, `femzyk-ecommerce-validation.png`                             |
+| Multi-client chat | `femzyk-chat-multiclient.png`, `femzyk-chat-client.png`                                   |
+| Airline           | **no image slot at all** (`shots: []`) — the slot was removed, not filled with a stand-in |
+
+`lib/corporate.ts` carries the 9-project `work` array; the Airline entry keeps an
+empty `shots` array so the UI omits the gallery rather than faking it.
+
+### 6.2 Featured graphics gallery moved to the top of `/portfolio`
+
+The gallery is now the first section, so the strongest work is above the fold.
+`components/GraphicsGallery.tsx` renders plain `<img>` thumbnails (not
+`next/image`, which rejects explicit `srcSet` under `unoptimized`) with a real
+`srcSet` of 320/640/960/1440 widths. Pause state is tri-state
+(`explicit: 'auto' | 'paused' | 'playing'`) so an explicit manual choice
+survives hover, focus and `prefers-reduced-motion` changes.
+
+### 6.3 Image payload: 70 MB → 11 MB (VERIFIED)
+
+All 43 registered graphics are served as WebP variants built by
+`scripts/images/build-graphics-variants.sh` (idempotent, ImageMagick), 161 files
+in `public/graphics/opt/` (320/640/960/1440). The 70 MB originals in
+`public/graphics/` are **not** served. Registry audit: 43 items / 43 files, 0
+missing, 0 unregistered, 0 duplicate ids, 0 duplicate or empty alt text. Browser
+suite confirms `fullSizeGraphicsLoaded: 0` on every measured run.
+
 ---
 
 ## 7. Quality gates on the final head
@@ -229,14 +263,60 @@ submission, screen-reader walkthroughs, Firefox/WebKit.
 | `test:zod-resolver`, `test:backup`, `test:growthos`, `test:admin-permissions` | VERIFIED                                                                                                                                 |
 | `test:e2e` (145 checks)                                                       | VERIFIED                                                                                                                                 |
 | `test:admin-authorization` (28 checks)                                        | VERIFIED                                                                                                                                 |
+| Browser + accessibility suite (107 checks)                                    | VERIFIED locally on this head; now re-run by CI on every push (local harness lost, see section 10)                                       |
 | Disposable PostgreSQL drills (4 suites)                                       | VERIFIED locally **and now in CI**                                                                                                       |
 | `npm audit` / `npm audit --omit=dev`                                          | 0 vulnerabilities (run before this sprint's final commits; re-run below)                                                                 |
 | GitHub Actions `Verify`                                                       | re-checked on the final SHA (see PR checks)                                                                                              |
 | Vercel                                                                        | preview status on the final SHA                                                                                                          |
 | Supabase Preview                                                              | **skipped** — no Supabase Branch is associated with this Git branch; creating one needs separate approval                                |
 
-CI now installs PostgreSQL 16 and runs the database security drills
-(`.github/workflows/verify.yml`), so the spoof regression cannot silently rot.
+### 7.1 Performance: CLS and payload are clean; LCP is BLOCKED (environment)
+
+`docs/qa-2026-12-06/perf-results.json` (production build, desktop and mobile
+Slow-4G emulation, 8 runs):
+
+| Route                       | desktop load / LCP (ms) | mobile load / LCP (ms) | mobile KB |
+| --------------------------- | ----------------------- | ---------------------- | --------- |
+| `/`                         | 227 / 3096              | 1560 / 1984            | 15        |
+| `/portfolio`                | 298 / 1068              | 2047 / 1048            | 112       |
+| `/services/creative-canvas` | 159 / 2608              | 1479 / 2320            | 8         |
+| `/contact`                  | 202 / 1024              | 1624 / 728             | 8         |
+
+**CLS is 0 on all 8 runs** and no run requests a full-size graphics original.
+
+The home-page LCP number is **not a defect in this application and is recorded
+as BLOCKED — measurement environment (software GL, no GPU)**. Evidence, all
+reproduced on this head:
+
+| Probe                                                               | FCP/LCP (ms)                  |
+| ------------------------------------------------------------------- | ----------------------------- |
+| Viewport 390×844 (329k px)                                          | 1444                          |
+| Viewport 768×1024 (786k px)                                         | 2376                          |
+| Viewport 1280×800 (1024k px)                                        | 2708                          |
+| Viewport 1440×900 (1296k px)                                        | 3688 (linear in pixel area)   |
+| Stylesheet blocked entirely                                         | 124                           |
+| `*.css` fulfilled with an empty body                                | 3716 → **128**                |
+| Hero `<section>` removed server-side                                | 3672 → **1672**               |
+| No `backdrop-filter` / `filter` / `box-shadow` / `background-image` | 3916 / 4020 / 3792 / 3736     |
+| All webfonts forced to sans/serif/mono                              | 3616 / 3708 / 3664            |
+| All images hidden                                                   | 3572                          |
+| `main { display: none }`                                            | 3620                          |
+| JS disabled (no-JS render)                                          | 4092 — cost is pure CSS/paint |
+
+No single rule or element accounts for it: the compiled stylesheet was split into
+842 chunks; halves gave 152 ms / 3416 ms and quarters 212 / 940 / 320 / 500 ms,
+i.e. the cost is cumulative paint work, not one offending declaration. Under
+software rasterisation a large gradient-rich hero costs ~3.6 s to paint at
+1440×900 regardless of what is removed. Fixing it requires GPU rasterisation or
+a hardware-backed measurement run, neither available in this environment; no CSS
+was changed on the strength of a number this environment cannot measure honestly.
+
+CI now installs PostgreSQL 16 and runs the database security drills, and
+installs Chromium to run the 107-check browser/accessibility suite plus the
+performance harness on every push (`docs/qa-2026-12-06/{public,perf}-results.json`
+are uploaded as build evidence). These gates only protect the branch if they run
+in CI: the local browser harness in this sandbox was lost late in the sprint and
+could not be reinstalled (see section 10).
 
 ---
 
@@ -276,3 +356,33 @@ GROWTHOS_DB_DRILL=1 PGBIN="$(dirname "$(command -v initdb)")" npm run test:backu
 PGBIN="$(dirname "$(command -v initdb)")" npm run test:backup:full
 LOCAL_BASE_URL=http://127.0.0.1:PORT BROWSER_MODULES=… node scripts/browser/public-check.cjs
 ```
+
+---
+
+## 10. What is not verified, and why
+
+| Item                                       | Status           | Reason / evidence                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------ | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home-page LCP under hardware rasterisation | **BLOCKED**      | Software GL only; FCP scales linearly with viewport pixel area and an empty stylesheet drops it to 128 ms (section 7.1). Needs a GPU or real-device run.                                                                                                                                                        |
+| Firefox / Safari (WebKit) rendering        | **NOT TESTED**   | Only Chromium was ever obtained. The sandbox browser tree was destroyed mid-sprint and could not be rebuilt: no system browser, `apt-get` cannot reach `deb.debian.org`, and both Firefox download paths failed (`ECONNRESET`). CI installs Chromium only; adding WebKit is the next step and is untested here. |
+| Real provider email delivery               | **NOT TESTED**   | Requires provider credentials and a verified sending domain; contact flows were verified with intercepted responses only.                                                                                                                                                                                       |
+| Live (non-intercepted) contact submission  | **NOT TESTED**   | Same credential gate.                                                                                                                                                                                                                                                                                           |
+| Hosted Supabase RLS / GrowthOS behaviour   | **NOT TESTED**   | All database proof is on disposable local PostgreSQL 16.2 fixtures; no hosted change was made.                                                                                                                                                                                                                  |
+| Off-site backup restore                    | **BLOCKED**      | No backup destination provisioned; the backup cron is suspended. Local artifact verified with SHA-256 `e4877630426660dcda040084341d5374a3cc19a091f16b0956a6cf6555f48383`.                                                                                                                                       |
+| Airline / WhatsApp bot project             | **BLOCKED**      | No .NET 8 SDK in this environment and SDK/NuGet endpoints are unreachable; the portfolio entry ships no screenshots rather than stand-ins.                                                                                                                                                                      |
+| Supabase Preview check                     | **skipped**      | No Supabase Branch is associated with this Git branch; creating one needs separate written approval.                                                                                                                                                                                                            |
+| Production migration application / repair  | **NOT EXECUTED** | Needs written approval; see `deliverables/15-migration-history-version-mismatch-2026-12-06.md`.                                                                                                                                                                                                                 |
+
+The local Chromium behind every browser result in this sprint was lost when an
+interrupted build wiped the tooling tree, and every documented recovery path
+failed (commands and errors are in the PR evidence log). The 107/107 run in
+`docs/qa-2026-12-06/public-results.json` therefore stands as the record of this
+head, and CI is now the executor of record for that suite. No browser claim in
+this document is made from memory alone.
+
+> Honest summary: this milestone is **not** production-ready and **not** merged.
+> It closes the audit-spoofing and analytics-purge findings, removes all
+> placeholder artwork, brings the public image payload from 70 MB to 11 MB, and
+> puts the browser suite into CI. It does not fix a home-page LCP figure this
+> environment cannot measure fairly, and it makes no claim about Firefox or
+> Safari.
