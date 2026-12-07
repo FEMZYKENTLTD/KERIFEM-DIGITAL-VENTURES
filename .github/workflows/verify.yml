@@ -81,6 +81,7 @@ jobs:
           name: qa-evidence
           path: |
             docs/qa-2026-12-06/perf-results.json
+            docs/qa-2026-12-06/perf-summary.md
             docs/qa-2026-12-06/public-results.json
           if-no-files-found: warn
       - name: Database security drill (disposable, synthetic data)

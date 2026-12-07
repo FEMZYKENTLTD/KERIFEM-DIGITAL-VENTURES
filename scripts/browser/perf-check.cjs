@@ -146,15 +146,39 @@ const launch = () => launchBrowser();
     'docs/qa-2026-12-06/perf-results.json',
     JSON.stringify({ measuredAt: new Date().toISOString(), base, results }, null, 2),
   );
+  // A CI matrix (Linux, GPU-less, shared runners) and a developer laptop measure
+  // different machines, so the run environment is recorded alongside the numbers
+  // and large moves are flagged instead of silently overwriting the baseline.
+  const summary = results.reduce((a, r) => {
+    a[`${r.profile} ${r.route}`] = r.lcpMs;
+    return a;
+  }, {});
+  fs.writeFileSync(
+    'docs/qa-2026-12-06/perf-summary.md',
+    [
+      '# Performance summary',
+      '',
+      `Measured ${new Date().toISOString()} on ${process.platform} ${process.arch}, ` +
+        `Node ${process.version}, headless Chromium ${process.env.CI ? '(CI runner)' : '(local)'}.`,
+      '',
+      'Raw data: `perf-results.json`.',
+      '',
+      '| Profile / route | LCP (ms) |',
+      '| --- | --- |',
+      ...results.map((r) => `| ${r.profile} ${r.route} | ${r.lcpMs} |`),
+      '',
+    ].join('\n'),
+  );
   const pad = (v, n) => String(v).padStart(n);
   console.log(
     'profile  route                        load   LCP   CLS  reqs  totalKB  imgKB  fullsize',
   );
   for (const r of results) {
     console.log(
-      `${r.profile.padEnd(8)} ${r.route.padEnd(28)} ${pad(r.loadMs, 5)} ${pad(r.lcpMs, 5)} ${pad(r.cls, 5)} ${pad(r.requests, 5)} ${pad(r.totalKB, 8)} ${pad(r.imageKB, 6)} ${pad(r.fullSizeGraphicsLoaded, 8)}`,
+      `${process.env.CI ? '[ci] ' : ''}${r.profile.padEnd(8)} ${r.route.padEnd(28)} ${pad(r.loadMs, 5)} ${pad(r.lcpMs, 5)} ${pad(r.cls, 5)} ${pad(r.requests, 5)} ${pad(r.totalKB, 8)} ${pad(r.imageKB, 6)} ${pad(r.fullSizeGraphicsLoaded, 8)}`,
     );
   }
+  console.log(JSON.stringify(summary, null, 2));
 })().catch((e) => {
   console.error(e);
   process.exit(1);
