@@ -56,10 +56,10 @@ jobs:
       # a11y assertions cannot silently rot between releases. scripts/browser/
       # launch.cjs accepts either a bundled BROWSER_MODULES tree or this
       # ordinary Playwright install.
-      - name: Install Chromium for browser checks
+      - name: Install browsers for cross-engine checks
         run: |
           npm i --no-save playwright@1.49.1
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium firefox webkit
       - name: Browser, accessibility and performance suites
         run: |
           npm run start -- -p 3210 &
@@ -71,9 +71,23 @@ jobs:
             echo "production server never became ready on 3210" >&2
             exit 1
           }
-          LOCAL_BASE_URL=http://127.0.0.1:3210 node scripts/browser/public-check.cjs
+          set +e
+          status=0
+          for engine in chromium firefox webkit; do
+            echo "::group::$engine browser + accessibility suite"
+            BROWSER_ENGINE="$engine" LOCAL_BASE_URL=http://127.0.0.1:3210 \
+              node scripts/browser/public-check.cjs
+            code=$?
+            echo "::endgroup::"
+            [ "$code" -ne 0 ] && status=1
+          done
+          echo "::group::performance (Chromium)"
           LOCAL_BASE_URL=http://127.0.0.1:3210 node scripts/browser/perf-check.cjs
+          code=$?
+          echo "::endgroup::"
+          [ "$code" -ne 0 ] && status=1
           pkill -f 'next-server' || true
+          exit $status
       - name: Upload performance and browser evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -83,6 +97,8 @@ jobs:
             docs/qa-2026-12-06/perf-results.json
             docs/qa-2026-12-06/perf-summary.md
             docs/qa-2026-12-06/public-results.json
+            docs/qa-2026-12-06/public-results-firefox.json
+            docs/qa-2026-12-06/public-results-webkit.json
           if-no-files-found: warn
       - name: Database security drill (disposable, synthetic data)
         run: |

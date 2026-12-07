@@ -74,15 +74,22 @@ async function resolveBundledBinary(modulesRoot) {
 }
 
 /**
- * Returns `{ launch, type, description }`. Call `launch(overrides)` and await
- * it; the bundled-binary lookup happens once, on the first call.
+ * Returns `{ launch, type }`. Call `launch(overrides)` and await it; the
+ * bundled-binary lookup happens once, on the first call.
+ *
+ * `engine` selects chromium (default), firefox or webkit. Only Chromium has a
+ * bundled binary; the other engines need a real Playwright browser install.
  */
-function createLauncher(modulesRoot) {
+function createLauncher(modulesRoot, engine = 'chromium') {
   const playwright = loadPlaywright(modulesRoot);
-  const type = playwright.chromium;
+  const type = playwright[engine];
+  if (!type) {
+    throw new Error(`Playwright ${engine} is not available in this installation`);
+  }
   let binaryPromise = null;
 
   const binary = () => {
+    if (engine !== 'chromium') return Promise.resolve(null);
     binaryPromise ??= resolveBundledBinary(modulesRoot);
     return binaryPromise;
   };

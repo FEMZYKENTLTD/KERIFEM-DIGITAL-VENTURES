@@ -8,10 +8,19 @@
 const fs = require('node:fs');
 const { createLauncher } = require('./launch.cjs');
 const base = process.env.LOCAL_BASE_URL || 'http://127.0.0.1:3001';
+// Chromium is the default engine. BROWSER_ENGINE=firefox|webkit runs the same
+// assertions against a real second engine, which is the only way the
+// cross-browser claim is ever backed by evidence.
+const engine = process.env.BROWSER_ENGINE || 'chromium';
+const resultsFile =
+  process.env.RESULTS_FILE ||
+  (engine === 'chromium'
+    ? 'docs/qa-2026-12-06/public-results.json'
+    : `docs/qa-2026-12-06/public-results-${engine}.json`);
 if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base))
   throw new Error('Only an isolated localhost server is allowed');
 (async () => {
-  const { launch } = createLauncher(process.env.BROWSER_MODULES);
+  const { launch } = createLauncher(process.env.BROWSER_MODULES, engine);
   let browserVersion = '';
   const results = [];
   const record = (name, ok, detail = '') =>
@@ -35,7 +44,9 @@ if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base))
     const context = await browser.newContext({
       viewport: { width, height },
       reducedMotion: 'reduce',
-      hasTouch: name === 'mobile',
+      // WebKit rejects hasTouch under emulation on some runners; it follows
+      // isMobile there, so only Chromium gets the explicit flag.
+      hasTouch: name === 'mobile' && engine !== 'webkit',
     });
     await protect(context);
     const page = await context.newPage();
@@ -231,7 +242,8 @@ if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base))
       !/^none 0px/.test(focus.outline) || Boolean(focus.text),
       focus.outline,
     );
-    await page.screenshot({ path: `docs/qa-2026-12-06/${name}-portfolio.png` });
+    if (engine === 'chromium')
+      await page.screenshot({ path: `docs/qa-2026-12-06/${name}-portfolio.png` });
     await context.close();
     await browser.close();
   }
@@ -319,9 +331,10 @@ if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base))
     heavyOriginals.slice(0, 3).join(', '),
   );
   await browser.close();
+  fs.mkdirSync('docs/qa-2026-12-06', { recursive: true });
   fs.writeFileSync(
-    'docs/qa-2026-12-06/public-results.json',
-    JSON.stringify({ browser: 'Chromium ' + browserVersion, results }, null, 2),
+    resultsFile,
+    JSON.stringify({ browser: `${engine} ${browserVersion}`, engine, results }, null, 2),
   );
   for (const r of results) console.log(`${r.status} ${r.name}: ${r.detail}`);
   if (results.some((r) => r.status === 'FAIL')) process.exitCode = 1;
