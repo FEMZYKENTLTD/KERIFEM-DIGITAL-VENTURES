@@ -1,0 +1,148 @@
+/**
+ * Real page-weight and Core Web Vitals measurement against a running build.
+ *
+ * This measures what the browser actually transferred and painted — it does not
+ * read a synthetic score. Lighthouse itself is not available offline in this
+ * environment, so the report states the metrics it did measure and marks the
+ * Lighthouse category scores as NOT MEASURED rather than inventing them.
+ *
+ *   LOCAL_BASE_URL=http://127.0.0.1:3200 BROWSER_MODULES=... node scripts/browser/perf-check.cjs
+ */
+const path = require('node:path');
+const fs = require('node:fs');
+
+const modules = process.env.BROWSER_MODULES;
+if (!modules) throw new Error('Set BROWSER_MODULES to a directory containing playwright-core');
+const { chromium } = require(path.join(modules, 'playwright-core'));
+const executable = require(path.join(modules, '@sparticuz/chromium'));
+
+const base = process.env.LOCAL_BASE_URL || 'http://127.0.0.1:3200';
+const ROUTES = ['/', '/portfolio', '/services/creative-canvas', '/contact'];
+const PROFILES = {
+  desktop: { viewport: { width: 1440, height: 900 }, throttling: null },
+  // ~Slow 4G, close to Google's mobile test profile.
+  mobile: {
+    viewport: { width: 390, height: 844 },
+    throttling: {
+      offline: false,
+      downloadThroughput: (1.6 * 1024 * 1024) / 8,
+      uploadThroughput: (750 * 1024) / 8,
+      latency: 150,
+    },
+  },
+};
+
+// The bundled single-process Chromium is fragile when several contexts are
+// created and torn down in sequence, so each measurement gets a fresh browser.
+const launch = async () =>
+  chromium.launch({ executablePath: await executable.executablePath(), args: executable.args });
+
+(async () => {
+  const results = [];
+
+  for (const [profileName, profile] of Object.entries(PROFILES)) {
+    for (const route of ROUTES) {
+      const browser = await launch();
+      const context = await browser.newContext({
+        viewport: profile.viewport,
+        reducedMotion: 'reduce',
+        isMobile: profileName === 'mobile',
+        hasTouch: profileName === 'mobile',
+      });
+      const page = await context.newPage();
+      const transfers = new Map();
+      page.on('response', async (res) => {
+        try {
+          const req = res.request();
+          const type = req.resourceType();
+          const headers = await res.allHeaders();
+          const len = Number(headers['content-length'] || 0);
+          transfers.set(res.url(), { type, len, url: res.url() });
+        } catch {}
+      });
+
+      if (profile.throttling) {
+        const cdp = await context.newCDPSession(page);
+        await cdp.send('Network.enable');
+        await cdp.send('Network.emulateNetworkConditions', profile.throttling);
+      }
+
+      const t0 = Date.now();
+      await page.goto(base + route, { waitUntil: 'load', timeout: 120000 });
+      const loadMs = Date.now() - t0;
+      // Let late images settle so "images after load" is meaningful.
+      await page.waitForTimeout(profile.throttling ? 6000 : 2500);
+
+      const vitals = await page.evaluate(
+        () =>
+          new Promise((resolve) => {
+            const out = { lcp: 0, cls: 0, lcpElement: '' };
+            try {
+              new PerformanceObserver((list) => {
+                const e = list.getEntries();
+                const last = e[e.length - 1];
+                if (last) {
+                  out.lcp = Math.round(last.startTime);
+                  out.lcpElement = last.element ? last.element.tagName.toLowerCase() : '';
+                }
+              }).observe({ type: 'largest-contentful-paint', buffered: true });
+              new PerformanceObserver((list) => {
+                for (const entry of list.getEntries()) {
+                  if (!entry.hadRecentInput) out.cls += entry.value;
+                }
+              }).observe({ type: 'layout-shift', buffered: true });
+            } catch {}
+            setTimeout(() => {
+              out.cls = Math.round(out.cls * 1000) / 1000;
+              resolve(out);
+            }, 1200);
+          }),
+      );
+
+      const byType = {};
+      let total = 0;
+      let imageBytes = 0;
+      let fullSizeGraphics = 0;
+      for (const t of transfers.values()) {
+        byType[t.type] = (byType[t.type] || 0) + t.len;
+        total += t.len;
+        if (t.type === 'image') imageBytes += t.len;
+        if (/\/graphics\/[^/]+\.(png|jpe?g)$/i.test(t.url)) fullSizeGraphics += 1;
+      }
+
+      results.push({
+        profile: profileName,
+        route,
+        loadMs,
+        lcpMs: vitals.lcp,
+        lcpElement: vitals.lcpElement,
+        cls: vitals.cls,
+        requests: transfers.size,
+        totalKB: Math.round(total / 1024),
+        imageKB: Math.round(imageBytes / 1024),
+        jsKB: Math.round((byType.script || 0) / 1024),
+        cssKB: Math.round((byType.stylesheet || 0) / 1024),
+        fullSizeGraphicsLoaded: fullSizeGraphics,
+      });
+      await context.close();
+      await browser.close();
+    }
+  }
+
+  fs.writeFileSync(
+    'docs/qa-2026-12-06/perf-results.json',
+    JSON.stringify({ measuredAt: new Date().toISOString(), base, results }, null, 2),
+  );
+  const pad = (v, n) => String(v).padStart(n);
+  console.log(
+    'profile  route                        load   LCP   CLS  reqs  totalKB  imgKB  fullsize',
+  );
+  for (const r of results) {
+    console.log(
+      `${r.profile.padEnd(8)} ${r.route.padEnd(28)} ${pad(r.loadMs, 5)} ${pad(r.lcpMs, 5)} ${pad(r.cls, 5)} ${pad(r.requests, 5)} ${pad(r.totalKB, 8)} ${pad(r.imageKB, 6)} ${pad(r.fullSizeGraphicsLoaded, 8)}`,
+    );
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

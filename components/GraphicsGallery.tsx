@@ -4,7 +4,65 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Maximize, X } from 'lucide-react';
 
-import { GRAPHICS_GALLERY_ITEMS, type GraphicDesignGalleryProps } from '@/lib/graphics-gallery';
+import {
+  GRAPHICS_GALLERY_ITEMS,
+  optimizedSrc,
+  variantWidths,
+  type GraphicDesignGalleryProps,
+} from '@/lib/graphics-gallery';
+
+/**
+ * A gallery thumbnail.
+ *
+ * A plain <img> is deliberate. The files are already WebP at fixed widths with
+ * real intrinsic dimensions, so there is nothing left for the Next image loader
+ * to do — routing them through it only re-encodes them and, with `unoptimized`,
+ * forbids the `srcSet` that lets the browser pick a 320px file for a 240px slot.
+ * Using <img> keeps the responsive selection and avoids the multi-megabyte
+ * originals: the largest request here is the 960px variant.
+ */
+function GalleryThumb({
+  item,
+  priority,
+  sizes,
+}: {
+  item: (typeof GRAPHICS_GALLERY_ITEMS)[number];
+  priority: boolean;
+  sizes: string;
+}) {
+  const widths = variantWidths(item);
+  if (widths.length === 0) {
+    return (
+      <Image
+        src={item.image}
+        alt={item.alt}
+        sizes={sizes}
+        className="graphics-image"
+        style={{ aspectRatio: item.aspectRatio, objectFit: 'cover' }}
+        fill
+        priority={priority}
+        loading={priority ? undefined : 'lazy'}
+      />
+    );
+  }
+  const srcSet = widths.map((w) => `${optimizedSrc(item.image, w)} ${w}w`).join(', ');
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={optimizedSrc(item.image, widths[Math.min(1, widths.length - 1)])}
+      srcSet={srcSet}
+      sizes={sizes}
+      alt={item.alt}
+      className="graphics-image"
+      style={{ aspectRatio: item.aspectRatio, objectFit: 'cover' }}
+      loading={priority ? 'eager' : 'lazy'}
+      fetchPriority={priority ? 'high' : 'auto'}
+      decoding="async"
+      width={item.width}
+      height={item.height}
+    />
+  );
+}
 
 /**
  * Horizontal, automatically scrolling graphics-design showcase.
@@ -31,9 +89,19 @@ export function GraphicsGallery({
   const items = useMemo(() => itemsProp ?? GRAPHICS_GALLERY_ITEMS, [itemsProp]);
   const viewportRef = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  // WCAG 2.2.2: auto-moving content must be pausable by the user, not only by
+  // hovering. Explicit control state, and it outranks every implicit pause:
+  //   'auto'    — follow hover/drag/lightbox
+  //   'paused'  — user asked for stillness; nothing resumes it but the user
+  //   'playing' — user asked for motion; hover must not immediately undo it
+  // 'playing' exists because the Pause/Play button lives inside the hover
+  // region: clicking it necessarily puts the pointer over the gallery, so
+  // hover-pausing alone made "Play" look broken. It lapses back to 'auto' once
+  // the pointer leaves, so ordinary hover-to-pause still works afterwards.
+  const [explicit, setExplicit] = useState<'auto' | 'paused' | 'playing'>('auto');
+  const paused = explicit === 'paused';
   const [startX, setStartX] = useState(0);
   const [startScrollLeft, setStartScrollLeft] = useState(0);
 
@@ -62,7 +130,14 @@ export function GraphicsGallery({
     let remainder = 0;
 
     const step = () => {
-      if (!running || hovered || focused || isDragging || lightboxIndex !== null) {
+      // Focus is deliberately NOT part of this gate. Pausing while any child has
+      // focus made the explicit "Play" button look broken: clicking Play leaves
+      // the button focused, so the gallery stayed frozen. Explicit user intent
+      // (the Pause/Play control) and pointer hover are the supported mechanisms;
+      // the control is what satisfies WCAG 2.2.2 and it must be authoritative.
+      const implicitPause = hovered || isDragging || lightboxIndex !== null;
+      const shouldPause = paused || (explicit === 'auto' && implicitPause);
+      if (!running || shouldPause) {
         rafRef.current = requestAnimationFrame(step);
         return;
       }
@@ -85,7 +160,7 @@ export function GraphicsGallery({
       running = false;
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     };
-  }, [items.length, scrollSpeed, hovered, focused, isDragging, reducedMotion, lightboxIndex]);
+  }, [items.length, scrollSpeed, hovered, isDragging, reducedMotion, lightboxIndex, paused]);
 
   // --- Manual navigation ---------------------------------------------------
   const scrollByItems = useCallback(
@@ -219,13 +294,6 @@ export function GraphicsGallery({
     [items, reducedMotion],
   );
 
-  const itemFrameStyle = {
-    width: 'auto',
-    height: '160px',
-    minWidth: '120px',
-    maxHeight: '160px',
-  } as React.CSSProperties;
-
   return (
     <>
       {/* Gallery region */}
@@ -240,17 +308,16 @@ export function GraphicsGallery({
         <div
           className="graphics-gallery-wrap"
           onPointerEnter={() => setHovered(true)}
-          onPointerLeave={() => setHovered(false)}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onPointerLeave={() => {
+            setHovered(false);
+            setExplicit((e) => (e === 'playing' ? 'auto' : e));
+          }}
         >
           <button
             aria-label="Previous design"
             className="graphics-nav graphics-prev"
             disabled={items.length === 0}
             onClick={previous}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
           >
             <ChevronLeft size={22} aria-hidden="true" />
             <span className="sr-only">Previous design</span>
@@ -261,8 +328,6 @@ export function GraphicsGallery({
             ref={viewportRef}
             onPointerEnter={() => setHovered(true)}
             onPointerLeave={() => setHovered(false)}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
           >
             <ul
               className="graphics-track"
@@ -280,15 +345,15 @@ export function GraphicsGallery({
                   <li
                     key={`${resolvedItem.id}-${index}`}
                     className="graphics-item"
-                    style={itemFrameStyle}
+                    // Width follows the real aspect ratio at a fixed frame height,
+                    // so differing poster shapes never stretch or letterbox.
+                    style={{ width: `${Math.round(210 * resolvedItem.aspectRatio)}px` }}
                   >
                     <button
                       aria-label={`View ${resolvedItem.title}`}
                       aria-pressed={isLightboxOpen && lightboxIndex === resolvedIndex}
                       className="graphics-card"
                       onClick={() => openLightbox(resolvedIndex)}
-                      onFocus={() => setFocused(true)}
-                      onBlur={() => setFocused(false)}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
@@ -297,21 +362,17 @@ export function GraphicsGallery({
                       }}
                     >
                       <div className="graphics-frame">
-                        <Image
-                          src={resolvedItem.image}
-                          alt={resolvedItem.alt}
-                          sizes="(max-width: 760px) 150px, 220px"
-                          className="graphics-image"
-                          style={{
-                            aspectRatio: resolvedItem.aspectRatio,
-                            objectFit: 'cover',
-                          }}
-                          fill
-                          priority={!isDuplicate && index < 3}
+                        <GalleryThumb
+                          item={resolvedItem}
+                          priority={!isDuplicate && index < 6}
+                          sizes="(max-width: 760px) 160px, 240px"
                         />
-                        <span className="graphics-overlay" aria-hidden="true" />
-                        <p className="graphics-title">{resolvedItem.title}</p>
                       </div>
+                      {/* Caption sits below the artwork: titles never obscure the
+                          design and never truncate mid-word over it. */}
+                      <p className="graphics-title" title={resolvedItem.title}>
+                        {resolvedItem.title}
+                      </p>
                     </button>
                   </li>
                 );
@@ -324,12 +385,22 @@ export function GraphicsGallery({
             className="graphics-nav graphics-next"
             disabled={items.length === 0}
             onClick={next}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
           >
             <ChevronRight size={22} aria-hidden="true" />
             <span className="sr-only">Next design</span>
           </button>
+
+          {items.length > 0 && (
+            <button
+              type="button"
+              className="graphics-toggle"
+              aria-pressed={paused}
+              onClick={() => setExplicit(paused ? 'playing' : 'paused')}
+            >
+              {paused ? 'Play' : 'Pause'}
+              <span className="sr-only"> automatic movement of the graphics gallery</span>
+            </button>
+          )}
 
           {reducedMotion && items.length > 0 && (
             <p className="graphics-reduced-motion">
@@ -357,8 +428,6 @@ export function GraphicsGallery({
               aria-label="Close lightbox"
               className="graphics-lightbox-close"
               onClick={closeLightbox}
-              onFocus={() => setFocused(true)}
-              onBlur={() => setFocused(false)}
             >
               <X size={24} aria-hidden="true" />
               <span className="sr-only">Close lightbox</span>
@@ -379,7 +448,10 @@ export function GraphicsGallery({
 
             <div className="graphics-lightbox-image-wrap">
               <Image
-                src={currentItem.image}
+                src={optimizedSrc(
+                  currentItem.image,
+                  variantWidths(currentItem).at(-1) ?? currentItem.width ?? 1440,
+                )}
                 alt={currentItem.alt}
                 sizes="(max-width: 760px) 92vw, 90vw"
                 className="graphics-lightbox-image"
@@ -388,6 +460,7 @@ export function GraphicsGallery({
                   objectFit: 'contain',
                 }}
                 fill
+                unoptimized
               />
               {currentItem.link && (
                 <a

@@ -32,6 +32,33 @@ export type GraphicDesignItem = {
   height?: number;
 };
 
+/**
+ * Responsive variant helper.
+ *
+ * The originals in this registry are multi-megabyte PNG/JPEG exports (the folder
+ * totals ~70 MB), so serving them directly makes the gallery the slowest part of
+ * the page. Every item therefore has pre-generated WebP variants at fixed widths
+ * under `/graphics/opt/<name>-<width>.webp` (built with ImageMagick:
+ * `-resize <w>x> -strip -quality 78`, never upscaled past the source width).
+ *
+ * Widths that would exceed an item's intrinsic width are omitted rather than
+ * upscaled. If a variant is missing the browser simply falls back to the
+ * next entry, and `image` (the original) is always the final fallback.
+ */
+export const GALLERY_VARIANT_WIDTHS = [320, 640, 960, 1440] as const;
+
+/** `/graphics/foo.png` → `/graphics/opt/foo-640.webp` */
+export function optimizedSrc(image: string, width: number): string {
+  const name = image.slice(image.lastIndexOf('/') + 1).replace(/\.(png|jpe?g)$/i, '');
+  return `/graphics/opt/${name}-${width}.webp`;
+}
+
+/** Every usable width for an item, ascending, capped at its intrinsic width. */
+export function variantWidths(item: GraphicDesignItem): number[] {
+  const max = item.width ?? 1440;
+  return GALLERY_VARIANT_WIDTHS.filter((w) => w <= max);
+}
+
 export type GraphicDesignGalleryProps = {
   /** Items to display. Defaults to the exported GALLERY_ITEMS. */
   items?: GraphicDesignItem[];

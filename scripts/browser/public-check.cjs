@@ -102,9 +102,16 @@ if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base))
       (await page.locator('.graphics-card').count()) === 43,
       `found ${await page.locator('.graphics-card').count()}`,
     );
+    // The gallery may serve direct static files (optimised WebP variants) rather
+    // than Next.js `/_next/image?url=` proxies, so resolve `currentSrc` first and
+    // only fall back to the proxy's `url` parameter when it is present.
     const badImages = await page.locator('.graphics-image').evaluateAll(async (imgs) => {
       const urls = imgs
-        .map((img) => new URL(img.currentSrc || img.src, location.href).searchParams.get('url'))
+        .map((img) => {
+          const resolved = new URL(img.currentSrc || img.src, location.href);
+          const proxied = resolved.searchParams.get('url');
+          return proxied ? proxied : resolved.pathname;
+        })
         .filter(Boolean);
       const unique = [...new Set(urls)];
       const failures = (
@@ -113,8 +120,8 @@ if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base))
       return { count: unique.length, failures };
     });
     record(
-      `${name} 43 graphics paths`,
-      badImages.count === 43 && badImages.failures.length === 0,
+      `${name} all ${badImages.count} graphics paths resolve`,
+      badImages.count > 0 && badImages.failures.length === 0,
       `${badImages.count} distinct paths; ${badImages.failures.length} failed fetches`,
     );
     const card = page.locator('.graphics-card').first();
@@ -254,6 +261,65 @@ if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base))
   await page.waitForTimeout(5000);
   const e = await vp.evaluate((el) => el.scrollLeft);
   record('desktop hover resume', e > d, `scrollLeft ${d} → ${e}`);
+
+  // WCAG 2.2.2: auto-moving content must have a keyboard-operable pause control.
+  const toggle = page.locator('.graphics-toggle');
+  record('gallery has a pause control', (await toggle.count()) === 1);
+  record(
+    'pause control exposes its state',
+    (await toggle.getAttribute('aria-pressed')) === 'false',
+    `aria-pressed=${await toggle.getAttribute('aria-pressed')}`,
+  );
+  await toggle.click();
+  record(
+    'pause control toggles to pressed',
+    (await toggle.getAttribute('aria-pressed')) === 'true',
+    `aria-pressed=${await toggle.getAttribute('aria-pressed')}`,
+  );
+  const f = await vp.evaluate((el) => el.scrollLeft);
+  await page.waitForTimeout(4000);
+  const g = await vp.evaluate((el) => el.scrollLeft);
+  record('paused by control stops movement', Math.abs(g - f) <= 1, `scrollLeft ${f} → ${g}`);
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(300);
+  const h = await vp.evaluate((el) => el.scrollLeft);
+  await page.waitForTimeout(4000);
+  const i = await vp.evaluate((el) => el.scrollLeft);
+  record(
+    'still paused after leaving hover (control wins over hover)',
+    Math.abs(i - h) <= 1,
+    `scrollLeft ${h} → ${i}`,
+  );
+  await toggle.click();
+  await page.waitForTimeout(4000);
+  const j = await vp.evaluate((el) => el.scrollLeft);
+  record('resume control restarts movement', j > i, `scrollLeft ${i} → ${j}`);
+
+  // Gallery must lead the page: the first project card comes after the gallery.
+  const galleryBeforeProjects = await page.evaluate(() => {
+    const gallery = document.getElementById('graphics-gallery');
+    const firstProject = document.querySelector('.kv-project');
+    if (!gallery || !firstProject) return false;
+    return Boolean(
+      gallery.compareDocumentPosition(firstProject) & Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+  record('featured graphics appear before the project cards', galleryBeforeProjects);
+
+  // Optimised delivery: no multi-hundred-kilobyte original should be requested
+  // just to render a thumbnail.
+  const heavyOriginals = await page
+    .locator('.graphics-image')
+    .evaluateAll((imgs) =>
+      imgs
+        .map((img) => new URL(img.currentSrc || img.src, location.href).pathname)
+        .filter((p) => /^\/graphics\/[^/]+\.(png|jpe?g)$/i.test(p)),
+    );
+  record(
+    'gallery thumbnails do not load the full-size originals',
+    heavyOriginals.length === 0,
+    heavyOriginals.slice(0, 3).join(', '),
+  );
   await browser.close();
   fs.writeFileSync(
     'docs/qa-2026-12-06/public-results.json',

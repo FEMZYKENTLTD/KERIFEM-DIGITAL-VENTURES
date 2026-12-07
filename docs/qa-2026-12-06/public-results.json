@@ -87,7 +87,7 @@
       "detail": "found 43"
     },
     {
-      "name": "desktop 43 graphics paths",
+      "name": "desktop all 43 graphics paths resolve",
       "status": "PASS",
       "detail": "43 distinct paths; 0 failed fetches"
     },
@@ -154,7 +154,7 @@
     {
       "name": "desktop keyboard focus moves to an interactive element",
       "status": "PASS",
-      "detail": "A \"KERIFEM DIGITAL VENTURESDigital solution\""
+      "detail": "A \"View source\""
     },
     {
       "name": "desktop focused element shows a visible indicator",
@@ -247,7 +247,7 @@
       "detail": "found 43"
     },
     {
-      "name": "tablet 43 graphics paths",
+      "name": "tablet all 43 graphics paths resolve",
       "status": "PASS",
       "detail": "43 distinct paths; 0 failed fetches"
     },
@@ -314,7 +314,7 @@
     {
       "name": "tablet keyboard focus moves to an interactive element",
       "status": "PASS",
-      "detail": "A \"KERIFEM DIGITAL VENTURESDigital solution\""
+      "detail": "A \"View source\""
     },
     {
       "name": "tablet focused element shows a visible indicator",
@@ -407,7 +407,7 @@
       "detail": "found 43"
     },
     {
-      "name": "mobile 43 graphics paths",
+      "name": "mobile all 43 graphics paths resolve",
       "status": "PASS",
       "detail": "43 distinct paths; 0 failed fetches"
     },
@@ -474,7 +474,7 @@
     {
       "name": "mobile keyboard focus moves to an interactive element",
       "status": "PASS",
-      "detail": "A \"KERIFEM DIGITAL VENTURESDigital solution\""
+      "detail": "A \"View source\""
     },
     {
       "name": "mobile focused element shows a visible indicator",
@@ -484,17 +484,57 @@
     {
       "name": "desktop autoplay",
       "status": "PASS",
-      "detail": "scrollLeft 3 → 20"
+      "detail": "scrollLeft 1 → 15"
     },
     {
       "name": "desktop hover pause",
       "status": "PASS",
-      "detail": "scrollLeft 20 → 20"
+      "detail": "scrollLeft 16 → 16"
     },
     {
       "name": "desktop hover resume",
       "status": "PASS",
-      "detail": "scrollLeft 20 → 32"
+      "detail": "scrollLeft 16 → 24"
+    },
+    {
+      "name": "gallery has a pause control",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "pause control exposes its state",
+      "status": "PASS",
+      "detail": "aria-pressed=false"
+    },
+    {
+      "name": "pause control toggles to pressed",
+      "status": "PASS",
+      "detail": "aria-pressed=true"
+    },
+    {
+      "name": "paused by control stops movement",
+      "status": "PASS",
+      "detail": "scrollLeft 24 → 24"
+    },
+    {
+      "name": "still paused after leaving hover (control wins over hover)",
+      "status": "PASS",
+      "detail": "scrollLeft 24 → 24"
+    },
+    {
+      "name": "resume control restarts movement",
+      "status": "PASS",
+      "detail": "scrollLeft 24 → 31"
+    },
+    {
+      "name": "featured graphics appear before the project cards",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "gallery thumbnails do not load the full-size originals",
+      "status": "PASS",
+      "detail": ""
     }
   ]
 }

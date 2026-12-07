@@ -2422,8 +2422,13 @@ html[data-motion-paused='true'] #main * {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: lum-gradient-flow 9s ease-in-out infinite;
   filter: drop-shadow(0 0 26px rgba(52, 120, 255, 0.35));
+  /* Deliberately NOT animated. This span is the LCP element; continuously
+     animating background-position made the browser re-report it as the largest
+     paint on every frame, which measured 3.8s LCP on the homepage against a
+     ~1s first paint elsewhere. The gradient is identical, just still. The
+     `lum-gradient-flow` keyframes remain in use for decorative, non-LCP
+     elements where the motion costs nothing. */
 }
 @keyframes lum-gradient-flow {
   0%,
@@ -2887,6 +2892,17 @@ html[data-motion-paused='true'] #main * {
     filter 0.7s cubic-bezier(0.22, 1, 0.36, 1);
   transition-delay: var(--reveal-delay, 0ms);
 }
+/* Hero/above-the-fold opt-out: never hide paint-critical content behind the
+   reveal animation, and never let the reveal classes apply to its descendants. */
+html.reveal-ready [data-no-reveal],
+html.reveal-ready [data-no-reveal] [data-reveal],
+[data-no-reveal] [data-reveal] {
+  opacity: 1 !important;
+  transform: none !important;
+  filter: none !important;
+  transition: none !important;
+}
+
 html.reveal-ready [data-reveal]:not(.reveal-visible) {
   opacity: 0;
   transform: translate3d(0, 34px, 0);
@@ -3556,8 +3572,9 @@ body::after {
 
 .graphics-track {
   display: flex;
-  gap: 16px;
-  padding: 0 4px;
+  gap: 20px;
+  /* Vertical breathing room so the hover lift and focus ring are never clipped. */
+  padding: 14px 6px;
   list-style: none;
   margin: 0;
   align-items: center;
@@ -3565,13 +3582,21 @@ body::after {
 
 .graphics-item {
   flex: 0 0 auto;
+  /* Frame height is fixed so the strip is visually even; width follows each
+     artwork's own aspect ratio, so nothing is stretched or cropped. */
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .graphics-card {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   position: relative;
   width: 100%;
   height: 100%;
+  min-width: 0;
   background: transparent;
   border: none;
   padding: 0;
@@ -3596,8 +3621,11 @@ body::after {
 
 .graphics-frame {
   position: relative;
+  /* Fixed height with width derived from each artwork's ratio (set inline on the
+     item) keeps the strip even without cropping or stretching anything. */
+  flex: none;
   width: 100%;
-  height: 100%;
+  height: 210px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 10px;
   overflow: hidden;
@@ -3619,17 +3647,7 @@ body::after {
 }
 
 .graphics-overlay {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    to top,
-    rgba(0, 0, 0, 0.55) 0%,
-    rgba(0, 0, 0, 0) 55%,
-    transparent 100%
-  );
-  opacity: 0;
-  transition: opacity 0.25s ease;
-  pointer-events: none;
+  display: none;
 }
 
 .graphics-card:focus-visible .graphics-overlay,
@@ -3638,23 +3656,27 @@ body::after {
 }
 
 .graphics-title {
-  position: absolute;
-  inset: auto 12px 12px;
   margin: 0;
   font:
-    600 11px/1.4 ui-monospace,
+    600 11px/1.35 ui-monospace,
     SFMono-Regular,
     Consolas,
     monospace;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #f4f1ed;
+  color: #cfcac2;
   display: -webkit-box;
-  -webkit-line-clamp: 1;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
   pointer-events: none;
   z-index: 2;
+  transition: color 0.2s ease;
+}
+
+.graphics-card:hover .graphics-title,
+.graphics-card:focus-visible .graphics-title {
+  color: #f4f1ed;
 }
 
 .graphics-nav {
@@ -3705,9 +3727,97 @@ body::after {
   margin-right: 2px;
 }
 
+.graphics-toggle {
+  flex: none;
+  align-self: center;
+  margin-left: 10px;
+  padding: 7px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: #10100f;
+  color: #f4f1ed;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.graphics-toggle:hover {
+  border-color: var(--brand-gold, #d4af37);
+  color: var(--brand-gold, #d4af37);
+}
+
+.graphics-toggle:focus-visible {
+  outline: 2px solid var(--brand-gold, #d4af37);
+  outline-offset: 2px;
+}
+
+@media (max-width: 759px) {
+  /* On narrow screens the arrows would eat the strip's width, so they become
+     translucent overlays on the artwork and the gallery keeps the full width. */
+  .graphics-viewport {
+    order: 1;
+    /* `flex: 1` sets flex-basis:0%, so it must be restated to claim the full row. */
+    flex: 1 0 100%;
+  }
+  .graphics-nav {
+    position: absolute;
+    top: 105px;
+    z-index: 5;
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+    background: rgba(8, 8, 8, 0.72);
+    backdrop-filter: blur(4px);
+  }
+  .graphics-prev {
+    left: -2px;
+    margin-left: 0;
+  }
+  .graphics-next {
+    right: -2px;
+    margin-right: 0;
+  }
+  .graphics-toggle {
+    order: 2;
+    margin-left: auto;
+  }
+  .graphics-frame {
+    height: 230px;
+  }
+}
+
+@media (min-width: 900px) {
+  /* Keep the control cluster tight instead of pushing Pause to the far edge. */
+  .graphics-gallery-wrap {
+    justify-content: flex-start;
+  }
+  .graphics-viewport {
+    order: 2;
+  }
+  .graphics-prev {
+    order: 1;
+  }
+  .graphics-next {
+    order: 3;
+  }
+  .graphics-toggle {
+    order: 4;
+  }
+  .graphics-reduced-motion {
+    order: 5;
+  }
+}
+
 .graphics-reduced-motion {
   flex-basis: 100%;
-  margin-top: 8px;
+  order: 9;
+  margin-top: 2px;
   font-size: 11px;
   color: #8a8a8a;
   text-align: center;

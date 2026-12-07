@@ -41,3 +41,6 @@ yarn-error.log*
 *.kern
 backup-artifacts/
 recovery-report-*.md
+
+# Local browser-test tooling (not part of the app, not needed at runtime).
+.browser-tools/

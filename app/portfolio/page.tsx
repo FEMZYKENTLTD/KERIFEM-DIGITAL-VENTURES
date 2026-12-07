@@ -35,10 +35,12 @@ export default function PortfolioPage() {
           <span className="sr-only"> (opens in a new tab)</span>
         </a>
       </aside>
+      {/* The creative work leads the page: visitors meet the actual designs
+          before scrolling through software projects. */}
+      <GraphicsGallery label="Graphics design showcase" />
       <div className="kv-bottom" data-reveal>
         <Work expanded />
       </div>
-      <GraphicsGallery label="Graphics design showcase" />
     </div>
   );
 }
