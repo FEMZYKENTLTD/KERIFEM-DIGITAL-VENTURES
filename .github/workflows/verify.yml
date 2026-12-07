@@ -56,10 +56,18 @@ jobs:
       # a11y assertions cannot silently rot between releases. scripts/browser/
       # launch.cjs accepts either a bundled BROWSER_MODULES tree or this
       # ordinary Playwright install.
-      - name: Install browsers for cross-engine checks
-        run: |
-          npm i --no-save playwright@1.49.1
-          npx playwright install --with-deps chromium firefox webkit
+      # One step per engine: if an engine's system dependencies are missing on
+      # the runner, the failing step names that engine instead of hiding it in a
+      # combined command. Chromium is required; Firefox and WebKit are the
+      # cross-engine evidence.
+      - name: Install Playwright
+        run: npm i --no-save playwright@1.49.1
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Install Firefox
+        run: npx playwright install --with-deps firefox
+      - name: Install WebKit
+        run: npx playwright install --with-deps webkit
       - name: Browser, accessibility and performance suites
         run: |
           npm run start -- -p 3210 &
