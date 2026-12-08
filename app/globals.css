@@ -3,13 +3,43 @@
 @tailwind utilities;
 
 /* -------------------------------------------------------------------------- */
+/* Metric-matched fallback faces                                               */
+/* -------------------------------------------------------------------------- */
+/* The webfonts are injected after hydration (components/DeferredFonts.tsx) so  */
+/* they never block first paint, which means they always arrive late. Without a */
+/* matched fallback the swap reflowed every line of text and cost 0.17 CLS on    */
+/* mobile. These faces are rescaled to the webfonts' own metrics so the swap     */
+/* does not move anything; the numbers come from real font tables via            */
+/* `npm run fonts:fallback` (scripts/site/font-fallback.mjs) and are checked in  */
+/* here so no build step is required. Do not hand-edit: regenerate.             */
+@font-face {
+  font-family: 'Playfair Display Fallback';
+  src: local('Georgia'), local('Times New Roman');
+  size-adjust: 101.39%;
+  ascent-override: 106.72%;
+  descent-override: 24.76%;
+  line-gap-override: 0%;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Poppins Fallback';
+  src: local('Arial'), local('Helvetica Neue');
+  size-adjust: 112.16%;
+  ascent-override: 93.62%;
+  descent-override: 31.21%;
+  line-gap-override: 8.92%;
+  font-display: swap;
+}
+
+/* -------------------------------------------------------------------------- */
 /* Tokens                                                                      */
 /* -------------------------------------------------------------------------- */
 :root {
-  --font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-display:
+    'Playfair Display', 'Playfair Display Fallback', Georgia, 'Times New Roman', serif;
   --font-sans:
-    'Poppins', Inter, Lato, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
-    'Helvetica Neue', Arial, sans-serif;
+    'Poppins', 'Poppins Fallback', Inter, Lato, ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
+    Roboto, 'Helvetica Neue', Arial, sans-serif;
 
   --brand-black: #080808;
   --brand-charcoal: #1c1c1c;
@@ -297,7 +327,7 @@
   height: 38px;
   border: 1px solid #b99b58;
   color: #e3c775;
-  font-family: Georgia, serif;
+  font-family: var(--font-display);
   font-size: 24px;
 }
 .kv-nav nav,
@@ -384,7 +414,7 @@
 .kv-intro h1,
 .kv-section h2,
 .kv-story h2 {
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--font-display);
   letter-spacing: -0.045em;
   line-height: 1.02;
   font-weight: 400;
@@ -1150,7 +1180,7 @@ body.bg-ink {
   align-items: center;
 }
 .kv-receipt-hero h2 {
-  font-family: Georgia, serif;
+  font-family: var(--font-display);
   font-size: clamp(2rem, 5vw, 4rem);
   line-height: 1.1;
   margin: 12px 0;
@@ -2403,7 +2433,7 @@ html[data-motion-paused='true'] #main * {
   text-shadow: 0 0 18px rgba(0, 229, 255, 0.5);
 }
 .studio-hero-title {
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--font-display);
   font-weight: 400;
   letter-spacing: -0.04em;
   line-height: 1.04;
@@ -4032,7 +4062,7 @@ body::after {
 /* Section title tweak: keep the Graphics section consistent with portfolio. */
 /* -------------------------------------------------------------------------- */
 #graphics-gallery .kv-section-title h2 {
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--font-display);
   letter-spacing: -0.045em;
   line-height: 1.02;
   font-weight: 400;

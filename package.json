@@ -6,6 +6,7 @@
   "scripts": {
     "build": "next build",
     "dev": "next dev",
+    "fonts:fallback": "node scripts/site/font-fallback.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "ESLINT_USE_FLAT_CONFIG=false eslint app components lib --ext .ts,.tsx",
@@ -59,6 +60,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@capsizecss/metrics": "^4.5.0",
     "@electric-sql/pglite": "^0.4.2",
     "@types/node": "22.20.5",
     "@types/react": "19.3.0",

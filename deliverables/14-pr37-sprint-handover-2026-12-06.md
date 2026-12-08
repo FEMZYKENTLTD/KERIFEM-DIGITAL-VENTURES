@@ -204,8 +204,12 @@ check counts are published as annotations on the run.
 Chromium locally, same head family: `docs/qa-2026-12-06/public-results.json` —
 **107 checks, 107 PASS**, local production build:
 
-- 17 routes × 3 viewports (1440×900, 768×1024, 390×844 touch): HTTP 200, no
-  horizontal overflow.
+- 16 routes × 3 viewports (1440×900, 768×1024, 390×844 touch) = 48 route checks:
+  HTTP 200, no horizontal overflow. (This line previously read "17 routes"; the
+  recorded result file contains 16 unique routes per viewport. The wider site
+  crawl covers 25 URLs — the same 16 plus the four remaining case studies and the
+  three legal pages and `/admin/sign-in` — but only 16 are in the per-viewport
+  browser suite.)
 - 43 graphics assets all fetched 200; lightbox open/lock, keyboard next, Escape +
   scroll restore, backdrop close.
 - Autoplay advances, hover pauses, hover-exit resumes; reduced-motion static
