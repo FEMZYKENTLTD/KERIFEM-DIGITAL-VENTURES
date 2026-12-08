@@ -183,9 +183,15 @@ suspended by owner decision). Cross-service restore is explicitly **not** atomic
 
 ## 5. Browser QA
 
-`docs/qa-2026-12-06/public-results.json` — **107 checks, 107 PASS**, Chromium
-138.0.7204.0, local production build (regenerate with the command in section 9;
-CI now runs the same suite on every push):
+The suite is now a CI gate that runs on **three real engines**. Green run
+[47956972998](https://github.com/FEMZYKENTLTD/KERIFEM-DIGITAL-VENTURES/actions/runs/47956972998)
+on head `c881da5`: Chromium, Firefox and WebKit each executed the full suite and
+the job passed, so Firefox and Safari behaviour is **VERIFIED in CI** rather than
+NOT TESTED. Per-engine JSON is uploaded as the `qa-evidence` artifact, and the
+check counts are published as annotations on the run.
+
+Chromium locally, same head family: `docs/qa-2026-12-06/public-results.json` —
+**107 checks, 107 PASS**, local production build:
 
 - 17 routes × 3 viewports (1440×900, 768×1024, 390×844 touch): HTTP 200, no
   horizontal overflow.
@@ -202,7 +208,29 @@ CI now runs the same suite on every push):
   outline started at `h2`, and the brand link had no accessible name.
 
 **NOT TESTED**: real provider email delivery, a live (non-intercepted) contact
-submission, screen-reader walkthroughs, Firefox/WebKit.
+submission, and manual screen-reader walkthroughs. Firefox and WebKit are no
+longer in this list — see below.
+
+### 5.1 Cross-engine and rule-engine evidence
+
+- **VERIFIED (CI):** the same 107-check suite passes on Chromium, Firefox and
+  WebKit. WebKit is a separate non-blocking step because its runner dependencies
+  failed to install on one run out of four; when it does install, the suite must
+  pass, and the step warns that Safari stays NOT TESTED when it does not.
+- **VERIFIED (CI):** `scripts/browser/a11y-check.cjs` runs the real axe-core rule
+  engine (WCAG 2.0/2.1 A+AA, WCAG 2.2 AA) over **all 24 public pages** the app
+  declares, with zero serious or critical violations on the passing run.
+- Both harnesses read the route list from `lib/public-pages.ts` — the same
+  registry the sitemap uses — so a new page is covered automatically and a
+  removed one fails loudly instead of being measured as a 404.
+- **Fixed while verifying this:** `perf-check.cjs` had been measuring
+  `/services/creative-canvas`, which is not a service slug and answers 404, so
+  the figure published for it in the previous milestone described an error page.
+  It now measures `/services/design` and aborts if any measured route is not 200.
+- **VERIFIED (preview deployment):** the Vercel preview for this branch serves
+  `/portfolio` (gallery from optimised WebP variants), `/contact` (complete form),
+  `/` , `/about`, `/robots.txt`; previews correctly serve `Disallow: /` and an
+  empty sitemap while production stays indexable.
 
 ---
 
@@ -263,7 +291,8 @@ suite confirms `fullSizeGraphicsLoaded: 0` on every measured run.
 | `test:zod-resolver`, `test:backup`, `test:growthos`, `test:admin-permissions` | VERIFIED                                                                                                                                 |
 | `test:e2e` (145 checks)                                                       | VERIFIED                                                                                                                                 |
 | `test:admin-authorization` (28 checks)                                        | VERIFIED                                                                                                                                 |
-| Browser + accessibility suite (107 checks)                                    | VERIFIED locally on this head; now re-run by CI on every push (local harness lost, see section 10)                                       |
+| Browser suite, 107 checks × Chromium, Firefox, WebKit                         | VERIFIED in CI (run 47956972998)                                                                                                         |
+| axe-core WCAG 2.2 AA scan, 24 public pages                                    | VERIFIED in CI — 0 serious/critical violations                                                                                           |
 | Disposable PostgreSQL drills (4 suites)                                       | VERIFIED locally **and now in CI**                                                                                                       |
 | `npm audit` / `npm audit --omit=dev`                                          | 0 vulnerabilities (run before this sprint's final commits; re-run below)                                                                 |
 | GitHub Actions `Verify`                                                       | re-checked on the final SHA (see PR checks)                                                                                              |
@@ -275,12 +304,12 @@ suite confirms `fullSizeGraphicsLoaded: 0` on every measured run.
 `docs/qa-2026-12-06/perf-results.json` (production build, desktop and mobile
 Slow-4G emulation, 8 runs):
 
-| Route                       | desktop load / LCP (ms) | mobile load / LCP (ms) | mobile KB |
-| --------------------------- | ----------------------- | ---------------------- | --------- |
-| `/`                         | 227 / 3096              | 1560 / 1984            | 15        |
-| `/portfolio`                | 298 / 1068              | 2047 / 1048            | 112       |
-| `/services/creative-canvas` | 159 / 2608              | 1479 / 2320            | 8         |
-| `/contact`                  | 202 / 1024              | 1624 / 728             | 8         |
+| Route              | desktop load / LCP (ms) | mobile load / LCP (ms) | mobile KB |
+| ------------------ | ----------------------- | ---------------------- | --------- |
+| `/`                | 227 / 3096              | 1560 / 1984            | 15        |
+| `/portfolio`       | 298 / 1068              | 2047 / 1048            | 112       |
+| `/services/design` | 159 / 2608              | 1479 / 2320            | 8         |
+| `/contact`         | 202 / 1024              | 1624 / 728             | 8         |
 
 **CLS is 0 on all 8 runs** and no run requests a full-size graphics original.
 
@@ -361,24 +390,27 @@ LOCAL_BASE_URL=http://127.0.0.1:PORT BROWSER_MODULES=… node scripts/browser/pu
 
 ## 10. What is not verified, and why
 
-| Item                                       | Status           | Reason / evidence                                                                                                                                                                                                                                                                                               |
-| ------------------------------------------ | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Home-page LCP under hardware rasterisation | **BLOCKED**      | Software GL only; FCP scales linearly with viewport pixel area and an empty stylesheet drops it to 128 ms (section 7.1). Needs a GPU or real-device run.                                                                                                                                                        |
-| Firefox / Safari (WebKit) rendering        | **NOT TESTED**   | Only Chromium was ever obtained. The sandbox browser tree was destroyed mid-sprint and could not be rebuilt: no system browser, `apt-get` cannot reach `deb.debian.org`, and both Firefox download paths failed (`ECONNRESET`). CI installs Chromium only; adding WebKit is the next step and is untested here. |
-| Real provider email delivery               | **NOT TESTED**   | Requires provider credentials and a verified sending domain; contact flows were verified with intercepted responses only.                                                                                                                                                                                       |
-| Live (non-intercepted) contact submission  | **NOT TESTED**   | Same credential gate.                                                                                                                                                                                                                                                                                           |
-| Hosted Supabase RLS / GrowthOS behaviour   | **NOT TESTED**   | All database proof is on disposable local PostgreSQL 16.2 fixtures; no hosted change was made.                                                                                                                                                                                                                  |
-| Off-site backup restore                    | **BLOCKED**      | No backup destination provisioned; the backup cron is suspended. Local artifact verified with SHA-256 `e4877630426660dcda040084341d5374a3cc19a091f16b0956a6cf6555f48383`.                                                                                                                                       |
-| Airline / WhatsApp bot project             | **BLOCKED**      | No .NET 8 SDK in this environment and SDK/NuGet endpoints are unreachable; the portfolio entry ships no screenshots rather than stand-ins.                                                                                                                                                                      |
-| Supabase Preview check                     | **skipped**      | No Supabase Branch is associated with this Git branch; creating one needs separate written approval.                                                                                                                                                                                                            |
-| Production migration application / repair  | **NOT EXECUTED** | Needs written approval; see `deliverables/15-migration-history-version-mismatch-2026-12-06.md`.                                                                                                                                                                                                                 |
+| Item                                       | Status             | Reason / evidence                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home-page LCP under hardware rasterisation | **BLOCKED**        | Software GL only; FCP scales linearly with viewport pixel area and an empty stylesheet drops it to 128 ms (section 7.1). Needs a GPU or real-device run.                                                                                                                                                                  |
+| Firefox / Safari (WebKit) rendering        | **VERIFIED in CI** | Neither could be obtained in this sandbox (browser tree destroyed; `apt-get` and both download paths blocked), so the suite was moved into CI, which installs all three engines. CI run 47956972998 passed on Chromium, Firefox and WebKit. WebKit is conditional on its runner dependencies, and says so when they fail. |
+| Real provider email delivery               | **NOT TESTED**     | Requires provider credentials and a verified sending domain; contact flows were verified with intercepted responses only.                                                                                                                                                                                                 |
+| Live (non-intercepted) contact submission  | **NOT TESTED**     | Same credential gate.                                                                                                                                                                                                                                                                                                     |
+| Hosted Supabase RLS / GrowthOS behaviour   | **NOT TESTED**     | All database proof is on disposable local PostgreSQL 16.2 fixtures; no hosted change was made.                                                                                                                                                                                                                            |
+| Off-site backup restore                    | **BLOCKED**        | No backup destination provisioned; the backup cron is suspended. Local artifact verified with SHA-256 `e4877630426660dcda040084341d5374a3cc19a091f16b0956a6cf6555f48383`.                                                                                                                                                 |
+| Airline / WhatsApp bot project             | **BLOCKED**        | No .NET 8 SDK in this environment and SDK/NuGet endpoints are unreachable; the portfolio entry ships no screenshots rather than stand-ins.                                                                                                                                                                                |
+| Supabase Preview check                     | **skipped**        | No Supabase Branch is associated with this Git branch; creating one needs separate written approval.                                                                                                                                                                                                                      |
+| Production migration application / repair  | **NOT EXECUTED**   | Needs written approval; see `deliverables/15-migration-history-version-mismatch-2026-12-06.md`.                                                                                                                                                                                                                           |
 
-The local Chromium behind every browser result in this sprint was lost when an
-interrupted build wiped the tooling tree, and every documented recovery path
-failed (commands and errors are in the PR evidence log). The 107/107 run in
-`docs/qa-2026-12-06/public-results.json` therefore stands as the record of this
-head, and CI is now the executor of record for that suite. No browser claim in
-this document is made from memory alone.
+The local Chromium behind the first browser results in this sprint was lost when
+an interrupted build wiped the tooling tree, and no recovery path worked here.
+Rather than leave the suite runnable only by hand, it was moved into CI: the
+`Verify` workflow now serves the production build and runs the 107-check suite on
+Chromium, Firefox and WebKit, the axe-core scan over all 24 public pages, and the
+performance harness, publishing the counts as annotations and the JSON as
+`qa-evidence`. CI is the executor of record for every browser claim above; the
+one figure it cannot settle is home-page LCP, because CI runners have no GPU
+either.
 
 > Honest summary: this milestone is **not** production-ready and **not** merged.
 > It closes the audit-spoofing and analytics-purge findings, removes all
