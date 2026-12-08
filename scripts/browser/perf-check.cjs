@@ -119,6 +119,17 @@ const launch = () => launchBrowser();
                   if (!entry.hadRecentInput) out.cls += entry.value;
                 }
               }).observe({ type: 'layout-shift', buffered: true });
+              // INP: the slowest interaction observed, reported as the p98-ish
+              // worst case the metric is defined on. Only real user input counts.
+              window.__inp = 0;
+              try {
+                new PerformanceObserver((list) => {
+                  for (const entry of list.getEntries()) {
+                    if (entry.interactionId && entry.duration > window.__inp)
+                      window.__inp = Math.round(entry.duration);
+                  }
+                }).observe({ type: 'event', buffered: true, durationThreshold: 16 });
+              } catch {}
             } catch {}
             setTimeout(() => {
               out.cls = Math.round(out.cls * 1000) / 1000;
@@ -126,6 +137,20 @@ const launch = () => launchBrowser();
             }, 1200);
           }),
       );
+
+      // A real interaction, so INP measures something. Clicking the first
+      // navigation control is representative of first-use latency and does not
+      // mutate data. If the page has no such control, INP stays null and is
+      // reported as not measured rather than as zero.
+      let inpMs = null;
+      try {
+        const target = page.locator('main a, main button').first();
+        if (await target.count()) {
+          await target.click({ timeout: 5000, noWaitAfter: true }).catch(() => {});
+          await page.waitForTimeout(600);
+          inpMs = await page.evaluate(() => (window.__inp ? window.__inp : null));
+        }
+      } catch {}
 
       const byType = {};
       let total = 0;
@@ -145,6 +170,7 @@ const launch = () => launchBrowser();
         lcpMs: vitals.lcp,
         lcpElement: vitals.lcpElement,
         cls: vitals.cls,
+        inpMs,
         requests: uniqueTransfers().size,
         totalKB: Math.round(total / 1024),
         imageKB: Math.round(imageBytes / 1024),
@@ -178,15 +204,17 @@ const launch = () => launchBrowser();
       '',
       'Raw data: `perf-results.json`.',
       '',
-      '| Profile / route | LCP (ms) |',
-      '| --- | --- |',
-      ...results.map((r) => `| ${r.profile} ${r.route} | ${r.lcpMs} |`),
+      '| Profile / route | LCP (ms) | INP (ms) | CLS |',
+      '| --- | --- | --- | --- |',
+      ...results.map(
+        (r) => `| ${r.profile} ${r.route} | ${r.lcpMs} | ${r.inpMs ?? 'not measured'} | ${r.cls} |`,
+      ),
       '',
     ].join('\n'),
   );
   const pad = (v, n) => String(v).padStart(n);
   console.log(
-    'profile  route                        load   LCP   CLS  reqs  totalKB  imgKB  fullsize',
+    'profile  route                        load   LCP   INP   CLS  reqs  totalKB  imgKB  fullsize',
   );
   for (const r of results) {
     console.log(
