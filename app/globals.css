@@ -6,24 +6,29 @@
 /* Metric-matched fallback faces                                               */
 /* -------------------------------------------------------------------------- */
 /* The webfonts are injected after hydration (components/DeferredFonts.tsx) so  */
-/* they never block first paint, which means they always arrive late. Without a */
-/* matched fallback the swap reflowed every line of text and cost 0.17 CLS on    */
-/* mobile. These faces are rescaled to the webfonts' own metrics so the swap     */
-/* does not move anything; the numbers come from real font tables via            */
-/* `npm run fonts:fallback` (scripts/site/font-fallback.mjs) and are checked in  */
-/* here so no build step is required. Do not hand-edit: regenerate.             */
+/* they never block first paint, which means they always arrive late. The swap   */
+/* reflowed every line of text - traced at ~2.2s, a single 115px jump across the */
+/* whole document - and cost 0.17 CLS on mobile. These faces are rescaled to the */
+/* webfonts' own metrics so the swap moves nothing; the numbers come from real   */
+/* font tables via `npm run fonts:fallback` (scripts/site/font-fallback.mjs) and */
+/* are checked in here so no build step is required. Do not hand-edit: regenerate. */
+/*                                                                              */
+/* The local() sources are ordered so a Linux container resolves something:      */
+/* Playwright's runner has Liberation Sans/Serif, not Arial or Georgia. A         */
+/* @font-face with no resolvable source is skipped silently, which is exactly how */
+/* the first version of this failed - it looked correct and did nothing.          */
 @font-face {
   font-family: 'Playfair Display Fallback';
-  src: local('Georgia'), local('Times New Roman');
-  size-adjust: 101.39%;
-  ascent-override: 106.72%;
-  descent-override: 24.76%;
+  src: local('Times New Roman'), local('Liberation Serif'), local('Tinos');
+  size-adjust: 111.26%;
+  ascent-override: 97.25%;
+  descent-override: 22.56%;
   line-gap-override: 0%;
   font-display: swap;
 }
 @font-face {
   font-family: 'Poppins Fallback';
-  src: local('Arial'), local('Helvetica Neue');
+  src: local('Arial'), local('Helvetica'), local('Liberation Sans'), local('Arimo');
   size-adjust: 112.16%;
   ascent-override: 93.62%;
   descent-override: 31.21%;
@@ -35,11 +40,16 @@
 /* Tokens                                                                      */
 /* -------------------------------------------------------------------------- */
 :root {
+  /* The Fallback face must be the second entry: it is what renders before the
+     webfont arrives, and it is the thing metric-matched to the webfont. Georgia and
+     Helvetica Neue come after it, not before, or the browser would pick them first
+     and the matching would never apply. */
   --font-display:
-    'Playfair Display', 'Playfair Display Fallback', Georgia, 'Times New Roman', serif;
+    'Playfair Display', 'Playfair Display Fallback', 'Times New Roman', 'Liberation Serif', Georgia,
+    serif;
   --font-sans:
-    'Poppins', 'Poppins Fallback', Inter, Lato, ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
-    Roboto, 'Helvetica Neue', Arial, sans-serif;
+    'Poppins', 'Poppins Fallback', Inter, Lato, 'Liberation Sans', Arimo, ui-sans-serif, system-ui,
+    -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
 
   --brand-black: #080808;
   --brand-charcoal: #1c1c1c;

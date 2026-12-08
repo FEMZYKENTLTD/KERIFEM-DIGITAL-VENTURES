@@ -59,14 +59,22 @@ const STACKS = [
   {
     web: 'Playfair Display',
     family: 'Playfair Display Fallback',
-    locals: ['Georgia', 'Times New Roman'],
+    // Ordered by preference, but all metric-compatible with each other (Georgia
+    // is not, so it is excluded from the match and kept only as the CSS stack's
+    // own last resort). Times New Roman and its free clones share advance widths.
+    locals: ['Times New Roman', 'Liberation Serif', 'Tinos'],
     generic: 'serif',
-    computed: fallback('playfairDisplay', ['georgia']),
+    computed: fallback('playfairDisplay', ['tinos']),
   },
   {
     web: 'Poppins',
     family: 'Poppins Fallback',
-    locals: ['Arial', 'Helvetica Neue'],
+    // Arial, Helvetica and Liberation Sans are metrically compatible, so one
+    // size-adjust corrects all three. Liberation Sans is the name Linux runners
+    // actually have (Playwright installs fonts-liberation); without it the
+    // @font-face has no usable source and is silently skipped, which is why the
+    // first attempt at this changed nothing in CI.
+    locals: ['Arial', 'Helvetica', 'Liberation Sans', 'Arimo'],
     generic: 'sans-serif',
     computed: fallback('poppins', ['arial']),
   },
