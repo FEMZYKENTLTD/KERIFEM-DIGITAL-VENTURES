@@ -147,8 +147,6 @@ jobs:
             echo "::warning title=WebKit not verified::WebKit could not be installed or run on this runner; Safari behaviour remains NOT TESTED."
           fi
           exit $code
-      - name: Install axe-core for the accessibility scan
-        run: npm i --no-save axe-core@4.10.2
       - name: axe-core accessibility scan (WCAG 2.2 AA)
         run: |
           npm run start -- -p 3212 &
