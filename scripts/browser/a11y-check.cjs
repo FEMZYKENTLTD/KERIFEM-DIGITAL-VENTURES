@@ -103,5 +103,13 @@ const BLOCKING = new Set(['serious', 'critical']);
   if (blocking.length > 0) process.exitCode = 1;
 })().catch((error) => {
   console.error(error);
+  // CI logs are not always retrievable; put the reason where the checks page
+  // shows it, with the message on one line and no characters that break the
+  // workflow-command syntax.
+  const reason = String(error && error.message ? error.message : error)
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/%/g, '%25')
+    .slice(0, 400);
+  console.log(`::error title=${engine} accessibility scan crashed::${reason}`);
   process.exit(1);
 });
