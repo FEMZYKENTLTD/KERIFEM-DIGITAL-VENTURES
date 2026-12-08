@@ -231,6 +231,34 @@ note(
 const evidenceDir = new URL('../../docs/qa-2026-12-06/evidence/', import.meta.url);
 mkdirSync(evidenceDir, { recursive: true });
 const matrixFile = new URL('grant-matrix.json', evidenceDir);
+// Views are a separate case: privileges on a view mean nothing if the view is
+// security_invoker (the caller's own rights on the base table apply), but they
+// mean everything if it is not. Check both, and never infer one from the other.
+const views = (
+  await db.query(
+    `select c.relname,
+            coalesce((select option_value from pg_options_to_table(c.reloptions)
+                       where option_name='security_invoker'), 'not set') as security_invoker,
+            coalesce((select array_to_string(array_agg(distinct g.privilege_type), ',')
+                        from information_schema.role_table_grants g
+                       where g.table_schema='public' and g.table_name=c.relname
+                         and g.grantee='anon'), '') as anon
+       from pg_class c join pg_namespace n on n.oid=c.relnamespace
+      where n.nspname='public' and c.relkind in ('v','m')
+      order by c.relname`,
+  )
+).rows;
+const unsafeViews = views.filter((v) => v.anon !== '' && !/^(on|true)$/i.test(v.security_invoker));
+note(
+  unsafeViews.length === 0,
+  'no view exposes anon privileges over an invoker-unsafe base',
+  unsafeViews.length
+    ? unsafeViews
+        .map((v) => `${v.relname} (security_invoker=${v.security_invoker}, anon=${v.anon})`)
+        .join('; ')
+    : `${views.length} view(s): ${views.map((v) => `${v.relname}[invoker=${v.security_invoker},anon=${v.anon || 'none'}]`).join(', ')}`,
+);
+
 writeFileSync(
   matrixFile,
   JSON.stringify(
@@ -245,6 +273,11 @@ writeFileSync(
       })),
       truncatableByClientRole: truncatable.n,
       rlsDisabled: rlsOff,
+      views: views.map((v) => ({
+        view: v.relname,
+        securityInvoker: v.security_invoker,
+        anon: v.anon ? v.anon.split(',') : [],
+      })),
     },
     null,
     2,

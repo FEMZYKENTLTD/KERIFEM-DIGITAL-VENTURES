@@ -208,5 +208,12 @@
     }
   ],
   "truncatableByClientRole": 0,
-  "rlsDisabled": []
+  "rlsDisabled": [],
+  "views": [
+    {
+      "view": "growth_campaign_attribution",
+      "securityInvoker": "on",
+      "anon": []
+    }
+  ]
 }

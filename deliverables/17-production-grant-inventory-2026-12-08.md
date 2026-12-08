@@ -60,6 +60,22 @@ Before the fix, on the production-shaped database: 1 relation `TRUNCATE`able by
 `anon`, 1 `DELETE`able. After adding `enquiries` to
 `20261201000009_anon_privilege_hardening.sql`: none.
 
+## Views
+
+`growth_campaign_attribution` is the only view. In production `anon` and
+`authenticated` hold full DML on it, which would matter if it were a normal view:
+a non-invoker view runs with the owner's rights, so a grant on the view is a grant
+to the data behind it. It is declared `security_invoker=true`, so a query as `anon`
+is evaluated against `anon`'s own privileges on `enquiries` — and `anon` has none,
+so it fails with `42501` rather than returning rows. The privilege is noise, not a
+leak.
+
+That is a property worth testing, not assuming, so `npm run test:migrations` now
+asserts that no view grants anon anything unless it is security-invoker. It passes
+for the one view. The view's grants are still removed by
+`20261201000001_attribution_view_service_role.sql`, which is additive and does not
+depend on the December schema work.
+
 ## Repository: 34 relations, clean install
 
 | Check                                      | Result  |
