@@ -12,7 +12,10 @@ const fs = require('node:fs');
 const { createLauncher } = require('./launch.cjs');
 
 const base = process.env.LOCAL_BASE_URL || 'http://127.0.0.1:3200';
-const ROUTES = ['/', '/portfolio', '/services/creative-canvas', '/contact'];
+// Routes must be real: an earlier version measured /services/creative-canvas,
+// which is not a service slug, so its numbers described a 404 page. The check
+// below fails the run if any measured route does not answer 200.
+const ROUTES = ['/', '/portfolio', '/services/design', '/contact'];
 const PROFILES = {
   desktop: { viewport: { width: 1440, height: 900 }, throttling: null },
   // ~Slow 4G, close to Google's mobile test profile.
@@ -81,7 +84,11 @@ const launch = () => launchBrowser();
       }
 
       const t0 = Date.now();
-      await page.goto(base + route, { waitUntil: 'load', timeout: 120000 });
+      const response = await page.goto(base + route, { waitUntil: 'load', timeout: 120000 });
+      const status = response ? response.status() : 0;
+      if (status !== 200) {
+        throw new Error(`route ${route} answered HTTP ${status}; metrics for it are meaningless`);
+      }
       const loadMs = Date.now() - t0;
       // Let late images settle so "images after load" is meaningful.
       await page.waitForTimeout(profile.throttling ? 6000 : 2500);
