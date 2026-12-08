@@ -104,7 +104,7 @@ const launch = () => launchBrowser();
       const vitals = await page.evaluate(
         () =>
           new Promise((resolve) => {
-            const out = { lcp: 0, cls: 0, lcpElement: '' };
+            const out = { lcp: 0, cls: 0, lcpElement: '', shifts: [] };
             try {
               new PerformanceObserver((list) => {
                 const e = list.getEntries();
@@ -116,7 +116,23 @@ const launch = () => launchBrowser();
               }).observe({ type: 'largest-contentful-paint', buffered: true });
               new PerformanceObserver((list) => {
                 for (const entry of list.getEntries()) {
-                  if (!entry.hadRecentInput) out.cls += entry.value;
+                  if (entry.hadRecentInput) continue;
+                  out.cls += entry.value;
+                  // Attribute every shift to the nodes that moved, so a CLS score
+                  // is actionable instead of a number to argue about.
+                  out.shifts.push({
+                    value: Math.round(entry.value * 10000) / 10000,
+                    at: Math.round(entry.startTime),
+                    nodes: (entry.sources || []).slice(0, 3).map((src) => {
+                      const el = src.node;
+                      if (!el) return '?';
+                      const cls =
+                        typeof el.className === 'string' && el.className
+                          ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.')
+                          : '';
+                      return (el.tagName || 'node').toLowerCase() + cls;
+                    }),
+                  });
                 }
               }).observe({ type: 'layout-shift', buffered: true });
               // INP: the slowest interaction observed, reported as the p98-ish
@@ -170,6 +186,7 @@ const launch = () => launchBrowser();
         lcpMs: vitals.lcp,
         lcpElement: vitals.lcpElement,
         cls: vitals.cls,
+        clsShifts: vitals.shifts.sort((a, b) => b.value - a.value).slice(0, 5),
         inpMs,
         requests: uniqueTransfers().size,
         totalKB: Math.round(total / 1024),
@@ -227,7 +244,10 @@ const launch = () => launchBrowser();
   for (const r of results) {
     console.log(
       `::notice title=${r.profile} ${r.route}::load ${r.loadMs}ms · LCP ${r.lcpMs}ms · ` +
-        `INP ${r.inpMs ?? 'not measured'}ms · CLS ${r.cls} · ${r.requests} req · ${r.totalKB}KB`,
+        `INP ${r.inpMs === null ? 'not measured' : r.inpMs + 'ms'} · CLS ${r.cls} · ${r.requests} req · ${r.totalKB}KB` +
+        (r.clsShifts.length
+          ? ` · largest shift ${r.clsShifts[0].value} at ${r.clsShifts[0].at}ms (${r.clsShifts[0].nodes.join(', ')})`
+          : ''),
     );
   }
   console.log(JSON.stringify(summary, null, 2));
