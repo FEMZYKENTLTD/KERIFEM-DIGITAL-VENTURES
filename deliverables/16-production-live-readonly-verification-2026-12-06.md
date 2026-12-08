@@ -91,99 +91,31 @@ site_analytics_sessions.
 42 grant rows were returned in total (16 for `anon`, 26 for `authenticated`).
 
 Most of those tables have RLS enabled, which blocks rows but **not `TRUNCATE`** —
-`TRUNCATE` is not row-filtered and does not consult policies. So an anon key can
-empty a table it cannot read a row from. Two of them are worse than that:
+`TRUNCATE` is not row-filtered and does not consult policies. So an anon key holds
+the right to empty a table it cannot read a row from. Three relations deserve
+individual comment:
 
-| Table                                 | RLS     | Policies | Consequence                                                                                                                                                              |
-| ------------------------------------- | ------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `growth_campaign_attribution`         | **off** | 0        | A view-backed relation with RLS disabled: anon has full `SELECT`/`INSERT`/`UPDATE`/`DELETE`/`TRUNCATE` on it, with nothing filtering rows.                               |
-| `growth_contacts`                     | on      | **0**    | No policy denies, no policy permits: anon and api requests are refused rows, but the table is one `CREATE POLICY` away from exposure and the grants are already maximal. |
-| `site_analytics_events` / `_sessions` | on      | **0**    | Same shape; plus the definer bypass in section 2.                                                                                                                        |
+| Table                                 | RLS     | Policies | Consequence                                                                                                                                                        |
+| ------------------------------------- | ------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `growth_campaign_attribution`         | **off** | 0        | A `relkind='v'` view over `enquiries`; `anon` holds `SELECT` and `TRUNCATE` on it. See the correction below: this is **not** the data leak it first appears to be. |
+| `growth_contacts`                     | on      | **0**    | No policy permits and none denies, so row access is refused today — but the grants are already maximal, and one added `CREATE POLICY` would expose the table.      |
+| `site_analytics_events` / `_sessions` | on      | **0**    | Same shape, plus the definer bypass in section 2. `has_table_privilege('anon', …, 'truncate')` measures **true** on `site_analytics_events`.                       |
 
-`20261201000009_anon_privilege_hardening.sql` revokes these to least privilege
-and is fixture-tested. **Not applied.**
+### Correction — the attribution view is not a data leak
 
-Note this is also why the app's own audit writes fail today: `growth_activity`
-grants `authenticated` **`SELECT` only**, with one owner `SELECT` policy.
-`20261201000007_audit_event_integrity.sql` adds the owner-session triggers that
-make audit rows derivable without client write grants. **Not applied**, so the
-application's audit-readiness gate (`growth_lifecycle_audit_ready()`) does not
-exist in production and CRM/document mutations correctly refuse to write.
+Reading "RLS off, no policies, `anon` has `SELECT`" as "anyone can read enquiry
+attribution" is wrong, and this document corrects itself after measuring the rest
+of the chain:
 
----
+- `has_table_privilege('anon','public.enquiries','select')` is **false**. `anon`
+  holds no grant on `enquiries` at all; only `service_role` does.
+- The view is declared with `reloptions = security_invoker=true`, so it evaluates
+  the **caller's** privileges rather than the owner's.
 
-## 4. VERIFIED: the document tables do not exist in production
-
-`growth_documents` and `growth_document_events` are absent from `pg_class`
-entirely. They are created by the December schema migrations
-(`20261201000002`/`000003`), which are also unapplied.
-
-Consequence, and it is the safe one: `20261201000006`'s
-`growth_document_audit_ready()` gate is absent too, so the application's document
-upload and delete paths fail closed and render `docnotice=save-failed` rather than
-silently succeeding. The December rollout order in the handover
-(schema `000002`/`000003` **before** audit `000006`/`000007`) is therefore not
-advisory: `000006`/`000007` hard-fail against today's production schema because
-their parent tables do not exist.
-
----
-
-## 5. What this changes in the handover
-
-| Item                                        | Previous label     | Now                                                                                                                                                    |
-| ------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Anon privilege exposure on lifecycle tables | VERIFIED (fixture) | **VERIFIED (production catalog)** — 16 tables, full DML + `TRUNCATE`, `growth_campaign_attribution` with RLS off                                       |
-| `purge_site_analytics` anon-executable      | VERIFIED (fixture) | **VERIFIED (production catalog)** — live unauthenticated analytics wipe path                                                                           |
-| Audit path readiness in production          | PARTIALLY VERIFIED | **VERIFIED (production catalog)** — `authenticated` has `SELECT` only on `growth_activity`; the readiness gates do not exist, so mutations fail closed |
-| Document subsystem in production            | NOT TESTED         | **VERIFIED (production catalog)** — tables absent, gates absent, upload fails closed                                                                   |
-| Migration history                           | VERIFIED           | **VERIFIED again**, unchanged: 17 entries, no December migration                                                                                       |
-
-These are **authorization and schema facts**, proven from the catalog. They are
-not a substitute for exercising the API with real JWTs: no HTTP request was made
-against the project, and the exact PostgREST behaviour of an anon call to
-`purge_site_analytics` is inferred from the grant + `prosecdef` + missing polices,
-not observed. That inference is strong (definer runs as `postgres`, no policy on
-the table, `EXECUTE` granted to `anon`) but it is recorded honestly as an
-inference.
-
-## 6. Pre-flight: `20261201000008` applies cleanly to production's real shape
-
-The fix had only ever been tested against a fixture's own definition of the
-function, so it was worth checking it against the definition production actually
-has. Production's function is:
-
-```
-purge_site_analytics(older_than interval DEFAULT '1 year 1 mon')  -- owner: postgres
-```
-
-A `create or replace function` of the same signature, an idempotent second apply,
-`search_path` pinning, the 30-day floor and the JWT refusal were exercised against
-a database seeded with exactly that definition and the production
-`site_analytics_events` column shape (`@electric-sql/pglite`, no network):
-
-| Check                                                         | Result                                               |
-| ------------------------------------------------------------- | ---------------------------------------------------- |
-| `create or replace` over the existing signature               | applied                                              |
-| Second apply (migration re-run)                               | applied again — idempotent                           |
-| `has_function_privilege('anon', …, 'execute')` after          | **false**                                            |
-| `has_function_privilege('authenticated', …, 'execute')` after | **false**                                            |
-| `has_function_privilege('service_role', …, 'execute')` after  | true (retention job preserved)                       |
-| `proconfig` after                                             | `search_path=""` pinned                              |
-| Window `0 seconds` / `29 days`                                | refused: "retention window must be at least 30 days" |
-| Window `30 days`                                              | allowed — deleted 371 of 400 seeded rows             |
-| Window `13 months`                                            | allowed — deleted 0                                  |
-| Call with an end-user JWT subject set                         | refused: `not authorized` (42501)                    |
-
-**PARTIALLY VERIFIED**: this proves the migration is correct and executable
-against production's real function shape. It is **not** a production
-application — nothing was written to the project — and `auth.uid()` had to be
-stubbed to run offline, so the JWT branch is proven against a faithful stub rather
-than a real Supabase session.
-
-## 7. The one action that would close the worst of this
-
-Applying `20261201000008` alone removes the unauthenticated analytics wipe and is
-independent of the schema migrations. Applying `20261201000009` removes the anon
-`TRUNCATE`/DML grants. Neither requires the other December migrations. Both are
-fixture-tested and both need **separate written owner approval** — nothing here
-has been executed, and no migration will be applied by this branch.
+An anonymous `SELECT` against the view therefore returns no rows instead of
+aggregated enquiry data. The residual issues are smaller but still worth fixing:
+`anon` has no business holding any privilege on that relation, and `TRUNCATE` is
+granted (truncating a view fails, so it is not exploitable — but the grant should
+not exist). This is attack surface, not exposure. The correction is written down
+rather than silently edited because the overstated claim appeared in an earlier
+revision of this document.
