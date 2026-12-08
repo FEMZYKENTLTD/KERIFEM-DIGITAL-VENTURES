@@ -146,7 +146,41 @@ not observed. That inference is strong (definer runs as `postgres`, no policy on
 the table, `EXECUTE` granted to `anon`) but it is recorded honestly as an
 inference.
 
-## 6. The one action that would close the worst of this
+## 6. Pre-flight: `20261201000008` applies cleanly to production's real shape
+
+The fix had only ever been tested against a fixture's own definition of the
+function, so it was worth checking it against the definition production actually
+has. Production's function is:
+
+```
+purge_site_analytics(older_than interval DEFAULT '1 year 1 mon')  -- owner: postgres
+```
+
+A `create or replace function` of the same signature, an idempotent second apply,
+`search_path` pinning, the 30-day floor and the JWT refusal were exercised against
+a database seeded with exactly that definition and the production
+`site_analytics_events` column shape (`@electric-sql/pglite`, no network):
+
+| Check                                                         | Result                                               |
+| ------------------------------------------------------------- | ---------------------------------------------------- |
+| `create or replace` over the existing signature               | applied                                              |
+| Second apply (migration re-run)                               | applied again — idempotent                           |
+| `has_function_privilege('anon', …, 'execute')` after          | **false**                                            |
+| `has_function_privilege('authenticated', …, 'execute')` after | **false**                                            |
+| `has_function_privilege('service_role', …, 'execute')` after  | true (retention job preserved)                       |
+| `proconfig` after                                             | `search_path=""` pinned                              |
+| Window `0 seconds` / `29 days`                                | refused: "retention window must be at least 30 days" |
+| Window `30 days`                                              | allowed — deleted 371 of 400 seeded rows             |
+| Window `13 months`                                            | allowed — deleted 0                                  |
+| Call with an end-user JWT subject set                         | refused: `not authorized` (42501)                    |
+
+**PARTIALLY VERIFIED**: this proves the migration is correct and executable
+against production's real function shape. It is **not** a production
+application — nothing was written to the project — and `auth.uid()` had to be
+stubbed to run offline, so the JWT branch is proven against a faithful stub rather
+than a real Supabase session.
+
+## 7. The one action that would close the worst of this
 
 Applying `20261201000008` alone removes the unauthenticated analytics wipe and is
 independent of the schema migrations. Applying `20261201000009` removes the anon
