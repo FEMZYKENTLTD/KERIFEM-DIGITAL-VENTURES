@@ -93,6 +93,40 @@ history mutation), with **C** as the durable follow-up if reproducibility is a
 requirement. B should be rejected: it converts an unexplained state into a
 recorded false claim.
 
+## Sequence test (fresh install, idempotency, resulting state) — VERIFIED
+
+`npm run test:migrations` (`scripts/db/migration-sequence-check.mjs`) now applies
+the entire repository sequence to an embedded PostgreSQL and asserts the resulting
+security state. It runs in CI.
+
+| Property                                                                 | Result                                                                                                       |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| All 21 repository migrations apply in filename order on a fresh database | **PASS** — 35 public tables, 79 indexes, 18 enabled triggers                                                 |
+| `anon` cannot execute `purge_site_analytics`                             | **PASS**                                                                                                     |
+| `authenticated` cannot execute `purge_site_analytics`                    | **PASS**                                                                                                     |
+| `service_role` retains `purge_site_analytics`                            | **PASS**                                                                                                     |
+| `purge_site_analytics` pins `search_path`                                | **PASS** (`search_path=""`)                                                                                  |
+| `anon` holds **zero** table privileges in `public`                       | **PASS**                                                                                                     |
+| RLS enabled on the five security-critical tables                         | **PASS**                                                                                                     |
+| Audit/document readiness gates installed                                 | **PASS** — `growth_lifecycle_audit_ready`, `growth_document_audit_ready`, `growth_authorize_document_access` |
+| Audit triggers installed                                                 | **PASS** — 18 enabled                                                                                        |
+
+**Re-runnability is 11 of 21.** Ten migrations are _not_ re-runnable on top of
+their own result — the same ten that also lack `begin`/`commit`: the eight
+`20261123*`/`20261128*` files, plus `20261201000002` and `20261201000003`. They
+fail with "already exists" on a second apply. The other 11, including every audit
+and privilege migration, are idempotent.
+
+This is measured and reported rather than treated as a failure, because it only
+matters if a migration is retried — and the release runbook forbids retrying. It
+does mean a **fresh install and a replay are not interchangeable**, which is part
+of why the history repair in the table above is not safe to automate.
+
+The test stubs `auth.users`, `storage.buckets`/`objects` and `public.enquiries`,
+because the migrations that create them are applied in the hosted project but are
+**not in this repository**. That is the version-mismatch problem this document
+describes, reproduced in a controlled environment.
+
 ## Status
 
 - Version mismatch: **VERIFIED** (read-only catalog + migration history).
