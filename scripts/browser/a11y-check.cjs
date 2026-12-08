@@ -15,6 +15,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { createLauncher } = require('./launch.cjs');
+const { publicPages } = require('./routes.cjs');
 
 const base = process.env.LOCAL_BASE_URL || 'http://127.0.0.1:3000';
 if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base))
@@ -23,7 +24,9 @@ const engine = process.env.BROWSER_ENGINE || 'chromium';
 const resultsFile = process.env.RESULTS_FILE || `docs/qa-2026-12-06/a11y-results-${engine}.json`;
 const axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 
-const ROUTES = ['/', '/portfolio', '/services', '/services/creative-canvas', '/contact', '/about'];
+// Every public page the app itself declares, so a new page is scanned without
+// anyone remembering to add it here. The format is an inline summary per route.
+const ROUTES = publicPages();
 const BLOCKING = new Set(['serious', 'critical']);
 
 (async () => {

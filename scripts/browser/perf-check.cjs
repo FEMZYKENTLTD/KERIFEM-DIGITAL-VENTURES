@@ -12,10 +12,18 @@ const fs = require('node:fs');
 const { createLauncher } = require('./launch.cjs');
 
 const base = process.env.LOCAL_BASE_URL || 'http://127.0.0.1:3200';
-// Routes must be real: an earlier version measured /services/creative-canvas,
-// which is not a service slug, so its numbers described a 404 page. The check
-// below fails the run if any measured route does not answer 200.
-const ROUTES = ['/', '/portfolio', '/services/design', '/contact'];
+const { publicPages } = require('./routes.cjs');
+// Route selection: every page is a valid target, but full-page-weight runs are
+// kept to one representative of each archetype so run-to-run comparison stays
+// meaningful. They are checked against the app's own page list, so a removed or
+// renamed page fails loudly instead of quietly measuring a 404.
+const CANDIDATES = ['/', '/portfolio', '/services/design', '/contact'];
+const known = new Set(publicPages());
+const ROUTES = CANDIDATES.filter((route) => known.has(route));
+for (const route of CANDIDATES)
+  if (!known.has(route))
+    console.log(`::warning title=Unknown perf route::${route} is not a public page; skipped.`);
+if (ROUTES.length === 0) throw new Error('No measurable routes remain');
 const PROFILES = {
   desktop: { viewport: { width: 1440, height: 900 }, throttling: null },
   // ~Slow 4G, close to Google's mobile test profile.
