@@ -132,7 +132,20 @@ jobs:
           LOCAL_BASE_URL=http://127.0.0.1:3210 node scripts/site/audit.cjs
           code=$?
           echo "::endgroup::"
-          if [ "$code" -ne 0 ]; then status=1; fi
+          if [ "$code" -ne 0 ]; then
+            status=1
+            node -e '
+              const fs = require("node:fs");
+              const f = "docs/qa-2026-12-06/site-audit.json";
+              if (!fs.existsSync(f)) {
+                console.log("::error title=site audit produced no results::site-audit.json missing");
+                process.exit(0);
+              }
+              const d = JSON.parse(fs.readFileSync(f, "utf8"));
+              for (const p of d.problems.slice(0, 10))
+                console.log(`::error title=site audit ${p.kind}::${p.url} — ${p.detail}`);
+            '
+          fi
           echo "::group::performance (Chromium)"
           LOCAL_BASE_URL=http://127.0.0.1:3210 node scripts/browser/perf-check.cjs
           code=$?
@@ -176,15 +189,25 @@ jobs:
           exit $code
       - name: Fail the job if any browser or accessibility suite failed
         if: always()
+        env:
+          SUITE: ${{ steps.suite.outcome }}
+          AXE: ${{ steps.axe.outcome }}
         run: |
+          echo "browser/performance/site suite: $SUITE"
+          echo "axe-core scan: $AXE"
           failed=0
-          [ "${{ steps.suite.outcome }}" = "failure" ] && failed=1
-          [ "${{ steps.axe.outcome }}" = "failure" ] && failed=1
-          echo "browser suite: ${{ steps.suite.outcome }}; axe scan: ${{ steps.axe.outcome }}"
-          if [ "$failed" -ne 0 ]; then
-            echo "::error title=Browser or accessibility gate failed::See the annotations on this run for the failing checks."
-            exit 1
+          # `continue-on-error` masks a failure as a green step, so the step's
+          # `outcome` is the only honest signal. Name the culprit in the
+          # annotation: a bare "gate failed" cannot be acted on without logs.
+          if [ "$SUITE" != "success" ]; then
+            failed=1
+            echo "::error title=browser/performance/site suite $SUITE::$SUITE — the browser engines, the site audit or the performance harness reported a problem. Check the annotations emitted by those steps."
           fi
+          if [ "$AXE" != "success" ]; then
+            failed=1
+            echo "::error title=axe-core scan $AXE::$AXE — see the accessibility annotations for the failing rule, page and selector."
+          fi
+          exit $failed
       - name: Write the QA summary
         if: always()
         run: |
