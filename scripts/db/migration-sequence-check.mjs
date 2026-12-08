@@ -22,7 +22,12 @@
  * not in this repository — that is itself a documented release blocker — so the
  * stub is deliberately minimal and is called out in the output.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
 import path from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 
@@ -31,7 +36,14 @@ const files = readdirSync(DIR)
   .filter((f) => f.endsWith('.sql'))
   .sort();
 
-const BOOTSTRAP = `
+/**
+ * Supabase's hosted project grants every new public table to anon/authenticated/
+ * service_role by default. A plain PGlite database does not, so a migration set
+ * can look safe on a clean install and still leave anon holding DELETE and
+ * TRUNCATE in production. Running both shapes is what separates "the repo
+ * revokes these" from "nobody ever granted them here".
+ */
+const bootstrap = ({ supabaseDefaultPrivileges }) => `
   create schema auth;
   create schema storage;
   create role anon;
@@ -64,7 +76,18 @@ const BOOTSTRAP = `
   );
 
   -- Production base table created by a migration that is applied in the hosted
-  -- project but absent from this repository (deliverable 15).
+  -- project but absent from this repository (deliverable 15). The stub mirrors
+  -- the live table's security posture too: production has RLS enabled with zero
+  -- policies, which is what makes it service-role-only. A stub without RLS would
+  -- make this test report a failure that exists only in the test.
+  ${
+    supabaseDefaultPrivileges
+      ? `grant usage on schema public to anon, authenticated, service_role;
+          alter default privileges in schema public
+            grant all on tables to anon, authenticated, service_role;`
+      : ''
+  }
+
   create table public.enquiries (
     id bigserial primary key,
     created_at timestamptz not null default now(),
@@ -72,11 +95,12 @@ const BOOTSTRAP = `
     payload jsonb not null default '{}'::jsonb,
     status text, workflow_status text, notification_detail text
   );
+  alter table public.enquiries enable row level security;
 `;
 
-const fresh = async () => {
+const fresh = async (shape = { supabaseDefaultPrivileges: false }) => {
   const db = new PGlite();
-  await db.exec(BOOTSTRAP);
+  await db.exec(bootstrap(shape));
   return db;
 };
 
@@ -87,7 +111,15 @@ const note = (ok, label, detail = '') => {
 };
 
 // 1. Fresh install, whole sequence in order.
-const db = await fresh();
+// Apply the whole set to both shapes. The clean install proves the files apply in
+// order; the Supabase-shaped one proves they also leave the database safe when
+// the platform has already granted everything to every client role.
+const SHAPES = [
+  { name: 'clean install', supabaseDefaultPrivileges: false },
+  { name: 'Supabase default privileges', supabaseDefaultPrivileges: true },
+];
+
+const db = await fresh(SHAPES[0]);
 let freshFailures = 0;
 for (const file of files) {
   try {
@@ -127,6 +159,109 @@ const anonGrants = await one(
 );
 note(anonGrants.n === 0, 'anon holds no table privileges in public', `${anonGrants.n} grants`);
 
+// 2b. Full per-relation matrix for the three client roles. Counting anon's grants
+// proves anon specifically; it says nothing about whether every *other* relation
+// is safe. This covers all of them, and separates DML from TRUNCATE/REFERENCES/
+// TRIGGER, which are not gated by RLS at all.
+const matrix = (
+  await db.query(
+    `select c.relname,
+            coalesce(array_to_string(array_agg(distinct g.privilege_type) filter (where g.grantee='anon'), ','), '') as anon,
+            coalesce(array_to_string(array_agg(distinct g.privilege_type) filter (where g.grantee='authenticated'), ','), '') as auth,
+            coalesce(array_to_string(array_agg(distinct g.privilege_type) filter (where g.grantee='service_role'), ','), '') as svc
+       from pg_class c
+       join pg_namespace n on n.oid = c.relnamespace
+       left join information_schema.role_table_grants g
+              on g.table_schema='public' and g.table_name=c.relname
+      where n.nspname='public' and c.relkind='r'
+      group by c.relname
+      order by c.relname`,
+  )
+).rows;
+
+const relations = matrix.length;
+const anonDml = matrix.filter((r) => /INSERT|UPDATE|DELETE|SELECT/.test(r.anon));
+const anonTruncate = matrix.filter((r) => /TRUNCATE/.test(r.anon));
+const authTruncate = matrix.filter((r) => /TRUNCATE/.test(r.auth));
+note(
+  anonDml.length === 0,
+  'anon holds no DML on any public relation',
+  `${anonDml.length}/${relations} relations`,
+);
+note(
+  anonTruncate.length === 0,
+  'anon holds no TRUNCATE on any public relation',
+  `${anonTruncate.length}/${relations}`,
+);
+note(
+  authTruncate.length === 0,
+  'authenticated holds no TRUNCATE on any public relation',
+  `${authTruncate.length}/${relations}`,
+);
+
+// TRUNCATE is not filtered by RLS, so a table can have RLS enabled, zero policies
+// and still be truncatable by any role holding the privilege. Check the two
+// things independently rather than treating RLS as if it covered truncation.
+const truncatable = await one(
+  `select count(*)::int as n from pg_class c
+     join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public' and c.relkind='r'
+      and (has_table_privilege('anon', c.oid, 'TRUNCATE')
+        or has_table_privilege('authenticated', c.oid, 'TRUNCATE'))`,
+);
+note(
+  truncatable.n === 0,
+  'no public relation is TRUNCATEable by a client role',
+  `${truncatable.n} relations`,
+);
+
+const rlsOff = (
+  await db.query(
+    `select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace
+      where n.nspname='public' and c.relkind='r' and not c.relrowsecurity
+      order by c.relname`,
+  )
+).rows.map((r) => r.relname);
+note(
+  rlsOff.length === 0,
+  'every public relation has RLS enabled',
+  rlsOff.length ? rlsOff.join(', ') : `${relations} relations`,
+);
+
+const evidenceDir = new URL('../../docs/qa-2026-12-06/evidence/', import.meta.url);
+mkdirSync(evidenceDir, { recursive: true });
+const matrixFile = new URL('grant-matrix.json', evidenceDir);
+writeFileSync(
+  matrixFile,
+  JSON.stringify(
+    {
+      generatedFrom: 'npm run test:migrations (fresh install of every repo migration)',
+      relations,
+      rows: matrix.map((r) => ({
+        relation: r.relname,
+        anon: r.anon ? r.anon.split(',') : [],
+        authenticated: r.auth ? r.auth.split(',') : [],
+        service_role: r.svc ? r.svc.split(',') : [],
+      })),
+      truncatableByClientRole: truncatable.n,
+      rlsDisabled: rlsOff,
+    },
+    null,
+    2,
+  ) + '\n',
+);
+try {
+  execFileSync(
+    process.execPath,
+    [require.resolve('prettier/bin/prettier.cjs'), '--write', fileURLToPath(matrixFile)],
+    {
+      stdio: 'ignore',
+    },
+  );
+} catch {
+  // Formatting is cosmetic; the assertions above are what gate the run.
+}
+
 const rls = (
   await db.query(
     `select c.relname, c.relrowsecurity from pg_class c
@@ -163,6 +298,36 @@ note(triggers.n > 0, 'audit triggers are installed', `${triggers.n} enabled trig
 
 const indices = await one(`select count(*)::int as n from pg_indexes where schemaname='public'`);
 note(indices.n > 20, 'indexes created', `${indices.n} public indexes`);
+
+// 2c. The same migration set against a Supabase-shaped database.
+for (const shape of SHAPES.slice(1)) {
+  const shaped = await fresh(shape);
+  let applyFailures = 0;
+  for (const file of files) {
+    try {
+      await shaped.exec(readFileSync(path.join(DIR, file), 'utf8'));
+    } catch {
+      applyFailures++;
+    }
+  }
+  note(applyFailures === 0, `all migrations apply with ${shape.name}`, `${applyFailures} failures`);
+
+  const exposed = (
+    await shaped.query(
+      `select c.relname from pg_class c
+         join pg_namespace n on n.oid=c.relnamespace
+        where n.nspname='public' and c.relkind='r'
+          and (has_table_privilege('anon', c.oid, 'TRUNCATE')
+            or has_table_privilege('anon', c.oid, 'DELETE'))
+        order by c.relname`,
+    )
+  ).rows.map((r) => r.relname);
+  note(
+    exposed.length === 0,
+    `anon holds no destructive privilege with ${shape.name}`,
+    exposed.length ? exposed.join(', ') : 'none',
+  );
+}
 
 // 3. Re-runnability, measured per migration on top of its own result.
 const notRerunnable = [];

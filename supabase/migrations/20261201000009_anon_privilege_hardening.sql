@@ -30,7 +30,16 @@ declare
     'growth_projects','growth_milestones','growth_project_tasks','growth_onboarding_checklist',
     'growth_retention_reviews'
   ];
-  server_only text[] := array['site_analytics_events','site_analytics_sessions'];
+  -- `enquiries` is created by a migration that predates this repository, so its
+  -- grants were never written down here. In production anon holds nothing on it,
+  -- but that is a fact about one database, not a property of this schema: on a
+  -- project where Supabase's default privileges applied to it, anon would hold
+  -- DELETE and TRUNCATE like any other unlisted table (proven by the
+  -- production-shaped run of npm run test:migrations). It is service-role-only
+  -- in the application, so it belongs in this list.
+  server_only text[] := array[
+    'site_analytics_events','site_analytics_sessions','enquiries'
+  ];
 begin
   -- Lifecycle tables: the owner JWT needs SELECT/INSERT/UPDATE only.
   foreach t in array lifecycle loop
@@ -80,6 +89,34 @@ begin
       execute format('revoke all on sequence public.%I from public, anon, authenticated', seq);
     end if;
   end loop;
+end $$;
+
+-- Self-check: this migration exists to leave no client role holding a
+-- destructive privilege, and TRUNCATE is not gated by RLS, so "RLS is on" is not
+-- evidence. Fail the transaction rather than commit a schema that still looks
+-- hardened but is not. Scoped to the tables above plus anything else in public
+-- that predates this repository, which is exactly where the gap was.
+do $$
+declare
+  offender text;
+  offenders text[] := array[]::text[];
+begin
+  for offender in
+    select c.relname from pg_catalog.pg_class c
+      join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relkind = 'r'
+       and (has_table_privilege('anon', c.oid, 'TRUNCATE')
+         or has_table_privilege('anon', c.oid, 'DELETE')
+         or has_table_privilege('anon', c.oid, 'REFERENCES')
+         or has_table_privilege('anon', c.oid, 'TRIGGER'))
+     order by c.relname
+  loop
+    offenders := offenders || offender;
+  end loop;
+  if array_length(offenders, 1) > 0 then
+    raise exception 'anon still holds TRUNCATE/DELETE/REFERENCES/TRIGGER on: %', array_to_string(offenders, ', ')
+      using hint = 'Add these relations to the server_only or lifecycle list above.';
+  end if;
 end $$;
 
 commit;
