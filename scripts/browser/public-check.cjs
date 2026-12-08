@@ -158,7 +158,14 @@ if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base))
     record(`${name} backdrop close`, (await dialog.count()) === 0);
     record(`${name} page exceptions`, errors.length === 0, errors.join(' | ').slice(0, 500));
     const externalOnly = consoleErrors.every(
-      (m) => m === 'Failed to load resource: net::ERR_FAILED',
+      (m) =>
+        m === 'Failed to load resource: net::ERR_FAILED' ||
+        // Next's client can start fetching an RSC payload for a link before the
+        // harness's route interception is in place and log a browser-specific
+        // navigation fallback. It is a harness timing artefact, not a page
+        // error; Firefox and WebKit word it differently, so match the shape
+        // rather than one engine's text.
+        (/Failed to fetch RSC payload/i.test(m) && /Falling back to browser navigation/i.test(m)),
     );
     record(
       `${name} console errors are blocked-external only`,
