@@ -10,6 +10,7 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 
 const base = process.env.LOCAL_BASE_URL || 'http://127.0.0.1:3000';
 const OUT = process.env.OUT_FILE || 'docs/qa-2026-12-06/site-audit.json';
@@ -209,6 +210,17 @@ function normalise(href) {
       2,
     ),
   );
+
+  // The artifact is committed and format:check runs over it, so format it with
+  // the repository's own Prettier instead of hand-rolling indentation. A raw
+  // JSON.stringify here broke CI's format gate on every run.
+  try {
+    execFileSync(process.execPath, [require.resolve('prettier/bin/prettier.cjs'), '--write', OUT], {
+      stdio: 'ignore',
+    });
+  } catch {
+    console.log('::warning title=audit artifact not formatted::prettier could not format ' + OUT);
+  }
 
   console.log(`pages ${checked.length}, images ${imageUrls.size}, links ${internalLinks.size}`);
   for (const p of problems) console.log(`FAIL ${p.kind} ${p.url}: ${p.detail}`);
