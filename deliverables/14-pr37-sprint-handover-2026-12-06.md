@@ -7,7 +7,12 @@ Status labels used throughout: **VERIFIED** (reproduced by a named command),
 **PARTIALLY VERIFIED** (proved with a stated limitation), **BLOCKED**
 (external dependency or authorization gate), **NOT TESTED**.
 
-Production was touched only by read-only catalog queries. No migration, repair,
+Production was touched only by read-only catalog queries. Those queries were
+re-run against the live project at the end of this sprint and are written up in
+`deliverables/16-production-live-readonly-verification-2026-12-06.md`; they
+confirm that none of the December security migrations is applied, that the
+unauthenticated `purge_site_analytics` path is live, and that `anon` holds
+`TRUNCATE` on 16 tables. No migration, repair,
 record, Storage object, key, infrastructure or paid service was changed.
 
 ---
