@@ -73,7 +73,11 @@ jobs:
       - name: Install WebKit (non-blocking)
         continue-on-error: true
         run: npx playwright install --with-deps webkit
+      # Each measurement step is non-blocking so an earlier failure cannot skip
+      # the later evidence; a single gate step at the end fails the job.
       - name: Browser, accessibility and performance suites
+        id: suite
+        continue-on-error: true
         run: |
           npm run start -- -p 3210 &
           for i in $(seq 1 60); do
@@ -148,6 +152,8 @@ jobs:
           fi
           exit $code
       - name: axe-core accessibility scan (WCAG 2.2 AA)
+        id: axe
+        continue-on-error: true
         run: |
           npm run start -- -p 3212 &
           for i in $(seq 1 60); do
@@ -159,6 +165,17 @@ jobs:
           code=$?
           pkill -f 'next-server' || true
           exit $code
+      - name: Fail the job if any browser or accessibility suite failed
+        if: always()
+        run: |
+          failed=0
+          [ "${{ steps.suite.outcome }}" = "failure" ] && failed=1
+          [ "${{ steps.axe.outcome }}" = "failure" ] && failed=1
+          echo "browser suite: ${{ steps.suite.outcome }}; axe scan: ${{ steps.axe.outcome }}"
+          if [ "$failed" -ne 0 ]; then
+            echo "::error title=Browser or accessibility gate failed::See the annotations on this run for the failing checks."
+            exit 1
+          fi
       - name: Write the QA summary
         if: always()
         run: |
