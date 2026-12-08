@@ -32,6 +32,10 @@ function extract(html, pattern, group = 1) {
 }
 
 const HREF = /href="([^"#]+)"/g;
+// Only real navigable links. <link rel="preconnect"|"dns-prefetch"|"preload"
+// href="https://host/"> point at origins, which legitimately answer 404 to a
+// bare GET; counting them as broken links produced false failures.
+const ANCHOR = /<a\b[^>]*href="([^"#]+)"/g;
 const SRC = /src="([^"]+)"/g;
 const SRCSET = /srcset="([^"]+)"/g;
 
@@ -95,7 +99,7 @@ function normalise(href) {
     pages.set(route, res.body);
     checked.push(route);
 
-    for (const href of extract(res.body, HREF)) {
+    for (const href of extract(res.body, ANCHOR)) {
       const parsed = normalise(decode(href));
       if (!parsed) continue;
       if (!parsed.internal) {
@@ -176,7 +180,7 @@ function normalise(href) {
     if (placeholderText) fail('content', route, `placeholder wording: "${placeholderText[0]}"`);
   }
 
-  // 6. External links: report them, and check for obviously dead GitHub targets.
+  // 6. External links reached through an <a>: these are what a visitor can click.
   for (const url of external) {
     if (!/^https?:/.test(url)) continue;
     try {

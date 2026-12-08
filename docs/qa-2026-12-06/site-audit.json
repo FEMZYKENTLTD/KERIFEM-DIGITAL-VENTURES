@@ -1,6 +1,6 @@
 {
   "base": "http://127.0.0.1:3210",
-  "crawledAt": "2026-12-08T03:51:54.173Z",
+  "crawledAt": "2026-12-08T03:58:34.680Z",
   "pages": [
     "/",
     "/about",
@@ -30,7 +30,7 @@
   ],
   "imageCount": 94,
   "internalLinkCount": 25,
-  "externalLinkCount": 20,
+  "externalLinkCount": 17,
   "problems": [],
   "notes": [
     "/: no canonical link (expected on non-indexable previews)",
@@ -58,9 +58,6 @@
     "/terms-of-service: no canonical link (expected on non-indexable previews)",
     "/cookie-policy: no canonical link (expected on non-indexable previews)",
     "/admin/sign-in: no canonical link (expected on non-indexable previews)",
-    "https://fonts.googleapis.com/: external check failed (fetch failed) — may be network-blocked",
-    "https://fonts.gstatic.com/: external check failed (fetch failed) — may be network-blocked",
-    "https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Poppins:wght@400;500;600;700&display=swap: external check failed (fetch failed) — may be network-blocked",
     "https://github.com/FEMZYKENTLTD/klc-exam-portal: external check failed (fetch failed) — may be network-blocked",
     "https://github.com/FEMZYKENTLTD/FEMZYK-Enterprise-Fleet-and-Transport-Management-System: external check failed (fetch failed) — may be network-blocked",
     "https://github.com/FEMZYKENTLTD/Resume-Screening-Classifier: external check failed (fetch failed) — may be network-blocked",
