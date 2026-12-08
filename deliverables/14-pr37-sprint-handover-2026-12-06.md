@@ -312,17 +312,25 @@ suite confirms `fullSizeGraphicsLoaded: 0` on every measured run.
 
 ### 7.1 Performance: CLS and payload are clean; LCP is BLOCKED (environment)
 
-`docs/qa-2026-12-06/perf-results.json` (production build, desktop and mobile
-Slow-4G emulation, 8 runs):
+`docs/qa-2026-12-06/perf-results.json` — production build, desktop and mobile
+Slow-4G emulation, 6 measured runs. **These numbers were taken in this sandbox's
+software-rasterised Chromium and are therefore not comparable with CI or with a
+GPU-equipped machine**; CI rewrites the JSON and `perf-summary.md` on every run
+with its own platform stamped in.
 
-| Route              | desktop load / LCP (ms) | mobile load / LCP (ms) | mobile KB |
-| ------------------ | ----------------------- | ---------------------- | --------- |
-| `/`                | 227 / 3096              | 1560 / 1984            | 15        |
-| `/portfolio`       | 298 / 1068              | 2047 / 1048            | 112       |
-| `/services/design` | 159 / 2608              | 1479 / 2320            | 8         |
-| `/contact`         | 202 / 1024              | 1624 / 728             | 8         |
+| Route        | desktop load / LCP (ms) | mobile load / LCP (ms) | mobile KB |
+| ------------ | ----------------------- | ---------------------- | --------- |
+| `/`          | 227 / 3096              | 1560 / 1984            | 15        |
+| `/portfolio` | 298 / 1068              | 2047 / 1048            | 112       |
+| `/contact`   | 202 / 1024              | 1624 / 728             | 8         |
 
-**CLS is 0 on all 8 runs** and no run requests a full-size graphics original.
+A fourth route, `/services/creative-canvas`, was measured in this run and its
+figures (159/2608 desktop, 1479/2320 mobile) have been **removed from the
+dataset**, because that slug is not a service page and answered 404 — the numbers
+described an error page. The harness now measures `/services/design` and aborts on
+any non-200 response, so this cannot recur silently.
+
+**CLS is 0 on every run** and no run requests a full-size graphics original.
 
 The home-page LCP number is **not a defect in this application and is recorded
 as BLOCKED — measurement environment (software GL, no GPU)**. Evidence, all
