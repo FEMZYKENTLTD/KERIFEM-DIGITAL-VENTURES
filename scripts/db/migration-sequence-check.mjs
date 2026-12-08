@@ -186,6 +186,11 @@ console.log(
 
 await db.close();
 
+const reRunnable = files.length - notRerunnable.length;
+console.log(
+  `::notice title=migration sequence::${files.length} migrations applied on a fresh database; ` +
+    `${reRunnable}/${files.length} re-runnable; ${installed} public tables; ${failures.length} failure(s)`,
+);
 console.log(
   `\n${failures.length === 0 ? 'PASS' : 'FAIL'}: ${files.length} migrations, ${installed} public tables`,
 );

@@ -344,6 +344,8 @@ if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base))
     JSON.stringify({ browser: `${engine} ${browserVersion}`, engine, results }, null, 2),
   );
   for (const r of results) console.log(`${r.status} ${r.name}: ${r.detail}`);
+  const passed = results.filter((r) => r.status === 'PASS').length;
+  console.log(`::notice title=${engine} browser suite::${passed}/${results.length} checks passed`);
   if (results.some((r) => r.status === 'FAIL')) process.exitCode = 1;
 })().catch((e) => {
   console.error(e);

@@ -221,6 +221,15 @@ const launch = () => launchBrowser();
       `${process.env.CI ? '[ci] ' : ''}${r.profile.padEnd(8)} ${r.route.padEnd(28)} ${pad(r.loadMs, 5)} ${pad(r.lcpMs, 5)} ${pad(r.cls, 5)} ${pad(r.requests, 5)} ${pad(r.totalKB, 8)} ${pad(r.imageKB, 6)} ${pad(r.fullSizeGraphicsLoaded, 8)}`,
     );
   }
+  // Emit the headline metrics as workflow notices. Uploaded artifacts are not
+  // always reachable (they are not from this sandbox), and a number nobody can
+  // read is not evidence. Local runs simply print these lines.
+  for (const r of results) {
+    console.log(
+      `::notice title=${r.profile} ${r.route}::load ${r.loadMs}ms · LCP ${r.lcpMs}ms · ` +
+        `INP ${r.inpMs ?? 'not measured'}ms · CLS ${r.cls} · ${r.requests} req · ${r.totalKB}KB`,
+    );
+  }
   console.log(JSON.stringify(summary, null, 2));
 })().catch((e) => {
   console.error(e);
