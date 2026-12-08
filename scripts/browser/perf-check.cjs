@@ -244,6 +244,7 @@ const launch = () => launchBrowser();
         revealHidden: vitals.revealHidden,
         pageHeightDelta: pageGrew,
         moved: moved.slice(0, 6),
+        growing,
         inpMs,
         requests: uniqueTransfers().size,
         totalKB: Math.round(total / 1024),
@@ -308,6 +309,9 @@ const launch = () => launchBrowser();
         ` · fonts ${r.fontsReady}${r.playedFonts.length ? ' [' + r.playedFonts.join('/') + ']' : ''}` +
         ` · reveal targets still hidden ${r.revealHidden}` +
         ` · page height ${r.pageHeightDelta >= 0 ? '+' : ''}${r.pageHeightDelta}px` +
+        (r.growing.length
+          ? ` · grew: ${r.growing.map((m) => `${m.key} +${m.dh}px`).join('; ')}`
+          : ' · nothing grew') +
         (r.moved.length
           ? ` · moved: ${r.moved
               .slice(0, 3)
