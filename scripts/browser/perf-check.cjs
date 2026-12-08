@@ -98,8 +98,48 @@ const launch = () => launchBrowser();
         throw new Error(`route ${route} answered HTTP ${status}; metrics for it are meaningless`);
       }
       const loadMs = Date.now() - t0;
+
+      // Geometry snapshots: the shift observer names the nodes that moved, but a
+      // decorative layer sitting below text that reflowed looks identical to one
+      // that moved. Comparing real rects before and after settles that question
+      // with data instead of a theory.
+      const snapshot = () =>
+        page.evaluate(() => {
+          const out = { page: 0, els: {} };
+          out.page = document.documentElement.scrollHeight;
+          const sel = '[class]';
+          const nodes = Array.from(document.querySelectorAll(sel)).slice(0, 900);
+          for (const el of nodes) {
+            const cls = typeof el.className === 'string' ? el.className : '';
+            if (!cls) continue;
+            const key = el.tagName.toLowerCase() + '.' + cls.trim().split(/\s+/).join('.');
+            if (out.els[key]) continue;
+            const r = el.getBoundingClientRect();
+            out.els[key] = [
+              Math.round(r.top),
+              Math.round(r.left),
+              Math.round(r.width),
+              Math.round(r.height),
+            ];
+          }
+          return out;
+        });
+      const before = await snapshot();
       // Let late images settle so "images after load" is meaningful.
       await page.waitForTimeout(profile.throttling ? 6000 : 2500);
+
+      const after = await snapshot();
+      const moved = [];
+      for (const [key, rect] of Object.entries(after.els)) {
+        const prev = before.els[key];
+        if (!prev) continue;
+        const dy = Math.abs(rect[0] - prev[0]);
+        const dx = Math.abs(rect[1] - prev[1]);
+        const dh = Math.abs(rect[3] - prev[3]);
+        if (dy > 2 || dx > 2 || dh > 2) moved.push({ key, dy, dx, dh, from: prev, to: rect });
+      }
+      moved.sort((a, b) => b.dy - a.dy);
+      const pageGrew = after.page - before.page;
 
       const vitals = await page.evaluate(
         () =>
@@ -202,6 +242,8 @@ const launch = () => launchBrowser();
         fontsReady: vitals.fontsReady,
         playedFonts: vitals.playedFonts,
         revealHidden: vitals.revealHidden,
+        pageHeightDelta: pageGrew,
+        moved: moved.slice(0, 6),
         inpMs,
         requests: uniqueTransfers().size,
         totalKB: Math.round(total / 1024),
@@ -264,7 +306,14 @@ const launch = () => launchBrowser();
           ? ` · largest shift ${r.clsShifts[0].value} at ${r.clsShifts[0].at}ms (${r.clsShifts[0].nodes.join(', ')})`
           : '') +
         ` · fonts ${r.fontsReady}${r.playedFonts.length ? ' [' + r.playedFonts.join('/') + ']' : ''}` +
-        ` · reveal targets still hidden ${r.revealHidden}`,
+        ` · reveal targets still hidden ${r.revealHidden}` +
+        ` · page height ${r.pageHeightDelta >= 0 ? '+' : ''}${r.pageHeightDelta}px` +
+        (r.moved.length
+          ? ` · moved: ${r.moved
+              .slice(0, 3)
+              .map((m) => `${m.key} dy=${m.dy} dh=${m.dh}`)
+              .join('; ')}`
+          : ' · no element moved'),
     );
   }
   console.log(JSON.stringify(summary, null, 2));
