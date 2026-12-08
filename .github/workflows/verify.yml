@@ -147,6 +147,20 @@ jobs:
             echo "::warning title=WebKit not verified::WebKit could not be installed or run on this runner; Safari behaviour remains NOT TESTED."
           fi
           exit $code
+      - name: Install axe-core for the accessibility scan
+        run: npm i --no-save axe-core@4.10.2
+      - name: axe-core accessibility scan (WCAG 2.2 AA)
+        run: |
+          npm run start -- -p 3212 &
+          for i in $(seq 1 60); do
+            curl -sf -o /dev/null http://127.0.0.1:3212/ && break
+            sleep 2
+          done
+          BROWSER_ENGINE=chromium LOCAL_BASE_URL=http://127.0.0.1:3212 \
+            node scripts/browser/a11y-check.cjs
+          code=$?
+          pkill -f 'next-server' || true
+          exit $code
       - name: Write the QA summary
         if: always()
         run: |
@@ -169,6 +183,21 @@ jobs:
                 );
               ' "$f"
             done
+            for f in docs/qa-2026-12-06/a11y-results-*.json; do
+              [ -f "$f" ] || continue
+              node -e '
+                const d = require("./" + process.argv[1]);
+                const bad = d.results.filter((v) => d.blockingImpacts.includes(v.impact));
+                console.log(
+                  `| axe-core (${d.browser}) | ${d.routes.length} routes | ${bad.length} blocking |`,
+                );
+                for (const v of bad)
+                  console.log(`| ↳ ${v.impact} ${v.id} on ${v.route} | ${v.help} |`);
+                console.log(
+                  `::notice title=axe-core ${d.browser}::${d.results.length} violation(s), ${bad.length} blocking across ${d.routes.length} routes`,
+                );
+              ' "$f"
+            done
             if [ -f docs/qa-2026-12-06/perf-summary.md ]; then
               echo
               cat docs/qa-2026-12-06/perf-summary.md
@@ -185,6 +214,7 @@ jobs:
             docs/qa-2026-12-06/public-results.json
             docs/qa-2026-12-06/public-results-firefox.json
             docs/qa-2026-12-06/public-results-webkit.json
+            docs/qa-2026-12-06/a11y-results-*.json
           if-no-files-found: warn
       - name: Database security drill (disposable, synthetic data)
         run: |
