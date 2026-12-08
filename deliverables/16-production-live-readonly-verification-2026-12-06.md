@@ -51,11 +51,11 @@ PostgreSQL 16.2 cluster, and **not deployed**.
 
 Three facts, each read from the production catalog:
 
-| Fact                                                                                                  | Evidence                                                                                                                                                            |
-| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `purge_site_analytics` is `SECURITY DEFINER` and still grants `EXECUTE` to `anon` and `authenticated` | `pg_proc.prosecdef = true`; `proacl` = `postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres`                                       |
-| It deletes with **no floor and no caller check**                                                      | `prosrc` is a single `delete from public.site_analytics_events where created_at < now() - older_than`; the parameter defaults to `13 months` and is caller-supplied |
-| It does **not** `SET search_path`                                                                     | `prosrc` has no `search_path` setting; the function was created without one (the classic `SECURITY DEFINER` search-path hijack pattern)                             |
+| Fact                                                                                                  | Evidence                                                                                                                                                                                                                              |
+| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `purge_site_analytics` is `SECURITY DEFINER` and still grants `EXECUTE` to `anon` and `authenticated` | `pg_proc.prosecdef = true`; `proacl` = `postgres=X/postgres anon=X/postgres authenticated=X/postgres service_role=X/postgres`                                                                                                         |
+| It deletes with **no floor and no caller check**                                                      | `prosrc` is a single `delete from public.site_analytics_events where created_at < now() - older_than`; the parameter defaults to `13 months` and is caller-supplied                                                                   |
+| It sets `search_path` to the **hijack-prone** value `public`                                          | `pg_proc.proconfig` = `search_path=public`. An earlier revision of this document said it set none at all — that was wrong. `public` is the dangerous value: a caller able to create objects there can shadow the referenced relation. |
 
 `site_analytics_events` has RLS enabled but **zero policies**, and the definer
 runs as `postgres`, so RLS does not stand in the way. Any request carrying only
