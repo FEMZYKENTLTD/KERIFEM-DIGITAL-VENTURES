@@ -149,6 +149,18 @@ const launch = () => launchBrowser();
             } catch {}
             setTimeout(() => {
               out.cls = Math.round(out.cls * 1000) / 1000;
+              // Attribution context: a font swap or a still-hidden reveal target
+              // explains a post-load shift far better than the score alone.
+              out.fontsReady = document.fonts ? document.fonts.status : 'unknown';
+              out.playedFonts = Array.from(document.fonts || [])
+                .filter((f) => f.status === 'loaded')
+                .map((f) => f.family)
+                .filter((v, i, a) => a.indexOf(v) === i)
+                .slice(0, 4);
+              out.revealReady = document.documentElement.classList.contains('reveal-ready');
+              out.revealHidden = document.querySelectorAll(
+                '[data-reveal]:not(.reveal-visible)',
+              ).length;
               resolve(out);
             }, 1200);
           }),
@@ -187,6 +199,9 @@ const launch = () => launchBrowser();
         lcpElement: vitals.lcpElement,
         cls: vitals.cls,
         clsShifts: vitals.shifts.sort((a, b) => b.value - a.value).slice(0, 5),
+        fontsReady: vitals.fontsReady,
+        playedFonts: vitals.playedFonts,
+        revealHidden: vitals.revealHidden,
         inpMs,
         requests: uniqueTransfers().size,
         totalKB: Math.round(total / 1024),
@@ -247,7 +262,9 @@ const launch = () => launchBrowser();
         `INP ${r.inpMs === null ? 'not measured' : r.inpMs + 'ms'} · CLS ${r.cls} · ${r.requests} req · ${r.totalKB}KB` +
         (r.clsShifts.length
           ? ` · largest shift ${r.clsShifts[0].value} at ${r.clsShifts[0].at}ms (${r.clsShifts[0].nodes.join(', ')})`
-          : ''),
+          : '') +
+        ` · fonts ${r.fontsReady}${r.playedFonts.length ? ' [' + r.playedFonts.join('/') + ']' : ''}` +
+        ` · reveal targets still hidden ${r.revealHidden}`,
     );
   }
   console.log(JSON.stringify(summary, null, 2));
