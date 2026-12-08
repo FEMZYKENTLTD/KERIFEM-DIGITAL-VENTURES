@@ -139,6 +139,12 @@ const launch = () => launchBrowser();
         if (dy > 2 || dx > 2 || dh > 2) moved.push({ key, dy, dx, dh, from: prev, to: rect });
       }
       moved.sort((a, b) => b.dy - a.dy);
+      // Which elements actually gained height? Those are what pushed everything
+      // else down; elements with a large dy are just downstream of them.
+      const growing = moved
+        .filter((m) => m.dh > 8)
+        .sort((a, b) => b.dh - a.dh)
+        .slice(0, 6);
       const pageGrew = after.page - before.page;
 
       const vitals = await page.evaluate(
