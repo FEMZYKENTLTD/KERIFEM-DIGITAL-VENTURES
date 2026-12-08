@@ -125,10 +125,57 @@ const launch = () => launchBrowser();
           return out;
         });
       const before = await snapshot();
+
+      // Timed trace. Two snapshots say what changed; a trace says *when*, which is
+      // the difference between "grew with the fonts" and "grew with an image".
+      // It also records the font actually used for body text, because a fallback
+      // @font-face whose local() source is missing on a Linux runner is inert and
+      // looks exactly like a fallback that works.
+      await page.evaluate(() => {
+        const selectors = [
+          'ol.kv-grid',
+          'div.kv-grid',
+          'div.kv-gallery',
+          'div.kv-shot-grid',
+          'body',
+        ];
+        window.__trace = [];
+        const sample = () => {
+          window.__trace.push({
+            t: Math.round(performance.now()),
+            fonts: document.fonts ? document.fonts.status : 'n/a',
+            ready: Array.from(document.fonts || {})
+              .filter((f) => f.status === 'loaded')
+              .map((f) => f.family),
+            heights: selectors.map((sel) => {
+              const el = document.querySelector(sel);
+              return el ? Math.round(el.getBoundingClientRect().height) : -1;
+            }),
+            // A width probe: the same text laid out twice, so a reflow shows up as
+            // a number rather than an inference.
+            probe: (() => {
+              const p = document.querySelector('.kv-grid p, .kv-card p');
+              if (!p) return null;
+              const cs = getComputedStyle(p);
+              return {
+                family: cs.fontFamily,
+                size: cs.fontSize,
+                lines:
+                  Math.round(p.getBoundingClientRect().height / parseFloat(cs.lineHeight || '0')) ||
+                  0,
+              };
+            })(),
+          });
+        };
+        sample();
+        const timer = setInterval(sample, 250);
+        setTimeout(() => clearInterval(timer), 7000);
+      });
       // Let late images settle so "images after load" is meaningful.
       await page.waitForTimeout(profile.throttling ? 6000 : 2500);
 
       const after = await snapshot();
+      const trace = await page.evaluate(() => window.__trace || []);
       const moved = [];
       for (const [key, rect] of Object.entries(after.els)) {
         const prev = before.els[key];
@@ -251,6 +298,7 @@ const launch = () => launchBrowser();
         pageHeightDelta: pageGrew,
         moved: moved.slice(0, 6),
         growing,
+        trace,
         inpMs,
         requests: uniqueTransfers().size,
         totalKB: Math.round(total / 1024),
@@ -315,6 +363,9 @@ const launch = () => launchBrowser();
         ` · fonts ${r.fontsReady}${r.playedFonts.length ? ' [' + r.playedFonts.join('/') + ']' : ''}` +
         ` · reveal targets still hidden ${r.revealHidden}` +
         ` · page height ${r.pageHeightDelta >= 0 ? '+' : ''}${r.pageHeightDelta}px` +
+        (r.trace.length
+          ? ` · trace ${r.trace.map((x) => `${x.t}:${x.heights[0]}/${x.heights[1]}/${x.heights[2]}`).join(' ')}`
+          : '') +
         (r.growing.length
           ? ` · grew: ${r.growing.map((m) => `${m.key} +${m.dh}px`).join('; ')}`
           : ' · nothing grew') +
