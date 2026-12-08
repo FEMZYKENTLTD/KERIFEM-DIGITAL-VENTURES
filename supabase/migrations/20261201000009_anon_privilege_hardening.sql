@@ -61,9 +61,25 @@ begin
 end $$;
 
 -- Sequences backing the client-visible identity columns.
-revoke all on sequence public.site_analytics_events_id_seq
-  from public, anon, authenticated;
-revoke all on sequence public.growth_activity_id_seq
-  from public, anon, authenticated;
+--
+-- Guarded: a bare `revoke ... on sequence` for a sequence that does not exist
+-- raises and aborts the whole transaction, so the migration would fail as a unit
+-- on any schema where one of these is absent (it did during the offline
+-- pre-flight, before `growth_activity_id_seq` was created). Both exist in
+-- production today (read-only check, 2026-12-06), but a migration that only works
+-- on today's exact catalog is not a migration.
+do $$
+declare
+  seq text;
+begin
+  foreach seq in array array['site_analytics_events_id_seq','growth_activity_id_seq'] loop
+    if exists (
+      select 1 from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relname = seq and c.relkind = 'S'
+    ) then
+      execute format('revoke all on sequence public.%I from public, anon, authenticated', seq);
+    end if;
+  end loop;
+end $$;
 
 commit;
