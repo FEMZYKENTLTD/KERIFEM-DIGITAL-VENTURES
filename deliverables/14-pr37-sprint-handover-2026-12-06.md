@@ -174,12 +174,18 @@ agent_completed, agent_failed` — confirmed in production). The application
 
 ## 4. Recovery
 
-Unchanged from the previous milestone and re-run green in this sprint:
-`npm run test:backup` (7 suites), `npm run test:backup:full` (synthetic Storage
-503 after database restore ⇒ nonzero exit, backup preserved, partial target,
-disposable wipe + retry succeeds; reproducible artifact SHA-256
-`e4877630426660dcda040084341d5374a3cc19a091f16b0956a6cf6555f48383`), and the
-full guarded drill with the four GrowthOS database suites.
+Unchanged from the previous milestone. `npm run test:backup` (7 suites) passes
+locally; `npm run test:backup:full` and the four GrowthOS database drills need
+`initdb`, which this sandbox does not have, so locally they **skip** with
+"initdb not found (set PGBIN)" — an earlier revision of this document reported
+them as green locally, which was wrong for the current environment. They do run
+in CI, which installs PostgreSQL 16: run 47976108710 passed the full
+`test:backup:full` storage-failure-and-retry drill and the database security step.
+
+Scope of those drills, when they do run: synthetic Storage 503 after a database
+restore ⇒ nonzero exit, backup preserved, partial target, disposable wipe then
+successful retry; reproducible artifact SHA-256
+`e4877630426660dcda040084341d5374a3cc19a091f16b0956a6cf6555f48383`.
 `docs/qa-2026-12-06/recovery-failure-matrix.md`.
 **BLOCKED**: hosted/off-site recovery (no destination provisioned, schedule
 suspended by owner decision). Cross-service restore is explicitly **not** atomic.
@@ -298,7 +304,7 @@ suite confirms `fullSizeGraphicsLoaded: 0` on every measured run.
 | `test:admin-authorization` (28 checks)                                        | VERIFIED                                                                                                                                 |
 | Browser suite, 107 checks × Chromium, Firefox, WebKit                         | VERIFIED in CI (run 47956972998)                                                                                                         |
 | axe-core WCAG 2.2 AA scan, 24 public pages                                    | VERIFIED in CI — 0 serious/critical violations                                                                                           |
-| Disposable PostgreSQL drills (4 suites)                                       | VERIFIED locally **and now in CI**                                                                                                       |
+| Disposable PostgreSQL drills (4 suites)                                       | VERIFIED **in CI** (PostgreSQL 16). Locally they skip: this sandbox has no `initdb`.                                                     |
 | `npm audit` / `npm audit --omit=dev`                                          | 0 vulnerabilities (run before this sprint's final commits; re-run below)                                                                 |
 | GitHub Actions `Verify`                                                       | re-checked on the final SHA (see PR checks)                                                                                              |
 | Vercel                                                                        | preview status on the final SHA                                                                                                          |
