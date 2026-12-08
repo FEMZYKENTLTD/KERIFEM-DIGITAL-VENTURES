@@ -162,6 +162,11 @@ jobs:
                 const bad = d.results.filter((r) => r.status !== "PASS");
                 console.log(`| ${d.browser} | ${d.results.length} | ${bad.length} |`);
                 for (const b of bad) console.log(`| ↳ FAIL ${b.name} | ${b.detail} |`);
+                // Also surface the counts as annotations, which reviewers can
+                // read from the check run without opening the artifact.
+                console.log(
+                  `::notice title=${d.browser} browser suite::${d.results.length} checks, ${bad.length} failed`,
+                );
               ' "$f"
             done
             if [ -f docs/qa-2026-12-06/perf-summary.md ]; then
