@@ -1,6 +1,6 @@
 {
-  "base": "http://127.0.0.1:3210",
-  "crawledAt": "2026-12-08T03:58:34.680Z",
+  "base": "http://127.0.0.1:3400",
+  "crawledAt": "2026-12-10T08:54:41.188Z",
   "pages": [
     "/",
     "/about",
@@ -26,12 +26,19 @@
     "/privacy-policy",
     "/terms-of-service",
     "/cookie-policy",
-    "/admin/sign-in"
+    "/admin/sign-in",
+    "/api/enquiry"
   ],
   "imageCount": 94,
   "internalLinkCount": 25,
   "externalLinkCount": 17,
-  "problems": [],
+  "problems": [
+    {
+      "kind": "contact-journey",
+      "url": "/contact/thank-you/does-not-exist",
+      "detail": "HTTP 404"
+    }
+  ],
   "notes": [
     "/: no canonical link (expected on non-indexable previews)",
     "/about: no canonical link (expected on non-indexable previews)",

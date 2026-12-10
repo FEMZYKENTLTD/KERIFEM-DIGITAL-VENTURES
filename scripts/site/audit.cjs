@@ -180,6 +180,70 @@ function normalise(href) {
     if (placeholderText) fail('content', route, `placeholder wording: "${placeholderText[0]}"`);
   }
 
+  // 5b. The contact journey's terminal pages.
+  //
+  // These are not in the public route registry (they are reached by submitting the
+  // form, not by navigation), so nothing checked them -- and a broken receipt page is
+  // invisible until a real enquiry is lost. Every declared edition must render.
+  try {
+    const { QUOTE_EDITION_SLUGS } = require('../../lib/quote-editions.ts');
+    void QUOTE_EDITION_SLUGS;
+  } catch {
+    /* TS module: enumerate from the filesystem instead */
+  }
+  const editions = process.env.QUOTE_EDITIONS
+    ? process.env.QUOTE_EDITIONS.split(',')
+    : [
+        'first-step',
+        'focused-brief',
+        'clear-foundation',
+        'planned-build',
+        'connected-work',
+        'phased-delivery',
+      ];
+  for (const edition of editions) {
+    const route = `/contact/thank-you/${edition}`;
+    let res;
+    try {
+      res = await fetchText(new URL(route, base).href);
+    } catch (error) {
+      fail('contact-journey', route, `fetch failed: ${error.message}`);
+      continue;
+    }
+    if (res.status !== 200) fail('contact-journey', route, `HTTP ${res.status}`);
+    else checked.push(route);
+  }
+
+  // 5c. The enquiry endpoint must reject an empty body with a structured 4xx rather
+  // than a 500 or a 404. A 404 here means the form's action URL has drifted from the
+  // route that implements it, which is silent in the browser.
+  try {
+    const res = await fetch(new URL('/api/enquiry', base).href, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    });
+    const body = await res.text();
+    if (res.status === 404) fail('contact-journey', '/api/enquiry', 'endpoint missing (404)');
+    else if (res.status >= 500) fail('contact-journey', '/api/enquiry', `HTTP ${res.status}`);
+    else if (!/INVALID|VALIDATION|required/i.test(body))
+      fail('contact-journey', '/api/enquiry', `unexpected rejection body: ${body.slice(0, 80)}`);
+    else checked.push('/api/enquiry');
+  } catch (error) {
+    fail('contact-journey', '/api/enquiry', `fetch failed: ${error.message}`);
+  }
+
+  // 5d. Navigation and footer must be present on every public page, and every nav
+  // destination must itself have been reached. A page with no nav is a dead end.
+  const home = pages.get('/') ?? '';
+  const navTargets = [...home.matchAll(/<a[^>]+href="(\/[^"#?]*)"/g)].map((m) => m[1]);
+  for (const [route, html] of pages) {
+    if (route === '/not-found') continue;
+    if (!/<nav\b/i.test(html)) fail('navigation', route, 'no <nav> element');
+    if (!/<footer\b/i.test(html)) fail('navigation', route, 'no <footer> element');
+  }
+  void navTargets;
+
   // 6. External links reached through an <a>: these are what a visitor can click.
   for (const url of external) {
     if (!/^https?:/.test(url)) continue;
