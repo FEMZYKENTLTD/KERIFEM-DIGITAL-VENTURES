@@ -73,6 +73,12 @@ jobs:
       # mechanism. This checks the baseline still hashes and its sections parse.
       - name: Production inventory digest
         run: npm run test:inventory-digest
+      # Configuration selection and fail-closed behaviour when Supabase env vars are
+      # absent. Ungated until now, which is how it broke: `server-only` was imported by
+      # five modules but never declared, so the script could not resolve it and nothing
+      # noticed.
+      - name: Supabase configuration (fail-closed selection)
+        run: npm run test:supabase-config
       # Each mutation removes one guarantee and asserts the suite notices. A green
       # suite proves the code passes; this proves the tests are load bearing.
       - name: Mutation guards (the checks can fail)
