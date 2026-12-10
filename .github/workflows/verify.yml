@@ -56,6 +56,10 @@ jobs:
       # The logical backup path and its restore verifier.
       - name: Backup restore drill (logical export)
         run: npm run test:backup:logical
+      # Damage, truncation, interruption, repeated restore, version mismatch and
+      # incomplete restore - each asserted to be *detected*, not just handled.
+      - name: Backup failure scenarios
+        run: npm run test:backup:scenarios
       # Database security regressions (audit actor identity, direct-write denial,
       # RLS, purge/anon privileges) run against a disposable PostgreSQL cluster.
       # No hosted database is contacted.

@@ -175,14 +175,25 @@ select json_build_object(
       -- query_to_xml takes the statement as TEXT, so it is parsed at execution
       -- time. That is the only way to reference a table that may not exist
       -- without the statement failing to parse.
+      -- query_to_xml returns one <row> element per result row, and an EMPTY STRING
+      -- when the query returns no rows at all. xpath() on that empty string raises
+      -- "could not parse XML document", so the nullif/coalesce guard is load
+      -- bearing, not defensive noise: every table this reads may legitimately be
+      -- empty, and a backup must not fail because a table has no rows yet.
       select json_agg(json_build_object(
-               'version', (xpath('/row/version/text()', x))[1]::text,
-               'name',    (xpath('/row/name/text()',    x))[1]::text
-             ) order by (xpath('/row/version/text()', x))[1]::text)
+               'version', (xpath('/r/version/text()', x))[1]::text,
+               'name',    (xpath('/r/name/text()',    x))[1]::text
+             ) order by (xpath('/r/version/text()', x))[1]::text)
       from (
-        select unnest(xpath('/table/row', query_to_xml(
-          'select version, name from supabase_migrations.schema_migrations', false, true, ''
-        ))) as x
+        select unnest(xpath(
+          '/table/r',
+          ('<table>' || regexp_replace(regexp_replace(
+             coalesce((query_to_xml(
+               'select version, name from supabase_migrations.schema_migrations', false, true, ''
+             ))::text, ''),
+             '<row[^>]*>', '<r>', 'g'), '</row>', '</r>', 'g'
+           ) || '</table>')::xml
+        )) as x
       ) rows
     ), '[]'::json)
   end,
@@ -225,15 +236,23 @@ select json_build_object(
              'select count(*) as n from storage.objects', false, true, '')))[1]::text::bigint) end,
     'buckets', case when to_regclass('storage.buckets') is null then '[]'::json
       else coalesce((
+        -- Same empty-result guard as the ledger, and the same reason: production
+        -- currently has zero buckets, so this path is the normal case, not an edge.
         select json_agg(json_build_object(
-                 'id',    (xpath('/row/id/text()',    x))[1]::text,
-                 'name',  (xpath('/row/name/text()',  x))[1]::text,
-                 'public',(xpath('/row/public/text()',x))[1]::text
-               ) order by (xpath('/row/id/text()', x))[1]::text)
+                 'id',    (xpath('/r/id/text()',    x))[1]::text,
+                 'name',  (xpath('/r/name/text()',  x))[1]::text,
+                 'public',(xpath('/r/public/text()',x))[1]::text
+               ) order by (xpath('/r/id/text()', x))[1]::text)
         from (
-          select unnest(xpath('/table/row', query_to_xml(
-            'select id, name, public from storage.buckets', false, true, ''
-          ))) as x
+          select unnest(xpath(
+            '/table/r',
+            ('<table>' || regexp_replace(regexp_replace(
+               coalesce((query_to_xml(
+                 'select id, name, public from storage.buckets', false, true, ''
+               ))::text, ''),
+               '<row[^>]*>', '<r>', 'g'), '</row>', '</r>', 'g'
+             ) || '</table>')::xml
+          )) as x
         ) rows
       ), '[]'::json) end,
     'note', 'object BYTES are not captured here; objects are counted and listed by the storage adapter when any exist'

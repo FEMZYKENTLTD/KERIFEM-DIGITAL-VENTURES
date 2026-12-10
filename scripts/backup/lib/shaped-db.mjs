@@ -33,6 +33,26 @@ const require = createRequire(import.meta.url);
 
 const MIGRATIONS = 'supabase/migrations';
 
+/** The production base schema, which no repository migration creates. */
+const BASE_SCHEMA = `
+  -- The production base schema. Created by migrations present in the hosted
+  -- project's ledger and absent from this repository; reconstructed here from
+  -- supabase/enquiries.sql. RLS with zero policies is part of its definition, and
+  -- it matters: it is what makes the table service-role-only.
+  create table public.enquiries (
+    id uuid primary key default gen_random_uuid(),
+    created_at timestamptz not null default now(),
+    payload jsonb not null,
+    notification text not null default 'pending',
+    notification_detail jsonb not null default '{}'::jsonb,
+    notification_message_id text,
+    workflow_status text not null default 'pending',
+    deleted_at timestamptz
+  );
+  alter table public.enquiries enable row level security;
+  grant select, insert, update, delete on public.enquiries to service_role;
+`;
+
 const BOOTSTRAP = `
   create schema if not exists auth;
   create schema if not exists storage;
@@ -70,22 +90,7 @@ const BOOTSTRAP = `
     version text primary key, name text, statements text[]
   );
 
-  -- The production base schema. Created by migrations present in the hosted
-  -- project's ledger and absent from this repository; reconstructed here from
-  -- supabase/enquiries.sql. RLS with zero policies is part of its definition, and
-  -- it matters: it is what makes the table service-role-only.
-  create table public.enquiries (
-    id uuid primary key default gen_random_uuid(),
-    created_at timestamptz not null default now(),
-    payload jsonb not null,
-    notification text not null default 'pending',
-    notification_detail jsonb not null default '{}'::jsonb,
-    notification_message_id text,
-    workflow_status text not null default 'pending',
-    deleted_at timestamptz
-  );
-  alter table public.enquiries enable row level security;
-  grant select, insert, update, delete on public.enquiries to service_role;
+  ${BASE_SCHEMA}
 
   grant usage on schema public to anon, authenticated, service_role;
   -- Supabase applies default privileges to TABLES. The function grants that
@@ -119,11 +124,18 @@ const SECURITY_MIGRATIONS = [
  *   "before" for a preflight — building it from the full repository set and then
  *   measuring "before" would measure the fix as if it had always been there.
  */
-/** A disposable database with only the Supabase-shaped scaffolding, no migrations. */
-export async function shapedScaffold() {
+/**
+ * A disposable database with only the Supabase-shaped scaffolding, no migrations.
+ *
+ * @param {{includeBaseSchema?: boolean}} options
+ *   includeBaseSchema=false omits public.enquiries, which is what a restore TARGET
+ *   needs: the table must come from the dump, never from the scaffold, or the
+ *   restore is tested against a database that already had part of the answer.
+ */
+export async function shapedScaffold({ includeBaseSchema = true } = {}) {
   const { PGlite } = require('@electric-sql/pglite');
   const db = new PGlite();
-  await db.exec(BOOTSTRAP);
+  await db.exec(includeBaseSchema ? BOOTSTRAP : BOOTSTRAP.replace(BASE_SCHEMA, ''));
   return db;
 }
 

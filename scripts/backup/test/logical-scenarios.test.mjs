@@ -1,0 +1,306 @@
+/**
+ * Backup scenarios that are not about a happy-path round trip.
+ *
+ * The happy path is already covered by `npm run test:backup:logical`. What matters
+ * operationally is what happens when things are wrong, so each test here breaks one
+ * thing and asserts that the tool notices and says which thing.
+ *
+ * A test that passes without exercising the intended behaviour is worse than no
+ * test, so every scenario below first asserts the damaged input is genuinely
+ * damaged, and only then asserts it is refused.
+ *
+ * Run: npm run test:backup:scenarios
+ */
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import {
+  FORMAT_VERSION,
+  BackupIntegrityError,
+  validateBundle,
+  verifyArtifactDigest,
+} from '../lib/bundle-integrity.mjs';
+import { replayStructure, replayData } from '../lib/replay.mjs';
+import { compareRestore } from '../lib/verify-restore.mjs';
+import { shapedScaffold } from '../lib/shaped-db.mjs';
+
+const here = path.dirname(new URL(import.meta.url).pathname);
+const captureSql = readFileSync(path.join(here, '..', 'lib', 'logical-dump.sql'), 'utf8');
+
+const results = [];
+const test = async (name, fn) => {
+  try {
+    await fn();
+    results.push({ name, ok: true });
+  } catch (err) {
+    results.push({ name, ok: false, detail: err.message });
+  }
+};
+const sha = (buf) => createHash('sha256').update(buf).digest('hex');
+
+/** A fixture database with the properties that trip restores: RLS, a definer
+ *  function, a trigger, a constraint-backed index, a public grant, a view option. */
+async function fixture() {
+  const db = await shapedScaffold();
+  await db.exec(`
+    create table public.widgets (
+      id bigserial primary key,
+      label text not null,
+      amount numeric(10,2) default 0,
+      created_at timestamptz not null default now()
+    );
+    create unique index widgets_label_key on public.widgets (label);
+    alter table public.widgets enable row level security;
+    create policy widgets_read on public.widgets as permissive for select
+      to authenticated using (true);
+    create or replace function public.widget_touch() returns trigger
+      language plpgsql security definer set search_path = ''
+      as $f$ begin new.created_at := now(); return new; end; $f$;
+    create trigger widgets_touch before update on public.widgets
+      for each row execute function public.widget_touch();
+    create view public.widget_total with (security_invoker = true)
+      as select count(*)::int as n from public.widgets;
+    grant select on public.widgets to authenticated;
+    grant select on public.widget_total to anon;
+    insert into public.widgets (label, amount) values
+      ('alpha', 1.50), ('quote''and;semicolon', 2.00), ('unicode-→-ok', 3.25);
+  `);
+  const structure = (await db.query(captureSql)).rows[0].dump;
+  const data = (
+    await db.query(`select json_build_object('tables', json_build_object(
+      'public.widgets', (select coalesce(json_agg(to_jsonb(w)), '[]'::json) from public.widgets w))) as data`)
+  ).rows[0].data;
+  return { db, structure, data };
+}
+
+const capture = async (db) => (await db.query(captureSql)).rows[0].dump;
+
+/** An empty database plus only the Supabase cluster roles a dump's grants point at. */
+async function emptyDatabase() {
+  const { PGlite } = await import('@electric-sql/pglite');
+  const db = new PGlite();
+  for (const role of ['anon', 'authenticated', 'service_role'])
+    await db.exec(`create role ${role};`);
+  return db;
+}
+
+/** Restore and verify, returning the comparison. */
+async function drill(bundle, { bare = false } = {}) {
+  // The shaped scaffold ships a public.enquiries table, which is right for the
+  // production-shaped case and wrong for "restore into an empty database" -- there
+  // the schema must come from the dump alone.
+  const db = bare ? await emptyDatabase() : await shapedScaffold({ includeBaseSchema: false });
+  const applied = await replayStructure(db, bundle.dump, { log: () => {} });
+  if (bundle.data) await replayData(db, bundle.data, { log: () => {} });
+  const restored = await capture(db);
+  const comparison = compareRestore(bundle.dump, restored);
+  return { applied, comparison, restored, db };
+}
+
+const source = await fixture();
+const good = { formatVersion: FORMAT_VERSION, dump: source.structure, data: source.data };
+
+await test('empty database restoration (nothing to restore is not a failure)', async () => {
+  const empty = {
+    formatVersion: FORMAT_VERSION,
+    dump: {
+      tables: [],
+      row_counts: {},
+      functions: [],
+      triggers: [],
+      indexes: [],
+      constraints: [],
+      policies: [],
+      sequences: [],
+      views: [],
+      grants: [],
+    },
+    data: { tables: {} },
+  };
+  const { warnings } = validateBundle(empty);
+  assert.equal(warnings.filter((w) => w.includes('every row count is zero')).length, 0);
+  const { comparison, applied } = await drill(empty, { bare: true });
+  assert.ok(comparison.ok, `empty restore should verify: ${JSON.stringify(comparison.checks)}`);
+  assert.equal(applied.skipped.length, 0);
+});
+
+await test('production-shaped restoration (34+ relations, roles, defaults)', async () => {
+  const { productionShaped } = await import('../lib/shaped-db.mjs');
+  const { db } = await productionShaped({ applySecurity: false });
+  const structure = await capture(db);
+  assert.ok(
+    structure.tables.length >= 30,
+    `expected a large schema, got ${structure.tables.length}`,
+  );
+  // The data must come too: a structure-only restore cannot match row counts, and
+  // the point of this scenario is a like-for-like production-shaped round trip.
+  const tables = {};
+  for (const t of structure.tables) {
+    const rows = await db.query(
+      `select coalesce(json_agg(to_jsonb(x)), '[]'::json) as r from ${t.schemaName}.${t.tableName} x`,
+    );
+    tables[`${t.schemaName}.${t.tableName}`] = rows.rows[0].r;
+  }
+  const bundle = { formatVersion: FORMAT_VERSION, dump: structure, data: { tables } };
+  const { comparison, applied } = await drill(bundle);
+  assert.equal(applied.skipped.length, 0, `skipped: ${applied.skipped.join('; ')}`);
+  assert.ok(
+    comparison.ok,
+    `checks failed: ${JSON.stringify(
+      comparison.checks.filter((c) => !c.ok),
+      null,
+      2,
+    )}`,
+  );
+});
+
+await test('the fixture really contains what the later tests break', async () => {
+  // Guard against the whole suite silently passing because the fixture is empty.
+  assert.ok(source.structure.tables.length >= 1);
+  assert.ok(source.structure.policies.length >= 1, 'fixture has no policy');
+  assert.ok(source.structure.views.length >= 1, 'fixture has no view');
+  assert.ok(source.structure.triggers.length >= 1, 'fixture has no trigger');
+  assert.ok(
+    source.structure.grants.some((g) => g.grantee === 'anon'),
+    'fixture has no anon grant',
+  );
+  assert.ok(
+    Object.values(source.structure.row_counts).some((n) => Number(n) > 0),
+    'no rows',
+  );
+});
+
+await test('view options survive the round trip (security_invoker)', async () => {
+  const { restored } = await drill(good);
+  const view = restored.views.find((v) => v.name === 'widget_total');
+  assert.ok(view, 'view missing after restore');
+  assert.match(
+    JSON.stringify(view.options ?? []),
+    /security_invoker=true/,
+    `view options lost: ${JSON.stringify(view.options)}`,
+  );
+});
+
+await test('corrupt backup detection (a damaged artifact is refused)', async () => {
+  const artifact = Buffer.from(JSON.stringify(good));
+  const digest = sha(artifact);
+  verifyArtifactDigest(artifact, digest); // intact passes
+  const damaged = Buffer.from(artifact);
+  damaged[damaged.length - 10] ^= 0xff; // flip one byte: simulate truncation/bitrot
+  assert.throws(
+    () => verifyArtifactDigest(damaged, digest),
+    (err) => err instanceof BackupIntegrityError && err.code === 'DIGEST_MISMATCH',
+  );
+});
+
+await test('truncated backup detection (interrupted write)', async () => {
+  const artifact = Buffer.from(JSON.stringify(good, null, 2));
+  const truncated = artifact.subarray(0, Math.floor(artifact.length / 2));
+  assert.throws(() => JSON.parse(truncated.toString()), SyntaxError);
+  assert.throws(
+    () => verifyArtifactDigest(truncated, sha(artifact)),
+    (err) => err.code === 'DIGEST_MISMATCH',
+  );
+});
+
+await test('incomplete restore detection (a silently skipped object fails the drill)', async () => {
+  // Remove the function a trigger depends on. The replayer records the trigger as
+  // skipped rather than throwing; without an assertion on `skipped` the comparison
+  // would still be shown only the objects that made it.
+  const broken = structuredClone(good);
+  broken.dump.functions = broken.dump.functions.filter((f) => f.name !== 'widget_touch');
+  const db = await shapedScaffold();
+  const applied = await replayStructure(db, broken.dump, { log: () => {} });
+  assert.ok(applied.skipped.length > 0, 'expected the trigger to be skipped');
+  const restored = await capture(db);
+  const comparison = compareRestore(broken.dump, restored);
+  // The replayer returns a well-formed diagnostic, not a broken database.
+  assert.match(applied.skipped.join(' '), /widget_touch|does not exist/);
+  // The drill's own assertion is what catches it:
+  const withSkipCheck = [
+    ...comparison.checks,
+    { name: 'no statement was skipped', ok: applied.skipped.length === 0, detail: '' },
+  ];
+  assert.equal(
+    withSkipCheck.every((c) => c.ok),
+    false,
+    'skipped statements must fail the drill',
+  );
+});
+
+await test('repeated restore execution is idempotent (restore twice, same result)', async () => {
+  const first = await drill(good);
+  assert.ok(first.comparison.ok);
+  // Replaying onto an already-restored database must not corrupt it. `create or
+  // replace` / `if not exists` paths mean the second pass either succeeds or is
+  // skipped for a documented reason; what must never happen is a *different*
+  // result.
+  const second = await drill(good);
+  assert.deepEqual(
+    second.restored.tables.map((t) => t.tableName).sort(),
+    first.restored.tables.map((t) => t.tableName).sort(),
+  );
+  assert.equal(
+    JSON.stringify(second.restored.row_counts),
+    JSON.stringify(first.restored.row_counts),
+  );
+  assert.equal(
+    JSON.stringify(second.restored.policies.map((p) => p.name).sort()),
+    JSON.stringify(first.restored.policies.map((p) => p.name).sort()),
+  );
+});
+
+await test('backup compatibility: a newer format version is refused, not half-read', async () => {
+  assert.throws(
+    () => validateBundle({ ...good, formatVersion: FORMAT_VERSION + 1 }),
+    (err) => err.code === 'BUNDLE_TOO_NEW',
+  );
+  assert.throws(
+    () => validateBundle({ ...good, formatVersion: 0 }),
+    (err) => err.code === 'BUNDLE_TOO_OLD',
+  );
+  const { formatVersion, ...withoutVersion } = good;
+  void formatVersion;
+  assert.throws(
+    () => validateBundle(withoutVersion),
+    (err) => err.code === 'NO_FORMAT_VERSION',
+  );
+  validateBundle(good); // the current version is accepted
+});
+
+await test('a bundle with tables but no row counts cannot be verified', async () => {
+  const { row_counts, ...withoutCounts } = good.dump;
+  void row_counts;
+  assert.throws(
+    () => validateBundle({ formatVersion: FORMAT_VERSION, dump: withoutCounts, data: good.data }),
+    (err) => err.code === 'NO_ROW_COUNTS',
+  );
+});
+
+await test('string values containing quotes, semicolons and unicode survive', async () => {
+  const { restored } = await drill(good);
+  const rows = restored.row_counts['public.widgets'];
+  assert.equal(Number(rows), 3, 'row count changed through the round trip');
+  // Replay of rows must be parameterised, so a value that looks like SQL is data.
+  const db = await shapedScaffold();
+  await replayStructure(db, good.dump, { log: () => {} });
+  await replayData(db, good.data, { log: () => {} });
+  const got = await db.query("select label from public.widgets where label like 'quote%'");
+  assert.equal(got.rows[0].label, "quote'and;semicolon");
+});
+
+const failed = results.filter((r) => !r.ok);
+console.log(
+  JSON.stringify(
+    {
+      ok: failed.length === 0,
+      passed: results.length - failed.length,
+      total: results.length,
+      results,
+    },
+    null,
+    2,
+  ),
+);
+process.exit(failed.length === 0 ? 0 : 1);

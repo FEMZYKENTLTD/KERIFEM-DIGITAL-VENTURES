@@ -42,6 +42,7 @@ import {
 } from './lib/crypto.mjs';
 import { replayStructure, replayData } from './lib/replay.mjs';
 import { compareRestore } from './lib/verify-restore.mjs';
+import { FORMAT_VERSION, validateBundle } from './lib/bundle-integrity.mjs';
 
 const require = createRequire(import.meta.url);
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -76,11 +77,27 @@ async function captureFrom(db, captureSql, dataSql) {
 }
 
 async function restoreDrill(bundle, { captureSql, dataSql, log }) {
+  // Refuse to replay anything this reader does not understand or cannot verify.
+  validateBundle(bundle);
+
   const db = await disposableDatabase();
   const applied = await replayStructure(db, bundle.dump, { log });
   const inserted = await replayData(db, bundle.data, { log });
   const restored = await captureFrom(db, captureSql, dataSql);
   const comparison = compareRestore(bundle.dump, restored.structure);
+
+  // The replayer records statements it could not apply rather than throwing, so
+  // that one bad object does not hide the rest. That makes an unasserted
+  // `skipped` list a hole: a restore could skip a table and still report every
+  // comparison green, because the comparison would only be shown the tables that
+  // did get created. Nothing may be skipped in a drill that claims success.
+  comparison.checks.push({
+    name: 'no statement was skipped during replay',
+    ok: applied.skipped.length === 0,
+    detail: applied.skipped.length ? applied.skipped.join('; ') : 'nothing skipped',
+  });
+  comparison.ok = comparison.checks.every((c) => c.ok);
+
   return { applied, inserted, comparison, restored };
 }
 
@@ -116,7 +133,7 @@ async function selfTest(log) {
          (select coalesce(json_agg(to_jsonb(a)), '[]'::json) from public.audit a))) as data`,
     )
   ).rows[0].data;
-  const bundle = { dump: structure, data };
+  const bundle = { formatVersion: FORMAT_VERSION, dump: structure, data };
   const result = await restoreDrill(bundle, { captureSql, dataSql: null, log });
   return { name: 'self-test', ...result };
 }
@@ -184,7 +201,7 @@ async function main() {
   const staging = path.join(outDir, id);
   fs.mkdirSync(staging, { recursive: true });
 
-  const bundle = { dump, data: resolvedData };
+  const bundle = { formatVersion: FORMAT_VERSION, dump, data: resolvedData };
   const bundleJson = JSON.stringify(bundle, null, 2);
   const bundlePath = path.join(staging, 'logical-bundle.json');
   fs.writeFileSync(bundlePath, bundleJson);

@@ -89,19 +89,45 @@ export async function replayStructure(db, dump, { log = () => {} } = {}) {
     }
   }
 
-  // 4. Functions before anything that references them (triggers, views, policies).
-  for (const fn of dump.functions ?? []) {
-    if (!fn.definition) continue;
-    try {
-      await db.exec(fn.definition);
-      applied.functions += 1;
-    } catch (err) {
-      applied.skipped.push(`function ${fn.signature}: ${err.message.split('\n')[0]}`);
+  // 4. Functions, before anything that references them (triggers, views, policies).
+  //
+  // A function with a SQL body is validated at CREATE time, so `create function
+  // f() ... as 'select helper()'` fails if `helper` does not exist yet. The capture
+  // orders functions alphabetically, which is not a dependency order -- so a
+  // one-pass replay silently lost whichever function happened to sort last. Rather
+  // than infer dependencies, retry unresolved functions until a pass changes
+  // nothing: a fixpoint. Anything still unresolved after that has a genuinely
+  // missing dependency and is reported.
+  const pendingFunctions = (dump.functions ?? []).filter((fn) => fn.definition);
+  let lastErrors = new Map();
+  for (let pass = 0; pass < 10 && pendingFunctions.length > 0; pass += 1) {
+    lastErrors = new Map();
+    for (let i = pendingFunctions.length - 1; i >= 0; i -= 1) {
+      const fn = pendingFunctions[i];
+      try {
+        await db.exec(fn.definition);
+        applied.functions += 1;
+        pendingFunctions.splice(i, 1);
+      } catch (err) {
+        lastErrors.set(fn.signature, err.message.split('\n')[0]);
+      }
     }
+    if (lastErrors.size === pendingFunctions.length && pass > 0) break; // no progress
+  }
+  for (const fn of pendingFunctions) {
+    applied.skipped.push(
+      `function ${fn.signature}: ${lastErrors.get(fn.signature) ?? 'unresolved'}`,
+    );
   }
 
   // 5. Constraints and indexes, after every table exists.
-  for (const con of dump.constraints ?? []) {
+  //
+  // Two passes, because a foreign key needs the UNIQUE/PRIMARY KEY it references to
+  // exist first, and the capture lists constraints alphabetically. One pass meant
+  // `growth_activity_prospect_id_fkey` was attempted before `growth_prospects_pkey`,
+  // and every such FK was skipped -- a restore with no referential integrity at all,
+  // while every row count still matched.
+  const addConstraint = async (con) => {
     try {
       await db.exec(
         `alter table ${ident(con.schema)}.${ident(con.table)} add constraint ${ident(con.name)} ${con.definition};`,
@@ -110,11 +136,18 @@ export async function replayStructure(db, dump, { log = () => {} } = {}) {
     } catch (err) {
       applied.skipped.push(`constraint ${con.name}: ${err.message.split('\n')[0]}`);
     }
-  }
+  };
+  const allConstraints = dump.constraints ?? [];
+  const isForeignKey = (con) => /^foreign key/i.test(String(con.definition ?? '').trim());
+  for (const con of allConstraints.filter((c) => !isForeignKey(c))) await addConstraint(con);
+  for (const con of allConstraints.filter(isForeignKey)) await addConstraint(con);
+  // Constraint-backed indexes are recreated by the constraint itself. Detect them
+  // by NAME, not by matching the DDL text: a primary-key index reads
+  // `CREATE UNIQUE INDEX audit_pkey ON ...`, which never starts with "primary", so
+  // the textual test silently let every one of them through to fail on replay.
+  const constraintNames = new Set((dump.constraints ?? []).map((c) => c.name));
   for (const idx of dump.indexes ?? []) {
-    // Primary-key and unique-constraint indexes are recreated by the constraint
-    // above; re-creating them again is an error, not a defect.
-    if (/^(primary|unique constraint)/i.test(idx.definition ?? '')) continue;
+    if (constraintNames.has(idx.name)) continue;
     try {
       await db.exec(idx.definition + ';');
       applied.indexes += 1;
@@ -195,8 +228,81 @@ export async function replayStructure(db, dump, { log = () => {} } = {}) {
     }
   }
 
+  // 8b. The migration ledger.
+  //
+  // Captured since the beginning and never replayed, so the "migration ledger
+  // preserved" check was comparing the live capture against itself: it could only
+  // ever pass. A restored database with an empty ledger cannot be migrated forward,
+  // because every already-applied migration looks unapplied.
+  for (const entry of dump.migration_ledger ?? []) {
+    try {
+      await db.exec(
+        `create schema if not exists supabase_migrations;
+         create table if not exists supabase_migrations.schema_migrations (
+           version text primary key, name text, statements text[]
+         );`,
+      );
+      await db.query(
+        `insert into supabase_migrations.schema_migrations (version, name)
+         values ($1, $2) on conflict (version) do nothing`,
+        [entry.version, entry.name],
+      );
+      applied.ledger += 1;
+    } catch (err) {
+      applied.skipped.push(`ledger ${entry.version}: ${err.message.split('\n')[0]}`);
+    }
+  }
+
   // 9. Privileges. Applied last so a policy cannot fail because a role is
   //    missing a grant it needs in order to be tested.
+  //
+  // FIRST reset every ACL to nothing, then grant exactly what the dump recorded.
+  // This is not tidiness: a Supabase target carries
+  // `alter default privileges in schema public grant all on tables to anon,
+  // authenticated, service_role`, so every table created above already holds ALL
+  // -- including TRUNCATE -- before any GRANT runs. Adding the dump's grants on top
+  // therefore produced a database with MORE privilege than the backup it came from,
+  // and a restore that escalates privilege is worse than no restore. Granting alone
+  // can never fix that; the ACL has to be established from zero.
+  const CLIENT_ROLES = ['public', 'anon', 'authenticated', 'service_role'];
+  for (const table of dump.tables ?? []) {
+    try {
+      await db.exec(
+        `revoke all on ${ident(table.schemaName)}.${ident(table.tableName)} from ${CLIENT_ROLES.join(', ')};`,
+      );
+    } catch {
+      // A relation that could not be created has nothing to revoke.
+    }
+  }
+  for (const seq of dump.sequences ?? []) {
+    try {
+      await db.exec(
+        `revoke all on sequence ${ident('public')}.${ident(seq.name)} from ${CLIENT_ROLES.join(', ')};`,
+      );
+    } catch {
+      // as above
+    }
+  }
+  for (const view of dump.views ?? []) {
+    // Views create with a default ACL too, so they need the same reset; otherwise
+    // a view the backup recorded as service_role-only comes back with ALL.
+    try {
+      await db.exec(
+        `revoke all on ${ident(view.schema)}.${ident(view.name)} from ${CLIENT_ROLES.join(', ')};`,
+      );
+    } catch {
+      // view that could not be created has no ACL to reset
+    }
+  }
+  for (const fn of dump.functions ?? []) {
+    try {
+      await db.exec(
+        `revoke all on function ${ident('public')}.${ident(fn.name)}(${String(fn.signature ?? '').replace(/^[^(]*\(|\)$/g, '')}) from ${CLIENT_ROLES.join(', ')};`,
+      );
+    } catch {
+      // signature form varies; grants are still applied below
+    }
+  }
   for (const grant of dump.grants ?? []) {
     if (!grant.privileges) continue;
     const target =
@@ -206,10 +312,14 @@ export async function replayStructure(db, dump, { log = () => {} } = {}) {
           ? `schema ${ident(grant.object)}`
           : `${ident('public')}.${ident(grant.object)}`;
     const on = grant.object_type === 'schema' ? `on ${target}` : `on ${target}`;
+    // `PUBLIC` is a reserved keyword meaning "every role", not the name of a role.
+    // Quoting it produces "PUBLIC", a role that does not exist, so the grant fails
+    // and is skipped -- quietly removing a grant that the backup contained. That is
+    // a privilege regression introduced by the restore, so it must never be silent.
+    const grantee =
+      String(grant.grantee).toLowerCase() === 'public' ? 'public' : ident(grant.grantee);
     try {
-      await db.exec(
-        `grant ${grant.privileges.replace(/,/g, ', ')} ${on} to ${ident(grant.grantee)};`,
-      );
+      await db.exec(`grant ${grant.privileges.replace(/,/g, ', ')} ${on} to ${grantee};`);
       applied.grants += 1;
     } catch (err) {
       applied.skipped.push(
