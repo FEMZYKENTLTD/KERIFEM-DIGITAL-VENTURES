@@ -13,6 +13,8 @@
  * from the hidden `$ACTION_ID_…` input in the rendered form.
  */
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createMockSupabase } from './mock-supabase.mjs';
 
@@ -125,6 +127,19 @@ async function waitForApp(timeoutMs = 60000) {
     await delay(500);
   }
   return false;
+}
+
+// `next start` serves a compiled app; it does not compile one. On a fresh clone the
+// build directory is absent, `next start` exits immediately, and the failure surfaces 30
+// seconds later as "app did not start" -- which reads like a broken test rather than a
+// missing prerequisite. Fail fast with the actual instruction instead.
+if (!existsSync(path.join(process.cwd(), '.next'))) {
+  console.error(
+    'No production build found (.next is missing).\n' +
+      'This suite runs against a compiled app. Build it first:\n' +
+      '  npm run build && npm run test:e2e',
+  );
+  process.exit(1);
 }
 
 const mock = createMockSupabase();

@@ -38,9 +38,15 @@ jobs:
       - run: npm run test:hunter-contacts-db
       # Backup & Recovery suites — failures block this check (owner decision 2026-12-01).
       - run: npm run test:backup
-      - run: npm run build
+      # The build must precede test:e2e: that suite spawns `next start`, which serves a
+      # compiled app and does not compile one. Running it first fails with "app did not
+      # start" -- the suite now detects the missing .next and says so explicitly, but the
+      # ordering is the real guarantee.
+      - name: Production build (required before the e2e suite)
+        run: npm run build
       - run: npm run typecheck
-      - run: npm run test:e2e
+      - name: End-to-end workflow (against the compiled app)
+        run: npm run test:e2e
       - run: npm run test:admin-authorization
       - run: npm run test:admin-permissions
       # Fresh-install, resulting-security-state and re-runnability of the whole
