@@ -70,19 +70,120 @@ await db.query(
 );
 
 const seeds = [
-  `insert into public.growth_prospects (id, name, stage) values ('aaaaaaaa-0000-0000-0000-000000000001','Acme','discovery') on conflict do nothing`,
-  `insert into public.growth_evidence (prospect_id, kind, claim, source_url) values ('aaaaaaaa-0000-0000-0000-000000000001','note','evidence','https://example.com') on conflict do nothing`,
-  `insert into public.enquiries (payload, workflow_status) values ('{"service":"web"}'::jsonb,'pending') on conflict do nothing`,
-  `insert into public.growth_campaigns (name) values ('Awareness') on conflict do nothing`,
-  `insert into public.growth_tasks (prospect_id, title) values ('aaaaaaaa-0000-0000-0000-000000000001','Follow up') on conflict do nothing`,
+  // Every seed carries the columns that are NOT NULL without a default, and an explicit
+  // created_by where the column exists. `auth.uid()` is the default for created_by and
+  // it is NULL outside a request context, so an insert that omits it fails on NOT NULL --
+  // silently, under the swallow below. That made every "returns no rows" assertion
+  // vacuous: the table was empty, so zero rows was guaranteed no matter what the policy
+  // said. Each seed is now asserted to have landed.
+  // Order matters: prospects before anything with a prospect_id foreign key.
+  [
+    'growth_prospects',
+    `insert into public.growth_prospects (id, name, stage) values ($1,'Acme','new') on conflict do nothing`,
+    ['aaaaaaaa-0000-0000-0000-000000000001'],
+  ],
+  [
+    'growth_evidence',
+    `insert into public.growth_evidence (prospect_id, kind, claim, source_url, created_by)
+     values ($1,'observed','evidence','https://example.com',$2) on conflict do nothing`,
+    ['aaaaaaaa-0000-0000-0000-000000000001', ownerId],
+  ],
+  [
+    'growth_campaigns',
+    `insert into public.growth_campaigns (slug, name, service) values ('awareness','Awareness','web') on conflict do nothing`,
+    [],
+  ],
+  [
+    'growth_tasks',
+    `insert into public.growth_tasks (prospect_id, title, created_by) values ($1,'Follow up',$2) on conflict do nothing`,
+    ['aaaaaaaa-0000-0000-0000-000000000001', ownerId],
+  ],
+  [
+    'growth_documents',
+    // Seeded through the request context: the only INSERT policy on this table is
+    // owner-only, and giving the fixture a row by dropping that policy would destroy the
+    // very property under test. The row must exist for "zero rows visible" to be evidence.
+    `insert into public.growth_documents (entity_type, entity_id, file_name, content_type, size_bytes, storage_path)
+     values ('prospect',$1,'terms.pdf','application/pdf',1024,'prospects/terms.pdf') on conflict do nothing`,
+    ['aaaaaaaa-0000-0000-0000-000000000001'],
+  ],
+  [
+    'growth_notifications',
+    `insert into public.growth_notifications (kind, title) values ('system','Seeded') on conflict do nothing`,
+    [],
+  ],
 ];
-for (const s of seeds) {
+
+// `enquiries` has no anon or authenticated grant at all -- that is an assertion this
+// suite makes, not an accident -- so it cannot be seeded as the owner-in-request either.
+// It is seeded with the ordinary session privileges instead.
+const adminSeeds = [
+  [
+    'enquiries',
+    `insert into public.enquiries (payload, workflow_status) values ('{"service":"web"}'::jsonb,'pending') on conflict do nothing`,
+    [],
+  ],
+];
+
+const seedFailures = [];
+// Seed inside a real owner request context. Several columns default to auth.uid()
+// (created_by, growth_tasks.created_by) and the audit trigger writes actor_id from it,
+// so inserting as the bare superuser leaves them NULL and the insert fails on NOT NULL.
+// Seeding as the owner also means the inserts pass the RLS policies rather than being
+// exempt from them, so a fixture that could only be built by disabling security would
+// fail here instead of quietly succeeding.
+await db.exec('begin;');
+await db.exec(`set local role authenticated;`);
+await db.query(`select set_config('request.jwt.claim.sub', $1, true)`, [ownerId]);
+for (const [table, sql, params] of seeds) {
+  // A savepoint per seed: in PostgreSQL one failed statement aborts the whole
+  // transaction, so without this a single bad seed silently skips every seed after it
+  // and reports "aborted" instead of the real reason. That masking is how five failing
+  // seeds were originally reported as one.
+  await db.exec('savepoint seed;');
   try {
-    await db.exec(s);
-  } catch {
-    // optional seed for schemas that vary; the matrix below reports what matters
+    await db.query(sql, params);
+    await db.exec('release savepoint seed;');
+  } catch (err) {
+    await db.exec('rollback to savepoint seed;');
+    seedFailures.push(`${table}: ${err.message.split('\n')[0]}`);
   }
 }
+await db.exec('commit;');
+
+await db.exec('begin;');
+for (const [table, sql, params] of adminSeeds) {
+  await db.exec('savepoint seed;');
+  try {
+    await db.query(sql, params);
+    await db.exec('release savepoint seed;');
+  } catch (err) {
+    await db.exec('rollback to savepoint seed;');
+    seedFailures.push(`${table}: ${err.message.split('\n')[0]}`);
+  }
+}
+await db.exec('commit;');
+
+// A test that asserts "no rows are visible" is only evidence if rows exist. Assert the
+// fixtures landed before making any visibility claim, so an empty table cannot pass as
+// a working access control policy.
+const unseeded = [];
+for (const [table] of [...seeds, ...adminSeeds]) {
+  const { rows } = await db.query(`select count(*)::int as n from public.${table}`);
+  if (rows[0].n === 0) unseeded.push(table);
+}
+
+record(
+  'fixture',
+  'setup',
+  'every workflow table has a row, so a visibility assertion can fail',
+  0,
+  `${seedFailures.length} seed errors, unseeded: [${unseeded.join(', ')}]`.startsWith(
+    '0 seed errors',
+  )
+    ? 0
+    : `seed errors: ${seedFailures.join('; ')} | unseeded: ${unseeded.join(', ')}`,
+);
 
 // --- 1. Authentication and ownership ------------------------------------------
 // `growth_is_owner()` is executable by clients (it must be: policies call it), so

@@ -220,6 +220,23 @@ test('the drill FAILS if the grant capture only covers one object type', () => {
   );
 });
 
+test('the restore FAILS if table ownership is not applied', () => {
+  // Owner carries the full implicit privilege set. A table restored under the
+  // restoring role has different effective rights from the backed-up one even when
+  // every explicit grant matches, so the comparison must check the recorded owner.
+  const { code, out } = withMutatedFile(
+    'scripts/backup/lib/replay.mjs',
+    (s) => s.replace(/      if \(table\.owner\) \{[\s\S]*?\n      \}\n/, ''),
+    () => run('scripts/backup/test/logical-scenarios.test.mjs'),
+  );
+  assert.equal(code, 1, 'dropping table ownership must fail the scenarios suite');
+  assert.match(
+    out,
+    /every table keeps its owner/,
+    `expected a table-ownership failure: ${out.slice(-300)}`,
+  );
+});
+
 test('the drill FAILS if sequence ownership is not applied on restore', () => {
   const { code, out } = withMutatedFile(
     'scripts/backup/lib/replay.mjs',
@@ -231,6 +248,35 @@ test('the drill FAILS if sequence ownership is not applied on restore', () => {
     out,
     /privileges match the manifest|sequence/,
     `expected a sequence failure: ${out.slice(-300)}`,
+  );
+});
+
+test('permission matrix FAILS when an RLS policy becomes permissive', () => {
+  // documents/tasks/notifications assert a *visible row count of zero*, not "an error
+  // was raised". Widening the policy is the regression that a privilege-only probe
+  // cannot see: every grant is unchanged, the rows just become readable.
+  const { code, out } = withMutatedFile(
+    'scripts/backup/lib/shaped-db.mjs',
+    (s) =>
+      s.replace(
+        '  return { db, failures };',
+        `  if (applySecurity) {
+    for (const t of ['growth_documents', 'growth_tasks', 'growth_notifications']) {
+      await db.exec('drop policy if exists ' + t + '_owner on public.' + t);
+      await db.exec(
+        'create policy ' + t + '_open on public.' + t + ' for select to authenticated using (true)',
+      );
+    }
+  }
+  return { db, failures };`,
+      ),
+    () => run('scripts/db/permission-matrix.mjs'),
+  );
+  assert.equal(code, 1, 'a permissive RLS policy must fail the matrix');
+  assert.match(
+    out,
+    /visible|documents|tasks|notifications/,
+    `expected a row-visibility failure: ${out.slice(-400)}`,
   );
 });
 

@@ -61,9 +61,15 @@ ACL to zero, then grants exactly what the backup recorded.
 
 ### Eight test scenarios
 
-Empty restore · production-shaped restore · interrupted backup · corrupt backup ·
-incomplete restore · repeated restore · version compatibility · unicode/quotes.
-**11/11 pass** (`test:backup:scenarios`).
+Empty restore · production-shaped restore · cross-role grant capture · interrupted
+backup · corrupt backup · incomplete restore · repeated restore · version
+compatibility · unicode/quotes. **12/12 pass** (`test:backup:scenarios`).
+
+The cross-role case is new and is the one that matters for production: production's
+objects are owned by `postgres` and its grants were made by `postgres`, so a capture
+running as any other role sees nothing at all in `information_schema`. The fixture now
+reproduces that shape — objects owned by one role, grants made by it, a third role as
+grantee — and asserts the grants round-trip.
 
 ### The eight non-transactional migrations
 
@@ -106,20 +112,42 @@ Verified the new checks fail when they should: a bogus edition produces
 
 ### Mutation guards
 
-`test:mutation-guards` — **7/7**. Each removes one guarantee and asserts the suite
+`test:mutation-guards` — **12/12**. Each removes one guarantee and asserts the suite
 notices. This found a real hole: the preflight asserted `authenticatedGrantRows > 0`,
 a count. The plausible over-correction — adding a customer table to the `server_only`
 list — strips `authenticated` from that relation while every other grant keeps the
 total above zero. It now asserts per-relation SELECT, and the mutant is caught.
 
+Three guards were added this round, and one of them failed to bite at first — which is
+itself the finding:
+
+| Guard                                      | Result                                                  |
+| ------------------------------------------ | ------------------------------------------------------- |
+| Table ownership not applied on restore     | **caught** — `every table keeps its owner`              |
+| Sequence ownership not applied on restore  | **caught** — `every sequence keeps its owner`           |
+| Grant capture covers only one object type  | **caught** — the coverage predicate, not the comparison |
+| Revert the capture to `information_schema` | **cannot be reproduced in PGlite** — see below          |
+
+PGlite bootstraps a role that makes `information_schema.enabled_roles` list _every_
+role, so the production filter ("only privileges granted by or to the current role")
+never applies there. The precise regression cannot be reproduced in the fixture. Rather
+than ship a guard that passes for the wrong reason, the mutation now removes the
+sequence/function/schema capture branches directly and asserts the coverage predicate
+fires. The predicate is what must remain load-bearing regardless of which upstream view
+regresses.
+
 ## 3. Corrections made to my own earlier claims
 
-| Earlier claim                                                                   | Correction                                                                                                                                                                                                             |
-| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "10 non-re-runnable migrations"                                                 | 8 non-atomic + 2 atomic-but-not-repeatable. Only 7 of the 8 are actually stuck.                                                                                                                                        |
-| "`service_role` gains the ability to purge — the retention job is broken today" | **Wrong on production.** Production's `proacl` already grants `service_role` EXECUTE. The shaped database listed only `postgres`, so the model misled me. `000008` changes access for `anon` and `authenticated` only. |
-| "229 analytics events"                                                          | 253 at last count, 293 total rows today — it accumulates.                                                                                                                                                              |
-| Prior drill "passes 14/14"                                                      | It passed while five defects above were present. Passing was not evidence.                                                                                                                                             |
+| Earlier claim                                                                   | Correction                                                                                                                                                                                                                 |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "10 non-re-runnable migrations"                                                 | 8 non-atomic + 2 atomic-but-not-repeatable. Only 7 of the 8 are actually stuck.                                                                                                                                            |
+| "`service_role` gains the ability to purge — the retention job is broken today" | **Wrong on production.** Production's `proacl` already grants `service_role` EXECUTE. The shaped database listed only `postgres`, so the model misled me. `000008` changes access for `anon` and `authenticated` only.     |
+| "229 analytics events"                                                          | 253 at last count, 293 total rows today — it accumulates.                                                                                                                                                                  |
+| Prior drill "passes 14/14"                                                      | It passed while five defects above were present. Passing was not evidence.                                                                                                                                                 |
+| "A restore reproduces privileges" (earlier)                                     | It reproduced _some_ privileges. Table and sequence **ownership** were never applied, so a restored object belonged to the restoring role and carried a superset of the backup's implicit rights. Now compared explicitly. |
+| "The grant capture works" (earlier)                                             | It worked only where the capture role owned the objects. `information_schema` returns nothing otherwise, and the verifier could not tell — both sides were empty.                                                          |
+| "14 of 15 functions pin search_path"                                            | **15 carry a setting; 14 pin `search_path=""`; `purge_site_analytics` pins `public`.** The insecure one was counted as safe.                                                                                               |
+| "`test:fixture-parity` passes" (first run)                                      | It was comparing against a scaffold that applied **zero migrations** — an empty database. 20/20 now means something; that run did not.                                                                                     |
 
 ## 4. Backup and recovery status
 

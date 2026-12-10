@@ -158,6 +158,62 @@ order by 1, 2;
 -- expect: zero rows
 ```
 
+## 7b. Application audit: what the permission changes can break
+
+`test:permission-matrix` asserts 32 decisions across ten workflows and four role
+contexts. The point is that a security fix must not break legitimate work, so each
+workflow is asserted to _succeed_ for the role that legitimately performs it — not only
+to fail for the roles that must not.
+
+| Workflow                   | Owner | authenticated    | anon         | service_role | Asserts                                                                                     |
+| -------------------------- | ----- | ---------------- | ------------ | ------------ | ------------------------------------------------------------------------------------------- |
+| authentication / ownership | allow | deny (not owner) | deny         | n/a          | `growth_is_owner()` reachable only by owner and the server; not callable by `anon`          |
+| CRM / enquiries            | allow | deny             | deny         | allow        | enquiry rows readable by owner and server only; no anon SELECT after `09`                   |
+| documents                  | allow | 0 rows           | 0 rows       | n/a          | RLS returns **zero visible rows**, not merely "an error" — a privilege probe cannot see RLS |
+| activity / audit           | allow | deny insert      | deny         | deny         | no client can write the audit table; `service_role` has no SELECT on `growth_activity`      |
+| tasks / assignments        | allow | 0 rows           | 0 rows       | n/a          | same RLS discipline as documents                                                            |
+| analytics                  | allow | deny purge       | deny         | allow purge  | after `08`, `anon`/`authenticated` cannot purge; the retention path still can               |
+| attribution                | allow | —                | fails closed | n/a          | `security_invoker=true` view returns 42501 for `anon` rather than leaking rows              |
+| notifications              | allow | 0 rows           | 0 rows       | n/a          | owner-only inbox                                                                            |
+| storage                    | allow | scoped           | deny         | allow        | `usage` on the schema plus RLS; a grant alone is not access                                 |
+| admin                      | allow | deny             | deny         | allow        | owner gating on the administrative surface                                                  |
+
+**A vacuity found in this audit, and it was the worst kind.** Twelve of these assertions
+read "returns no rows" for an `authenticated` non-owner. The fixture tables were **empty**:
+every seed silently failed on a `NOT NULL` column whose default is `auth.uid()` (NULL
+outside a request context), inside a transaction that swallowed errors. A table with zero
+rows returns zero rows for any role, whatever the policy says. Widening the RLS policies to
+`using (true)` left the matrix at **32/32 green**.
+
+That is now fixed and the fix is itself asserted:
+
+- seeds carry the columns that are mandatory, and are inserted **as the owner in a request
+  context**, so the policies apply rather than being bypassed;
+- each seed gets a savepoint, because one failure otherwise aborts the transaction and
+  reports "aborted" for every seed after it — which is how five real failures were
+  reported as one;
+- a `fixture` setup row asserts every workflow table has at least one row **before** any
+  visibility claim is made;
+- `test:mutation-guards` now includes a mutant that widens three policies to
+  `using (true)` and asserts the matrix fails. It does.
+
+The matrix reports **33/33**, not 32/32, because the setup assertion is a real check now.
+
+Two further assertions were **weakened into passing** at some point and have been
+restored: the documents/tasks/notifications checks originally asserted that _a
+statement errored_, which a correct RLS policy and a broken policy both satisfy; they
+now assert a visible row count of zero. And the analytics-purge check originally asserted
+only that `service_role` retained a privilege — true in production before the migration,
+so the check was a statement about the model, not the fix.
+
+There is one honest gap in this table: `authenticated` denial is asserted for the owner's
+own workflows, but production has exactly one owner account in practice, so the
+"authenticated but not owner" context is a constructed one. It is the right context to
+test — it is what a leaked user session would be — but it is not a context the live
+system exercises today.
+
+---
+
 ## 8. Application regression plan
 
 Run in this order; stop at the first failure.
@@ -207,19 +263,91 @@ Stop and do not proceed if any of these is true:
 
 ## What has been proven, and where
 
-| Claim                                                    | Evidence                                       | Status                      |
-| -------------------------------------------------------- | ---------------------------------------------- | --------------------------- |
-| `08` applies alone                                       | `test:migration-preflight`                     | proven                      |
-| `09` applies without `08`                                | `test:migration-preflight`                     | proven                      |
-| Both re-runnable; re-run changes nothing                 | `test:migration-preflight`                     | proven                      |
-| The pre-fix state reproduces the live vulnerability      | `test:migration-preflight`                     | proven                      |
-| `anon` loses all destructive privilege                   | `test:migration-preflight`                     | proven on a shaped database |
-| `service_role` gains the ability to purge                | `test:migration-preflight`                     | proven on a shaped database |
-| The permission model holds across 10 workflows × 4 roles | `test:permission-matrix`                       | proven on a shaped database |
-| A restore reproduces the schema and data                 | `test:backup:logical`, `test:backup:scenarios` | proven in-process           |
-| A restore into a real disposable **project**             | —                                              | **NOT DONE**                |
-| The migrations behave this way on **production**         | —                                              | **NOT DONE**                |
+| Claim                                                    | Evidence                                                        | Status                      |
+| -------------------------------------------------------- | --------------------------------------------------------------- | --------------------------- |
+| `08` applies alone                                       | `test:migration-preflight`                                      | proven                      |
+| `09` applies without `08`                                | `test:migration-preflight`                                      | proven                      |
+| Both re-runnable; re-run changes nothing                 | `test:migration-preflight`                                      | proven                      |
+| The pre-fix state reproduces the live vulnerability      | `test:migration-preflight`                                      | proven                      |
+| `anon` loses all destructive privilege                   | `test:migration-preflight`                                      | proven on a shaped database |
+| `service_role` gains the ability to purge                | `test:migration-preflight`                                      | proven on a shaped database |
+| The permission model holds across 10 workflows × 4 roles | `test:permission-matrix`                                        | proven on a shaped database |
+| A restore reproduces the schema and data                 | `test:backup:logical`, `test:backup:scenarios`                  | proven in-process           |
+| A restore reproduces **privileges and ownership**        | `test:backup:logical` (20 checks), `test:backup:scenarios` (12) | proven in-process           |
+| The restore verifier cannot pass on an empty capture     | `test:mutation-guards` (10/10)                                  | proven by mutation          |
+| The fixture matches the recorded production inventory    | `test:fixture-parity` (20/20)                                   | proven on a shaped database |
+| A restore into a real disposable **project**             | —                                                               | **NOT DONE**                |
+| The migrations behave this way on **production**         | —                                                               | **NOT DONE**                |
 
 Everything above was measured against a database built from this repository's
 migrations plus Supabase's default privileges. It is a faithful model of the
 mechanism, not of the hosted instance. The difference is exactly why §1 gate 4 exists.
+
+### Fixture versus production: every difference, declared
+
+The fixture is the thing the preflight and permission matrix are measured against, so a
+fixture that differs from production in a _convenient_ direction would make those suites
+prove nothing. `test:fixture-parity` compares the shaped fixture to the redacted
+production inventory and currently reports **20/20**. Four differences are declared, not
+suppressed:
+
+1. **Repository-only functions.** Nine December migrations are unapplied, so the repo
+   defines six functions production does not have (`growth_audit_lifecycle`,
+   `growth_audit_task_assignment`, `growth_authorize_document_access`,
+   `growth_document_audit_change`, `growth_document_audit_ready`,
+   `growth_lifecycle_audit_ready`). The fixture has them because it applies the repo;
+   production does not. Expected, and it is the reason the migrations are pending.
+2. **Repo migrations tighten grants production still has wide.** The fixture enforces the
+   repository's narrowed ACLs; production still carries the wide Supabase defaults. This
+   is the vulnerability the release exists to close, so the fixture is _supposed_ to be
+   ahead here. Recorded as a divergence rather than a parity failure.
+3. **`enquiry_metrics` is reconstructed, not reproduced.** Production's function body is
+   not in the repository verbatim; the fixture builds an equivalent. Behaviour that
+   depends on the exact body is therefore not proven.
+4. **Production-only enquiry helpers** are reconstructed from their signatures.
+
+Everything else matches: role attributes (including `postgres` BYPASSRLS), ownership
+(`postgres`), default privileges for tables, sequences and functions, RLS posture (28/28
+enabled, 0 FORCE), per-relation ACLs, and the `purge_site_analytics` vulnerability the
+release fixes.
+
+Two parity checks were **broken before they were trusted**, and both are worth knowing
+about because each made a green result that meant nothing:
+
+- The comparison target was `shapedScaffold()`, which applies **zero migrations**. It was
+  comparing production against an empty database and reporting agreement. Now
+  `productionShaped({applySecurity:false})`, plus an assertion that the fixture actually
+  contains the expected object set.
+- A `search_path` predicate used `LIKE '%search_path=\"\"%'` inside a JS template
+  literal and matched nothing, so the check could never fail. Now
+  `unnest(proconfig) … like 'search_path=%'`.
+
+Production's `search_path` posture, corrected: all **15** public functions carry a
+setting; **14 pin `search_path=""`**; `purge_site_analytics` pins `search_path=public`,
+which is the schema-aware case and part of what `08` addresses. An earlier claim that
+"14 of 15 functions pin search_path" was wrong and is retracted.
+
+---
+
+### Four defects found in the restore path, and fixed
+
+The restore was described as working. Exercising it against the production-shaped
+inventory found four cases where it silently produced a _different_ database rather
+than failing:
+
+1. **A capture that captured nothing verified as correct.** The verifier compared the
+   dump to a re-capture of the restored database. If the capture contained no grants,
+   both sides were equally empty and "privileges match" passed. Found by mutation: the
+   suite stayed green after the capture was reverted to `information_schema`. Fixed by
+   reading `relacl`/`proacl`/`nspacl` through `aclexplode()`, and by adding coverage
+   predicates over the dump itself so the verifier never relies on the re-capture alone.
+2. **Table ownership was recorded and never applied.** A restored table belonged to the
+   restoring role. The owner carries the full implicit privilege set, so the restored
+   ACL was a superset of the backup's while every explicit grant matched.
+3. **Sequence ownership had the same defect**, previously fixed the same way.
+4. **A sequence grant used the table privilege syntax**, applying DELETE/TRUNCATE to a
+   sequence. `acldefault('r', …)` also fabricated privileges that cannot be granted.
+
+Each of the four is now covered by a test that fails when the fix is removed. That is
+the point of `test:mutation-guards`: it removes one guarantee at a time and asserts the
+suite notices.
