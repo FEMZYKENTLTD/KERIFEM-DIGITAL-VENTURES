@@ -119,10 +119,18 @@ const SECURITY_MIGRATIONS = [
  *   "before" for a preflight — building it from the full repository set and then
  *   measuring "before" would measure the fix as if it had always been there.
  */
-export async function productionShaped({ applySecurity = false } = {}) {
+/** A disposable database with only the Supabase-shaped scaffolding, no migrations. */
+export async function shapedScaffold() {
   const { PGlite } = require('@electric-sql/pglite');
   const db = new PGlite();
   await db.exec(BOOTSTRAP);
+  return db;
+}
+
+export async function productionShaped({ applySecurity = false } = {}) {
+  const db = await shapedScaffold();
+  const { PGlite } = require('@electric-sql/pglite');
+  void PGlite;
   // Ledger entries for the production-only migrations, so the ledger in the
   // shaped database matches production's rather than the repository's.
   for (const entry of LISTED) {

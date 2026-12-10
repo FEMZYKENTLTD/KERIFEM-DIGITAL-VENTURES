@@ -35,6 +35,7 @@
     "test:migrations": "node scripts/db/migration-sequence-check.mjs",
     "test:osm-import": "tsx scripts/osm-import-check.ts",
     "test:qualify": "tsx scripts/qualify-check.ts",
+    "test:rerun-audit": "node scripts/db/probe-rerun.mjs",
     "test:site": "node scripts/site/audit.cjs",
     "test:smoke": "node scripts/smoke.mjs",
     "test:supabase-config": "tsx scripts/supabase-config-check.ts",
