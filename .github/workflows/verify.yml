@@ -47,6 +47,15 @@ jobs:
       # migration sequence, on an embedded PostgreSQL. No server needed.
       - name: Migration sequence (fresh install + resulting security state)
         run: npm run test:migrations
+      # Release preflight for the two security migrations: builds the PRE-FIX
+      # production-shaped database, proves it reproduces the live vulnerability,
+      # applies both migrations, then checks the resulting state and behaviour.
+      # A preflight that cannot show the problem cannot show the fix.
+      - name: Security migration preflight (before/after state)
+        run: npm run test:migration-preflight
+      # The logical backup path and its restore verifier.
+      - name: Backup restore drill (logical export)
+        run: npm run test:backup:logical
       # Database security regressions (audit actor identity, direct-write denial,
       # RLS, purge/anon privileges) run against a disposable PostgreSQL cluster.
       # No hosted database is contacted.
