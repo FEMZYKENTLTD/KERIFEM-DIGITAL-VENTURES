@@ -69,6 +69,49 @@ for (const metric of Object.keys(floors)) {
 }
 
 const files = Object.entries(summary).filter(([key]) => key !== 'total');
+
+/**
+ * A summary can be right about its percentages and wrong about what it measured.
+ *
+ * Two real failure modes: (1) the summary is stale or forged, carrying a `total` and no
+ * per-file entries; (2) a refactor breaks the c8 include glob, so it measures fewer files
+ * and the percentage rises because the hard-to-cover code is simply no longer counted.
+ * Both produce a passing gate over code that was never measured. An adversarial check on
+ * this very gate found case (1) passing, so the file count and a set of modules that must
+ * appear are now asserted.
+ */
+const minimumFiles = 30;
+
+/** Modules whose absence means the include pattern has drifted, not that they were removed. */
+const requiredModules = [
+  'lib/guide-intent.ts',
+  'lib/guide-search.ts',
+  'lib/admin-permissions.ts',
+  'lib/growth/qualify.ts',
+  'lib/growth/dedupe.ts',
+  'lib/supabase-auth-config.ts',
+];
+
+if (files.length < minimumFiles) {
+  problems.push(
+    `only ${files.length} files were measured, expected at least ${minimumFiles} -- ` +
+      `the coverage include pattern has probably drifted, which inflates the percentage ` +
+      `by leaving code unmeasured`,
+  );
+}
+const measuredPaths = new Set(
+  files.map(([filePath]) =>
+    path.relative(repoRoot, filePath).split(path.sep).join('/'),
+  ),
+);
+for (const required of requiredModules) {
+  if (!measuredPaths.has(required)) {
+    problems.push(
+      `expected module ${required} was not measured -- the include pattern no longer ` +
+        `reaches it, so its coverage is unknown rather than good`,
+    );
+  }
+}
 for (const [filePath, data] of files) {
   const rel = path
     .relative(repoRoot, filePath)
