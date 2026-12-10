@@ -143,9 +143,11 @@ export function Work({ expanded = false }: { expanded?: boolean }) {
             <h3>{project.title}</h3>
             <p>{project.copy}</p>
             <p className="kv-stack">{project.stack}</p>
-            <a className="kv-text-link" href={project.repo}>
-              View source <ArrowUpRight size={15} aria-hidden />
-            </a>
+            {project.repo ? (
+              <a className="kv-text-link" href={project.repo}>
+                View source <ArrowUpRight size={15} aria-hidden />
+              </a>
+            ) : null}
             <Link className="kv-text-link ml-4" href={`/portfolio/${cases[index].id}`}>
               Case study <ArrowUpRight size={15} aria-hidden />
             </Link>

@@ -79,6 +79,12 @@ jobs:
       # noticed.
       - name: Supabase configuration (fail-closed selection)
         run: npm run test:supabase-config
+      # Portfolio links must not advertise private repositories. Two did, and the
+      # 404s were only caught by the network crawl -- a sub-step whose exit code the
+      # aggregate gate reports rather than the step itself, so the failure looked
+      # like a browser problem. This is the fast, network-free half of the check.
+      - name: Portfolio source links
+        run: npm run test:portfolio-links
       # Each mutation removes one guarantee and asserts the suite notices. A green
       # suite proves the code passes; this proves the tests are load bearing.
       - name: Mutation guards (the checks can fail)

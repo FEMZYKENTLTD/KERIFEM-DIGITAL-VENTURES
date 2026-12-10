@@ -40,6 +40,7 @@
     "test:osm-import": "tsx scripts/osm-import-check.ts",
     "test:partial-failure": "node scripts/db/partial-failure-analysis.mjs",
     "test:permission-matrix": "node scripts/db/permission-matrix.mjs",
+    "test:portfolio-links": "node scripts/site/portfolio-links.mjs",
     "test:qualify": "tsx scripts/qualify-check.ts",
     "test:rerun-audit": "node scripts/db/probe-rerun.mjs",
     "test:site": "node scripts/site/audit.cjs",

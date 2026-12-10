@@ -1,6 +1,6 @@
 {
   "base": "http://127.0.0.1:3400",
-  "crawledAt": "2026-12-10T20:51:25.977Z",
+  "crawledAt": "2026-12-10T21:06:54.038Z",
   "pages": [
     "/",
     "/about",
@@ -37,7 +37,7 @@
   ],
   "imageCount": 94,
   "internalLinkCount": 25,
-  "externalLinkCount": 17,
+  "externalLinkCount": 15,
   "problems": [],
   "notes": [
     "/: no canonical link (expected on non-indexable previews)",
@@ -65,8 +65,6 @@
     "/terms-of-service: no canonical link (expected on non-indexable previews)",
     "/cookie-policy: no canonical link (expected on non-indexable previews)",
     "/admin/sign-in: no canonical link (expected on non-indexable previews)",
-    "https://github.com/FEMZYKENTLTD/klc-exam-portal: external check failed (fetch failed) — may be network-blocked",
-    "https://github.com/FEMZYKENTLTD/FEMZYK-Enterprise-Fleet-and-Transport-Management-System: external check failed (fetch failed) — may be network-blocked",
     "https://github.com/FEMZYKENTLTD/Resume-Screening-Classifier: external check failed (fetch failed) — may be network-blocked",
     "https://github.com/FEMZYKENTLTD: external check failed (fetch failed) — may be network-blocked",
     "https://x.com/KeripeOluf1604: external check failed (fetch failed) — may be network-blocked",

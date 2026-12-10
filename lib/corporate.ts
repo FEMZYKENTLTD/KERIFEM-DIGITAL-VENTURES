@@ -5,7 +5,13 @@ type Project = {
   category: string;
   copy: string;
   stack: string;
-  repo: string;
+  /**
+   * Public source URL. Omitted when the repository is private: a "View source" link
+   * that returns 404 advertises something the visitor cannot reach. Two projects
+   * (the CBT suite and the fleet system) are private, and the site audit caught the
+   * dead links rather than the browser suite, because a 404 is a valid HTTP response.
+   */
+  repo?: string;
   shots: readonly (readonly [string, string])[];
 };
 export const work: Project[] = [
@@ -14,7 +20,7 @@ export const work: Project[] = [
     category: 'Education software',
     copy: 'A computer-based examination suite with student exam screens, scoring and exam administration.',
     stack: 'Java · JavaFX · Supabase',
-    repo: `${github}klc-exam-portal`,
+    // Private repository: no public source link.
     shots: [['/projects/klc-splash.png', 'CBT Suite startup screen'], ...screenshots.klc],
   },
   {
@@ -22,7 +28,7 @@ export const work: Project[] = [
     category: 'Operations software',
     copy: 'Fleet operations software covering vehicles, assignments, trips, fuel and reporting, with desktop and web editions.',
     stack: 'Java 17 · Swing · SQLite',
-    repo: `${github}FEMZYK-Enterprise-Fleet-and-Transport-Management-System`,
+    // Private repository: no public source link.
     shots: screenshots.fleet,
   },
   {
