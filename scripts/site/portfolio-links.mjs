@@ -45,7 +45,9 @@ for (const block of blocks) {
 // The renderer must tolerate an absent repo, or the omission throws at build time.
 const component = readFileSync(new URL('../../components/Corporate.tsx', import.meta.url), 'utf8');
 if (!/project\.repo\s*\?/.test(component)) {
-  problems.push('Corporate.tsx does not guard the repo link; an omitted repo will render a dead anchor');
+  problems.push(
+    'Corporate.tsx does not guard the repo link; an omitted repo will render a dead anchor',
+  );
 }
 
 console.log(
