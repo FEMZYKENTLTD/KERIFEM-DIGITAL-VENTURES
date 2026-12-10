@@ -53,6 +53,10 @@ jobs:
       # A preflight that cannot show the problem cannot show the fix.
       - name: Security migration preflight (before/after state)
         run: npm run test:migration-preflight
+      # Ten GrowthOS workflows x four role contexts, asserting the permission
+      # decision rather than "some error was raised".
+      - name: Permission matrix (anon / authenticated / owner / service_role)
+        run: npm run test:permission-matrix
       # The logical backup path and its restore verifier.
       - name: Backup restore drill (logical export)
         run: npm run test:backup:logical

@@ -59,7 +59,10 @@ const BOOTSTRAP = `
   create schema if not exists supabase_migrations;
   create role anon;
   create role authenticated;
-  create role service_role;
+  -- service_role carries BYPASSRLS on Supabase. Without it, every service-role
+  -- probe below fails on row-level security and the shaped database misreports the
+  -- server's real access.
+  create role service_role bypassrls;
 
   create table auth.users (
     id uuid primary key,
@@ -85,6 +88,17 @@ const BOOTSTRAP = `
     owner uuid, created_at timestamptz default now(), updated_at timestamptz,
     metadata jsonb, path_tokens text[]
   );
+
+  -- Supabase grants the storage API roles full access to storage.objects and gates
+  -- it with RLS policies. Without these the shaped database reports service_role as
+  -- unable to touch storage, which is not true of the hosted project.
+  -- Supabase enables RLS on storage.objects with policies that deny the browser
+  -- roles outright; only the storage API (service key) writes. Reproduced so a probe
+  -- measures production's behaviour rather than an unscoped grant.
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to anon, authenticated, service_role;
+  grant all on storage.objects to anon, authenticated, service_role;
+  grant all on storage.buckets to anon, authenticated, service_role;
 
   create table supabase_migrations.schema_migrations (
     version text primary key, name text, statements text[]
