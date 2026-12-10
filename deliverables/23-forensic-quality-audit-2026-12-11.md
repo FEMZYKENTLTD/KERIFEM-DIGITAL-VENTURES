@@ -3,7 +3,8 @@
 **Date:** 2026-12-11
 **Target repository:** `FEMZYKENTLTD/KERIFEM-DIGITAL-VENTURES`
 **Branch audited:** `arena/cb1c55ce-kerifem-digital-ventures`
-**Commits audited:** `2934e12` (baseline) → `c79ae45` (after remediation)
+**Commits audited:** `2934e12` (baseline) → `a0ac714` (after remediation)
+**Final CI:** run [48648099690](https://github.com/FEMZYKENTLTD/KERIFEM-DIGITAL-VENTURES/actions/runs/48648099690) — 49 steps executed, 0 skipped, 0 failed
 **Reference rubrics:** Aribase assessments of _FEMZYK-Enterprise-Fleet-and-Transport-Management-System_ and _klc-exam-portal_. **Neither project was cloned, modified or imported.** They supplied evaluation criteria only.
 
 ---
@@ -17,7 +18,13 @@
 
 The reference rubrics penalised both projects for five things that recur across them: hardcoded credentials, absent CI gating, no lockfile, no `.env.example`, and no fresh-clone reproducibility. KERIFEM fails **none** of those five. It has 0 dependency vulnerabilities across 482 locked packages, CI gating 27 test suites on every PR, a committed lockfile, a documented `.env.example`, and a verified fresh-clone build.
 
-Two genuine defects were found and fixed **during this audit**, and both were of the kind the rubrics weight most heavily: an assertion that could not fail, and a dependency that was never declared. A third finding is a documentation-accuracy defect that has been corrected rather than papered over.
+Three genuine defects were found and fixed during this audit:
+
+1. **An assertion that could not fail** — the fixture ownership post-condition its own comments claimed existed. A total ownership-transfer failure reported zero failures.
+2. **A dependency never declared** — `server-only` imported by five modules, so a configuration test silently could not run.
+3. **Two dead links on the live site** — the portfolio advertised "View source" for two private repositories, both returning HTTP 404 to every visitor who clicked.
+
+A fourth finding was documentation accuracy: six documented test counts did not match measured output. All were corrected to match the tests, never the reverse.
 
 ---
 
@@ -259,6 +266,23 @@ Two comments in `shaped-db.mjs` claimed a downstream "ownership check" reported 
 **Fix:** explicit per-relkind transfer of public relations; per-object errors recorded rather than discarded; a post-condition counting public objects not owned by `postgres` and relation ACLs still naming `web_user`, scoped to `public` so the 204 legitimate bootstrap system-catalog ACLs are not misreported.
 
 **Verification:** clean run reports 0 failures with 43/43 owned by `postgres`. Disabling all three transfers reports **2 failures** where it previously reported 0. New mutation guard added; suite now 13/13.
+
+### 5.4 K-12 — dead "View source" links in the live portfolio
+
+CI run `48644703298` failed on a step whose name points at browsers and accessibility. Both browser engines reported **107/107**, and the axe scan passed. The actual failure was in a sub-step: the site audit found two external links returning HTTP 404.
+
+```
+site audit external-link  .../FEMZYK-Enterprise-Fleet-and-Transport-Management-System — HTTP 404
+site audit external-link  .../klc-exam-portal — HTTP 404
+```
+
+Both repositories are **private**. The portfolio advertised "View source" for them regardless, so every visitor who clicked got a 404. Verified directly against GitHub: **2 of 9 portfolio links were dead**, the other 7 returned 200.
+
+This is a live production defect that had survived because of how the CI step is shaped: the site audit runs inside a `continue-on-error` step that aggregates three sub-suites by exit code, so a site-audit failure is indistinguishable from a browser failure when read from the step list. The workflow's aggregate gate did report it correctly — the annotations named both URLs — but the step-level view pointed at the wrong subsystem. That naming problem is itself a finding.
+
+**Fix:** `repo` is now optional; both private projects omit it with an explanatory comment; the renderer emits no anchor when `repo` is absent; `test:portfolio-links` asserts the data invariant without needing the network (well-formed URLs, explicit "Private repository" markers, renderer guard intact) and is gated in CI. Both guard branches were mutation-tested.
+
+**Verified:** `/portfolio` emits 7 source links, all HTTP 200; `test:site` reports **0 problems** (was 2).
 
 ### 5.3 K-05 — stale counts
 
