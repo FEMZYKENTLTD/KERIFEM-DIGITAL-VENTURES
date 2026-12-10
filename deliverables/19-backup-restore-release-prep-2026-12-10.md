@@ -116,27 +116,35 @@ has no durable private destination and no `pg_dump`.**
 
 ## 4. Restore test
 
-`npm run test:backup:logical` — **14/14 checks pass**.
+`npm run test:backup:logical` — **22/22 checks pass** (`verifierCanFail: true`).
 
 Restored into an isolated in-process PostgreSQL (empty database + the three
 Supabase cluster roles). Never against production.
 
-| Check                                      | Result |
-| ------------------------------------------ | ------ |
-| every table restored                       | PASS   |
-| column names, types, NOT NULL match        | PASS   |
-| row counts match the manifest              | PASS   |
-| every function restored with its signature | PASS   |
-| SECURITY DEFINER and search_path preserved | PASS   |
-| triggers restored and still enabled        | PASS   |
-| every index restored                       | PASS   |
-| every constraint restored                  | PASS   |
-| RLS enable state matches                   | PASS   |
-| every policy restored                      | PASS   |
-| privileges match the manifest exactly      | PASS   |
-| every sequence restored                    | PASS   |
-| views restored with their options          | PASS   |
-| migration ledger preserved                 | PASS   |
+| Check                                                | Result |
+| ---------------------------------------------------- | ------ |
+| capture is complete: grants                          | PASS   |
+| capture is complete: schema grants                   | PASS   |
+| capture is complete: a grant row for every table     | PASS   |
+| capture is complete: sequence ownership              | PASS   |
+| every table restored                                 | PASS   |
+| column names, types and NOT NULL match               | PASS   |
+| row counts match the manifest                        | PASS   |
+| every function restored with its signature           | PASS   |
+| SECURITY DEFINER and search_path preserved           | PASS   |
+| triggers restored and still enabled                  | PASS   |
+| every index restored                                 | PASS   |
+| every constraint restored                            | PASS   |
+| RLS enable state matches                             | PASS   |
+| every policy restored                                | PASS   |
+| privileges match the manifest exactly                | PASS   |
+| capture covers every object type that has privileges | PASS   |
+| every table keeps its owner                          | PASS   |
+| every sequence restored                              | PASS   |
+| every sequence keeps its owner                       | PASS   |
+| views restored with their options                    | PASS   |
+| migration ledger preserved                           | PASS   |
+| no statement was skipped during replay               | PASS   |
 
 **Discrepancies found and fixed during the build** — these are the reason the
 verifier exists:
@@ -157,7 +165,12 @@ verifier exists:
 
 ## 5. Security migration preflight
 
-`npm run test:migration-preflight` — **20/20 checks pass**.
+`npm run test:migration-preflight` — **21/21 checks pass**.
+
+> Corrected 2026-12-11: this section said 20/20, then 14/14 for the drill. Both were
+> stale. The measured results on the final commit are 22/22 for `test:backup:logical`
+> and 21/21 for `test:migration-preflight`; the 21st preflight check asserts the
+> per-relation grant shape rather than a row count.
 
 Run against a **pre-fix** production-shaped database: every repository migration
 _except_ the two under test, plus Supabase's default privileges, plus the five

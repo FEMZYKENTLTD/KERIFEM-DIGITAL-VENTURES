@@ -88,10 +88,14 @@ holds 1 row of encrypted credential material and must never be drop-and-recreate
 
 ### Permissions
 
-`test:permission-matrix` — **32 assertions** across ten workflows (authentication,
+`test:permission-matrix` — **33 assertions** across ten workflows (authentication,
 CRM/enquiries, documents, audit logging, tasks, analytics, attribution,
 notifications, storage, admin) × four roles (anon, authenticated, owner,
-service_role), plus `TRUNCATE`.
+service_role), plus `TRUNCATE`, plus one fixture-setup assertion.
+
+The 33rd is not padding. Twelve of the others say "returns no rows", and against an
+empty table that is true whatever the policy says. See §3: this was a live vacuity
+until it was measured.
 
 It found three places where the obvious assertion would have been false:
 `authenticated` _holds_ table grants and RLS is the control; `growth_is_owner()` is

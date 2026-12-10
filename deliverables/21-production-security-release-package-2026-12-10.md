@@ -8,7 +8,7 @@ not been proven.
 **Migrations:** `20261201000008_site_analytics_purge_hardening.sql`,
 `20261201000009_anon_privilege_hardening.sql`
 **Verification:** `test:migration-preflight` (21 checks), `test:permission-matrix`
-(33 checks), `test:backup:scenarios` (12 checks), `test:backup:logical` (20 checks),
+(33 checks), `test:backup:scenarios` (12 checks), `test:backup:logical` (22 checks),
 `test:fixture-parity` (20/20), `test:mutation-guards` (12/12) — all green in CI.
 
 **Baseline:** `docs/qa-2026-12-06/evidence/production-baseline-2026-12-10.json`,
@@ -369,9 +369,22 @@ These are stated so they cannot be discovered later as surprises.
    "backup" is not a backup until it has been restored into an isolated environment; that
    step has not happened. Everything in §1 is a requirement, not a record.
 2. **The restore drill runs against PGlite, not a real PostgreSQL server.** Several
-   behaviours cannot be reproduced there — most notably the `information_schema` role
-   filter, which PGlite's bootstrap masks. The equivalent guard is tested by mutating the
-   capture directly, and the limit is noted in the test.
+   behaviours cannot be reproduced there. The most consequential is the
+   `information_schema.enabled_roles` limitation: in real PostgreSQL those views filter
+   to privileges granted by or to the **current role**, which is exactly why a capture
+   running as a non-owner returns nothing. PGlite's bootstrap role makes
+   `enabled_roles` list **every** role, so the filter never applies and the precise
+   regression cannot be reproduced in this fixture.
+
+   This was found by trying to add the mutant and watching it _not_ fire. Rather than
+   ship a guard that passes for the wrong reason, the mutation removes the
+   sequence/function/schema capture branches directly and asserts the coverage predicate
+   fires, and the limitation is stated in the test file itself. **Consequence:** the
+   capture has been proven correct against a PGlite database, and its correctness against
+   a database owned by a different role rests on the catalogue query being global
+   (`aclexplode` over `pg_class.relacl` etc.), not on a test that exercises that exact
+   condition.
+
 3. **The fixture is not production.** It is built from the repository's migrations plus
    Supabase's defaults. Four differences are declared in "Fixture versus production"
    above. The ones that matter: `enquiry_metrics` is reconstructed, not reproduced, and
@@ -414,7 +427,7 @@ These are stated so they cannot be discovered later as surprises.
 | `anon`/`authenticated` lose the purge; `service_role` keeps it | `test:migration-preflight`                                      | proven on a shaped database |
 | The permission model holds across 10 workflows × 4 roles       | `test:permission-matrix` (33/33)                                | proven on a shaped database |
 | A restore reproduces the schema and data                       | `test:backup:logical`, `test:backup:scenarios`                  | proven in-process           |
-| A restore reproduces **privileges and ownership**              | `test:backup:logical` (20 checks), `test:backup:scenarios` (12) | proven in-process           |
+| A restore reproduces **privileges and ownership**              | `test:backup:logical` (22 checks), `test:backup:scenarios` (12) | proven in-process           |
 | The restore verifier cannot pass on an empty capture           | `test:mutation-guards` (12/12)                                  | proven by mutation          |
 | The fixture matches the recorded production inventory          | `test:fixture-parity` (20/20)                                   | proven on a shaped database |
 | The access-control assertions can actually fail                | `test:mutation-guards` — RLS-widening mutant                    | proven by mutation          |
