@@ -9,7 +9,7 @@
 ## Method, and what it measures
 
 Each migration is applied to a disposable database that already reflects it. Then,
-for every statement boundary, a *fresh* database is brought to the migration's
+for every statement boundary, a _fresh_ database is brought to the migration's
 pre-state, the first N statements are applied (as an interrupted run would), the
 session is rolled back, and the whole file is replayed.
 
@@ -25,16 +25,16 @@ A migration is:
   the operator must drop or rename something before the file can apply. This is the
   class that turns one incident into two.
 
-| Migration | Statements | Objects created | Worst-case objects left behind | Boundaries where retry is blocked | Verdict |
-| --- | --- | --- | --- | --- | --- |
-| `20261123000000_growthos_foundation` | 21 | 9 | **8** | 20 | requires-repair |
-| `20261123010000_growthos_intelligence` | 32 | 13 | **13** | 31 | requires-repair |
-| `20261123020000_growthos_csv_import` | 3 | 1 | 1 | 2 | recoverable-by-retry |
-| `20261123050000_growthos_delete_prospect` | 9 | 3 | **3** | 8 | requires-repair |
-| `20261128090000_growthos_campaigns` | 10 | 5 | **5** | 4 | requires-repair |
-| `20261128164319_growthos_gmail_connection` | 13 | 5 | **5** | 12 | requires-repair |
-| `20261128182200_growthos_hunter_discovery_limiter` | 10 | 3 | **3** | 9 | requires-repair |
-| `20261128184655_growthos_hunter_contacts` | 17 | 6 | **6** | 16 | requires-repair |
+| Migration                                          | Statements | Objects created | Worst-case objects left behind | Boundaries where retry is blocked | Verdict              |
+| -------------------------------------------------- | ---------- | --------------- | ------------------------------ | --------------------------------- | -------------------- |
+| `20261123000000_growthos_foundation`               | 21         | 9               | **8**                          | 20                                | requires-repair      |
+| `20261123010000_growthos_intelligence`             | 32         | 13              | **13**                         | 31                                | requires-repair      |
+| `20261123020000_growthos_csv_import`               | 3          | 1               | 1                              | 2                                 | recoverable-by-retry |
+| `20261123050000_growthos_delete_prospect`          | 9          | 3               | **3**                          | 8                                 | requires-repair      |
+| `20261128090000_growthos_campaigns`                | 10         | 5               | **5**                          | 4                                 | requires-repair      |
+| `20261128164319_growthos_gmail_connection`         | 13         | 5               | **5**                          | 12                                | requires-repair      |
+| `20261128182200_growthos_hunter_discovery_limiter` | 10         | 3               | **3**                          | 9                                 | requires-repair      |
+| `20261128184655_growthos_hunter_contacts`          | 17         | 6               | **6**                          | 16                                | requires-repair      |
 
 The two **transactional** files (`…000002`, `…000003`) leave **0** objects behind at
 every boundary: they fail on retry but roll back cleanly. They are not in this
@@ -77,7 +77,7 @@ to be stuck in. Of the eight, seven genuinely require repair.
 ### 2. `20261123010000_growthos_intelligence`
 
 - **Statements that can leave partial state:** 3 × `create table`, 5 × `create
-  index`, 4 × `create policy`, 2 foreign keys.
+index`, 4 × `create policy`, 2 foreign keys.
 - **Objects created:** 13 — the largest surface of the eight.
 - **Dependencies:** inbound on `growth_prospects` (FK). Its FK constraints also need
   `growth_prospects_pkey`, so a partial apply can leave tables without referential
@@ -155,7 +155,7 @@ to be stuck in. Of the eight, seven genuinely require repair.
 ### 7. `20261128182200_growthos_hunter_discovery_limiter`
 
 - **Statements that can leave partial state:** `create table
-  growth_discovery_requests`, 1 index, 1 policy, 2 functions.
+growth_discovery_requests`, 1 index, 1 policy, 2 functions.
 - **Dependencies:** `growth_is_owner()`.
 - **Safe retry:** **no** — 9 of 10 boundaries blocked.
 - **Forward-only corrective preferable:** **yes.**
@@ -191,16 +191,16 @@ database in a way no test can settle. Three measures instead:
    `create … if not exists` / `drop policy if exists` + `create policy`, and must
    never drop-and-create a table. Table of guards needed:
 
-   | Migration | Guards required |
-   | --- | --- |
-   | foundation | 2 tables, 4 indexes, 2 policies |
-   | intelligence | 3 tables, 5 indexes, 4 policies |
-   | csv_import | `create or replace function` |
-   | delete_prospect | 1 table, 1 policy, `create or replace function` |
-   | campaigns | 4 policies |
-   | gmail_connection | 2 tables (**never drop**) |
-   | hunter_discovery_limiter | 1 table, 1 index, 1 policy |
-   | hunter_contacts | 2 tables, 2 indexes, 3 policies |
+   | Migration                | Guards required                                 |
+   | ------------------------ | ----------------------------------------------- |
+   | foundation               | 2 tables, 4 indexes, 2 policies                 |
+   | intelligence             | 3 tables, 5 indexes, 4 policies                 |
+   | csv_import               | `create or replace function`                    |
+   | delete_prospect          | 1 table, 1 policy, `create or replace function` |
+   | campaigns                | 4 policies                                      |
+   | gmail_connection         | 2 tables (**never drop**)                       |
+   | hunter_discovery_limiter | 1 table, 1 index, 1 policy                      |
+   | hunter_contacts          | 2 tables, 2 indexes, 3 policies                 |
 
 3. **Forward-only policy for new work (in force).** Every new migration uses
    `begin`/`commit` and guards object creation. Both December security migrations do,
@@ -209,5 +209,5 @@ database in a way no test can settle. Three measures instead:
 **Fresh-install vs upgrade consistency:** `npm run test:migrations` applies all 21
 on a fresh database (35 tables, 0 failures) and the production-shaped run applies the
 same set with Supabase's defaults (36 relations). Both paths converge, so a
-corrective migration is not needed to keep them consistent — only to make a *re-run*
+corrective migration is not needed to keep them consistent — only to make a _re-run_
 safe.
