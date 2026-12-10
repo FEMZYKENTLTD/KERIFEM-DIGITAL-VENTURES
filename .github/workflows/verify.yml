@@ -64,6 +64,15 @@ jobs:
       # incomplete restore - each asserted to be *detected*, not just handled.
       - name: Backup failure scenarios
         run: npm run test:backup:scenarios
+      # Fixture-vs-production parity against the redacted production baseline.
+      # Compares the shaped fixture to the recorded inventory so a change that
+      # quietly narrows the fixture (and therefore the preflight) is caught.
+      - name: Fixture parity with production baseline
+        run: npm run test:fixture-parity
+      # The inventory digest is the pre-release vs post-release comparison
+      # mechanism. This checks the baseline still hashes and its sections parse.
+      - name: Production inventory digest
+        run: npm run test:inventory-digest
       # Each mutation removes one guarantee and asserts the suite notices. A green
       # suite proves the code passes; this proves the tests are load bearing.
       - name: Mutation guards (the checks can fail)

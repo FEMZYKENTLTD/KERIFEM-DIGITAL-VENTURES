@@ -65,6 +65,21 @@ export async function replayStructure(db, dump, { log = () => {} } = {}) {
   for (const seq of dump.sequences ?? []) {
     try {
       await db.exec(`create sequence if not exists ${ident(seq.schema)}.${ident(seq.name)};`);
+      // Ownership is captured but was never applied, so a restored sequence belonged
+      // to whatever role the RESTORE ran as. Ownership decides the implicit
+      // privileges on the sequence, which is why the privilege comparison then found
+      // the restore's ACL to be a superset of the backup's.
+      if (seq.owned_by) {
+        try {
+          await db.exec(
+            `alter sequence ${ident(seq.schema)}.${ident(seq.name)} owner to ${ident(seq.owned_by)};`,
+          );
+        } catch (err) {
+          applied.skipped.push(
+            `sequence ${seq.name} owner ${seq.owned_by}: ${err.message.split('\n')[0]}`,
+          );
+        }
+      }
       applied.sequences += 1;
     } catch (err) {
       applied.skipped.push(`sequence ${seq.name}: ${err.message.split('\n')[0]}`);
@@ -83,6 +98,22 @@ export async function replayStructure(db, dump, { log = () => {} } = {}) {
       await db.exec(
         `create table ${ident(table.schemaName)}.${ident(table.tableName)} (${columns.join(', ')});`,
       );
+      // Ownership is part of the backup, and it is not cosmetic: the owner carries the
+      // full implicit privilege set, so a table restored under the restoring role has
+      // different effective rights from the backed-up one even when every explicit
+      // grant matches. Skipping this for tables made a restore silently change who
+      // controls the relation.
+      if (table.owner) {
+        try {
+          await db.exec(
+            `alter table ${ident(table.schemaName)}.${ident(table.tableName)} owner to ${ident(table.owner)};`,
+          );
+        } catch (err) {
+          applied.skipped.push(
+            `table ${table.tableName} owner ${table.owner}: ${err.message.split('\n')[0]}`,
+          );
+        }
+      }
       applied.tables += 1;
     } catch (err) {
       applied.skipped.push(`table ${table.tableName}: ${err.message.split('\n')[0]}`);
@@ -264,7 +295,11 @@ export async function replayStructure(db, dump, { log = () => {} } = {}) {
   // therefore produced a database with MORE privilege than the backup it came from,
   // and a restore that escalates privilege is worse than no restore. Granting alone
   // can never fix that; the ACL has to be established from zero.
-  const CLIENT_ROLES = ['public', 'anon', 'authenticated', 'service_role'];
+  // `web_user` is included because it appears in the captured ACL of any database
+  // whose bootstrap superuser is PGlite's default. Granting it back would make the
+  // restore report a grantee that exists on no Supabase project -- and would make the
+  // privilege comparison fail against a manifest the restore itself produced.
+  const CLIENT_ROLES = ['public', 'anon', 'authenticated', 'service_role', 'web_user'];
   for (const table of dump.tables ?? []) {
     try {
       await db.exec(
@@ -275,9 +310,20 @@ export async function replayStructure(db, dump, { log = () => {} } = {}) {
     }
   }
   for (const seq of dump.sequences ?? []) {
+    // Clear EVERY grantee the capture recorded, not just the client roles: a target
+    // whose default ACL was created by a different bootstrap role will hand a new
+    // sequence to that role, and leaving it in place makes the restored privileges a
+    // superset of the backup's.
+    const seqGrantees = (dump.grants ?? [])
+      .filter((g) => g.object_type === 'sequence' && g.object === seq.name)
+      .map((g) => g.grantee)
+      .filter((g) => String(g).toLowerCase() !== 'public');
+    const grantees = [...new Set([...CLIENT_ROLES, ...seqGrantees])].filter(
+      (g) => String(g).toLowerCase() !== 'public',
+    );
     try {
       await db.exec(
-        `revoke all on sequence ${ident('public')}.${ident(seq.name)} from ${CLIENT_ROLES.join(', ')};`,
+        `revoke all on sequence ${ident('public')}.${ident(seq.name)} from ${grantees.join(', ')};`,
       );
     } catch {
       // as above
@@ -306,12 +352,18 @@ export async function replayStructure(db, dump, { log = () => {} } = {}) {
   for (const grant of dump.grants ?? []) {
     if (!grant.privileges) continue;
     const target =
+      // Each object type needs its own keyword. A `sequence` grant that falls through
+      // to the relation form applies TABLE privileges to a sequence, so the sequence
+      // ends up with the wrong privilege set entirely -- which is what the comparison
+      // reported as "DELETE,INSERT,... -> SELECT,UPDATE".
       grant.object_type === 'function'
         ? `function ${ident('public')}.${ident(grant.object)}`
-        : grant.object_type === 'schema'
-          ? `schema ${ident(grant.object)}`
-          : `${ident('public')}.${ident(grant.object)}`;
-    const on = grant.object_type === 'schema' ? `on ${target}` : `on ${target}`;
+        : grant.object_type === 'sequence'
+          ? `sequence ${ident('public')}.${ident(grant.object)}`
+          : grant.object_type === 'schema'
+            ? `schema ${ident(grant.object)}`
+            : `${ident('public')}.${ident(grant.object)}`;
+    const on = `on ${target}`;
     // `PUBLIC` is a reserved keyword meaning "every role", not the name of a role.
     // Quoting it produces "PUBLIC", a role that does not exist, so the grant fails
     // and is skipped -- quietly removing a grant that the backup contained. That is

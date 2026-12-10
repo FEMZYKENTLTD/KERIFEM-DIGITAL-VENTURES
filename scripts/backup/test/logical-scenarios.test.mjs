@@ -86,11 +86,13 @@ async function emptyDatabase() {
 }
 
 /** Restore and verify, returning the comparison. */
-async function drill(bundle, { bare = false } = {}) {
+async function drill(bundle, { bare = false, roles = [] } = {}) {
   // The shaped scaffold ships a public.enquiries table, which is right for the
   // production-shaped case and wrong for "restore into an empty database" -- there
   // the schema must come from the dump alone.
   const db = bare ? await emptyDatabase() : await shapedScaffold({ includeBaseSchema: false });
+  // Roles the dump references must exist before the objects that own them are created.
+  for (const role of roles) await db.exec(`create role ${role};`);
   const applied = await replayStructure(db, bundle.dump, { log: () => {} });
   if (bundle.data) await replayData(db, bundle.data, { log: () => {} });
   const restored = await capture(db);
@@ -123,6 +125,54 @@ await test('empty database restoration (nothing to restore is not a failure)', a
   const { comparison, applied } = await drill(empty, { bare: true });
   assert.ok(comparison.ok, `empty restore should verify: ${JSON.stringify(comparison.checks)}`);
   assert.equal(applied.skipped.length, 0);
+});
+
+await test('capture sees grants made by a role other than the capture role', async () => {
+  // In production every public object is owned by `postgres`, and the grants were made
+  // by `postgres`. A capture that runs as `web_user` therefore sees nothing in
+  // information_schema.role_table_grants -- those views only report privileges granted
+  // by or to the current role. The schema still round-trips cleanly, which is why the
+  // failure is silent. Capture must come from the catalog ACLs, which are global.
+  const db = await emptyDatabase();
+  await db.exec(`
+    create role grantor;
+    create role reader;
+    create table public.ledger (id bigserial primary key, body text);
+    alter table public.ledger owner to grantor;
+    alter sequence public.ledger_id_seq owner to grantor;
+    set role grantor;
+    grant select, insert on public.ledger to anon;
+    grant all on public.ledger to authenticated;
+    grant usage, select, update on sequence public.ledger_id_seq to anon;
+    grant select on public.ledger to reader;
+    reset role;
+  `);
+  const structure = await capture(db);
+  const tableGrants = (structure.grants ?? []).filter(
+    (g) => g.object_type === 'table' && g.object === 'ledger',
+  );
+  const grantees = [...new Set(tableGrants.map((g) => g.grantee))].sort();
+  assert.ok(
+    grantees.includes('anon') && grantees.includes('authenticated'),
+    `capture missed grants made by another role; grantees = ${JSON.stringify(grantees)}`,
+  );
+  const schemaGrants = (structure.grants ?? []).filter((g) => g.object_type === 'schema');
+  assert.ok(
+    schemaGrants.length > 0,
+    'capture found no schema-level grants on a database that has them',
+  );
+  const seq = (structure.sequences ?? []).find((x) => x.name === 'ledger_id_seq');
+  assert.equal(seq?.owned_by, 'grantor', 'sequence ownership must be captured');
+
+  // And the grants must survive the round trip. `reader` never touches the source
+  // database, so a restore that silently drops a grant to it cannot be explained by
+  // the restoring role happening to hold the privilege itself.
+  const { comparison } = await drill(
+    { formatVersion: FORMAT_VERSION, dump: structure },
+    { roles: ['grantor', 'reader'] },
+  );
+  const bad = comparison.checks.filter((c) => !c.ok);
+  assert.ok(comparison.ok, `cross-role grants must round-trip: ${JSON.stringify(bad)}`);
 });
 
 await test('production-shaped restoration (34+ relations, roles, defaults)', async () => {

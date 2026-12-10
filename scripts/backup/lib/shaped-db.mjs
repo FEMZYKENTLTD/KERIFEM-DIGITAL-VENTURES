@@ -29,6 +29,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
+const ident = (name) => `"${String(name).replace(/"/g, '""')}"`;
+
 const require = createRequire(import.meta.url);
 
 const MIGRATIONS = 'supabase/migrations';
@@ -57,6 +59,15 @@ const BOOTSTRAP = `
   create schema if not exists auth;
   create schema if not exists storage;
   create schema if not exists supabase_migrations;
+  -- PGlite's bootstrap superuser is web_user, a role that does not exist on
+  -- Supabase and does not appear anywhere in this repository. Left alone it would
+  -- own every object the fixture creates, so the model would disagree with production
+  -- on ownership (a privilege-bearing property) without anything drawing attention to
+  -- it. Production owns every public relation and function as postgres, so the
+  -- fixture creates that role and transfers ownership to it.
+  -- postgres is BYPASSRLS on Supabase; the fixture must match or the server's real
+  -- access is understated in every probe.
+  create role postgres bypassrls;
   create role anon;
   create role authenticated;
   -- service_role carries BYPASSRLS on Supabase. Without it, every service-role
@@ -106,6 +117,19 @@ const BOOTSTRAP = `
 
   ${BASE_SCHEMA}
 
+  -- Match production: every public object is owned by postgres, not by the
+  -- bootstrap role. Applied after the tables above are created.
+  alter table auth.users owner to postgres;
+  alter table storage.buckets owner to postgres;
+  alter table storage.objects owner to postgres;
+  alter schema public owner to postgres;
+  -- The postgres role must be able to read auth.users: growth_is_owner() is
+  -- SECURITY DEFINER owned by postgres and selects from it. Without this the
+  -- ownership transfer above turns the owner check into "permission denied for
+  -- schema auth" at call time rather than at definition time.
+  grant usage on schema auth to postgres;
+  grant select on auth.users to postgres;
+
   grant usage on schema public to anon, authenticated, service_role;
   -- Supabase applies default privileges to TABLES. The function grants that
   -- production actually carries (anon and authenticated holding EXECUTE on
@@ -115,6 +139,22 @@ const BOOTSTRAP = `
   -- that cannot show the problem cannot show the fix.
   alter default privileges in schema public
     grant all on tables to anon, authenticated, service_role;
+  -- Production also grants postgres (the owner) full table privileges on every
+  -- public relation. The owner would have them implicitly as owner, but the explicit
+  -- grant matters for anything that runs as a definer *owned by postgres*: the ACL is
+  -- checked against the definer, so a SECURITY DEFINER function reaches these tables
+  -- through this grant rather than through ownership. Omitting it made the fixture
+  -- report "permission denied for table site_analytics_events" from inside
+  -- purge_site_analytics, which production does not do.
+  alter default privileges in schema public
+    grant all on tables to postgres;
+  -- Sequences and functions are granted by the same default-privilege mechanism in
+  -- production (type 'S' and 'f'). Omitting them made the fixture understate what a
+  -- new migration creates, and made the search_path-pinned function count wrong.
+  alter default privileges in schema public
+    grant usage, select, update on sequences to postgres, anon, authenticated, service_role;
+  alter default privileges in schema public
+    grant execute on functions to postgres, anon, authenticated, service_role;
 `;
 
 const LISTED = [
@@ -183,6 +223,57 @@ export async function productionShaped({ applySecurity = false } = {}) {
       failures.push(`${file}: ${err.message.split('\n')[0]}`);
     }
   }
+  // Transfer everything the migrations created to postgres, matching production.
+  // web_user also owns objects outside public (and can appear inside the schema the
+  // migrations build), so its ACLs are cleared everywhere it lingers rather than only
+  // where this fixture happens to look. Left in place they are a grantee that exists
+  // on no Supabase project, which makes every privilege comparison unreliable.
+  try {
+    await db.exec('reassign owned by web_user to postgres;');
+  } catch {
+    /* nothing owned when it is already reassigned */
+  }
+  const strayWebUser = (
+    await db.query(`select count(*)::int n from pg_class where relacl::text like '%web_user%'`)
+  ).rows[0].n;
+  if (strayWebUser > 0) {
+    for (const r of (
+      await db.query(
+        "select n.nspname, c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where c.relacl::text like '%web_user%'",
+      )
+    ).rows) {
+      try {
+        await db.exec(`revoke all on ${ident(r.nspname)}.${ident(r.relname)} from web_user;`);
+      } catch {
+        /* sequences/view forms differ; the count check below still reports */
+      }
+    }
+  }
+
+  for (const [kind, q] of [
+    [
+      'relations',
+      "select c.oid::regclass::text as n from pg_class c join pg_namespace ns on ns.oid=c.relnamespace where ns.nspname='public' and c.relkind in ('r','v','S')",
+    ],
+    [
+      'functions',
+      "select p.oid::regprocedure::text as n from pg_proc p join pg_namespace ns on ns.oid=p.pronamespace where ns.nspname='public'",
+    ],
+  ]) {
+    const objs = (await db.query(q)).rows;
+    for (const o of objs) {
+      const stmt =
+        kind === 'relations'
+          ? `alter table ${o.n} owner to postgres`
+          : `alter function ${o.n} owner to postgres`;
+      try {
+        await db.exec(`${stmt};`);
+      } catch {
+        /* sequences/view variants reported by the ownership check, not here */
+      }
+    }
+  }
+
   if (!applySecurity) {
     // Match the hosted project's function ACL for the one function that differs.
     // Guarded: if the function is absent the shaped build is already wrong and the

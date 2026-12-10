@@ -193,6 +193,59 @@ test('permission matrix FAILS when anon is re-granted TRUNCATE', () => {
   );
 });
 
+// --- capture completeness --------------------------------------------------
+
+test('the drill FAILS if the grant capture only covers one object type', () => {
+  // This is the shape of the information_schema regression: role_table_grants covers
+  // tables but silently returns nothing for sequences, functions and schemas, because
+  // those views only report privileges granted by or to the CURRENT role. A dump-vs-
+  // restore comparison cannot see it -- both sides are equally empty for those object
+  // types -- so the verifier needs an independent coverage predicate over the dump.
+  //
+  // Note: PGlite's bootstrapped `enabled_roles` lists every role, so the precise
+  // information_schema filter cannot be reproduced in this fixture. The coverage
+  // predicate is therefore mutated directly, which is the guard that must be
+  // load-bearing regardless of which upstream view regresses.
+  const { code, out } = withMutatedFile(
+    'scripts/backup/lib/logical-dump.sql',
+    (s) =>
+      s.replace(/      union all\n      select 'sequence',[\s\S]*?group by n\.nspname, 3\n/, ''),
+    () => run('scripts/backup/test/logical-scenarios.test.mjs'),
+  );
+  assert.equal(code, 1, 'a single-object-type grant capture must fail the scenarios suite');
+  assert.match(
+    out,
+    /capture is complete|schema grants|no privileges captured for/,
+    `expected the coverage assertion: ${out.slice(-400)}`,
+  );
+});
+
+test('the drill FAILS if sequence ownership is not applied on restore', () => {
+  const { code, out } = withMutatedFile(
+    'scripts/backup/lib/replay.mjs',
+    (s) => s.replace(/if \(seq\.owned_by\) \{[\s\S]*?\n      \}\n/, ''),
+    () => run('scripts/backup/test/logical-scenarios.test.mjs'),
+  );
+  assert.equal(code, 1, 'dropping sequence ownership must fail the scenarios suite');
+  assert.match(
+    out,
+    /privileges match the manifest|sequence/,
+    `expected a sequence failure: ${out.slice(-300)}`,
+  );
+});
+
+test('fixture parity FAILS when the fixture diverges from production', () => {
+  // Remove the bare-truth comment only; instead break a real property: make the
+  // scaffold stop granting service_role BYPASSRLS, which production has.
+  const { code, out } = withMutatedFile(
+    'scripts/backup/lib/shaped-db.mjs',
+    (s) => s.replace('create role service_role bypassrls;', 'create role service_role;'),
+    () => run('scripts/db/fixture-parity.mjs'),
+  );
+  assert.equal(code, 1, 'a role-attribute divergence must fail parity');
+  assert.match(out, /service_role|bypass/, `expected a role failure: ${out.slice(-400)}`);
+});
+
 const failed = results.filter((r) => !r.ok);
 console.log(
   JSON.stringify(

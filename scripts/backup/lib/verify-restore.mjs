@@ -27,6 +27,63 @@ export function compareRestore(dump, restored) {
   const checks = [];
   const check = (name, ok, detail) => checks.push({ name, ok: Boolean(ok), detail });
 
+  // --- capture completeness -----------------------------------------------
+  // Every check below compares the dump against a re-capture of the restored
+  // database. That comparison cannot see a capture that captured NOTHING: if the
+  // dump has no grants, the restored database is compared against an equally empty
+  // capture and "privileges match" passes. That is exactly how a switch from
+  // information_schema to catalogue ACLs was once "verified" while the dump silently
+  // contained zero grant rows.
+  //
+  // So the dump is inspected for required coverage independently of the restore.
+  // A genuinely empty database has no grants to capture, and must not be reported as
+  // an incomplete capture. The requirement is conditional on there being objects.
+  const hasObjects = (dump.tables ?? []).length > 0 || (dump.functions ?? []).length > 0;
+  const requiredCoverage = [
+    [
+      'grants',
+      (d) => !hasObjects || (d.grants ?? []).length > 0,
+      'no privilege rows captured at all',
+    ],
+    [
+      'schema grants',
+      (d) => !hasObjects || (d.grants ?? []).some((g) => g.object_type === 'schema'),
+      'no schema-level grants captured (USAGE on public would be lost on restore)',
+    ],
+    [
+      'a grant row for every table',
+      (d) => {
+        const withGrants = new Set(
+          (d.grants ?? []).filter((g) => g.object_type === 'table').map((g) => g.object),
+        );
+        const missing = (d.tables ?? []).map((t) => t.tableName).filter((n) => !withGrants.has(n));
+        return missing.length === 0 || missing.join(', ');
+      },
+      'tables with no captured grants',
+    ],
+    [
+      'sequence ownership',
+      (d) =>
+        (d.sequences ?? []).length === 0 ||
+        (d.sequences ?? []).every((s) => s.owned_by) ||
+        'a sequence has no owner recorded',
+      'sequence ownership not captured',
+    ],
+  ];
+  for (const [label, predicate, failureDetail] of requiredCoverage) {
+    let result;
+    try {
+      result = predicate(dump);
+    } catch {
+      result = false;
+    }
+    check(
+      `capture is complete: ${label}`,
+      result === true,
+      result === true ? 'present' : String(result === false ? failureDetail : result),
+    );
+  }
+
   // --- tables and columns -------------------------------------------------
   const dumpTables = keyed(dump.tables, (t) => `${t.schemaName}.${t.tableName}`);
   const restoredTables = keyed(restored.tables, (t) => `${t.schemaName}.${t.tableName}`);
@@ -185,6 +242,42 @@ export function compareRestore(dump, restored) {
     grantDiffs.length ? grantDiffs.slice(0, 8).join('; ') : `${dumpGrants.size} grant rows`,
   );
 
+  // Every object type the database actually contains must appear in the capture. A
+  // capture that silently covers only tables passes a dump-vs-restore comparison
+  // (both sides equally empty for sequences/functions/schemas) while losing the
+  // privileges that matter most: EXECUTE on the definer functions and USAGE on the
+  // schema. This is the shape of the information_schema regression, which returned
+  // object_types: ["table"] only.
+  const capturedTypes = new Set((dump.grants ?? []).map((g) => g.object_type));
+  const expectedTypes = [];
+  if ((dump.tables ?? []).length) expectedTypes.push('table');
+  if ((dump.sequences ?? []).length) expectedTypes.push('sequence');
+  if ((dump.functions ?? []).length) expectedTypes.push('function');
+  if ((dump.schemas ?? (dump.grants ?? []).some((g) => g.object_type === 'schema')) && hasObjects)
+    expectedTypes.push('schema');
+  const missingTypes = [...new Set(expectedTypes)].filter((t) => !capturedTypes.has(t));
+  check(
+    'capture covers every object type that has privileges',
+    missingTypes.length === 0,
+    missingTypes.length ? `no privileges captured for: ${missingTypes.join(', ')}` : 'all types',
+  );
+
+  // --- table ownership ----------------------------------------------------
+  // Ownership is not cosmetic: the owner carries the full implicit privilege set, so a
+  // table restored under a different role has different effective rights even when
+  // every explicit grant matches. This compares the recorded owner, so it fails if the
+  // replay drops the `alter table ... owner to` step.
+  const dumpOwnerBy = new Map((dump.tables ?? []).map((t) => [t.tableName, t.owner]));
+  const restoredOwnerBy = new Map((restored.tables ?? []).map((t) => [t.tableName, t.owner]));
+  const tableOwnerDiffs = [...dumpOwnerBy.entries()]
+    .filter(([k, v]) => v && restoredOwnerBy.has(k) && restoredOwnerBy.get(k) !== v)
+    .map(([k, v]) => `${k}: ${v} -> ${restoredOwnerBy.get(k)}`);
+  check(
+    'every table keeps its owner',
+    tableOwnerDiffs.length === 0,
+    tableOwnerDiffs.length ? tableOwnerDiffs.join('; ') : 'owners match',
+  );
+
   // --- sequences ----------------------------------------------------------
   const dumpSeq = keyed(dump.sequences, (s) => s.name);
   const restoredSeq = keyed(restored.sequences, (s) => s.name);
@@ -193,6 +286,20 @@ export function compareRestore(dump, restored) {
     'every sequence restored',
     missingSeq.length === 0,
     missingSeq.length ? `missing: ${missingSeq.join(', ')}` : `${dumpSeq.size} sequences`,
+  );
+
+  // Sequence ownership is restored, not just the sequence. A restored sequence owned by
+  // a different role carries different implicit privileges, so its effective ACL is a
+  // superset of the backup's even when every explicit grant matches.
+  const ownerDiffs = [...dumpSeq.entries()]
+    .filter(
+      ([k, v]) => restoredSeq.has(k) && v.owned_by && restoredSeq.get(k).owned_by !== v.owned_by,
+    )
+    .map(([k, v]) => `${k}: ${v.owned_by} -> ${restoredSeq.get(k).owned_by}`);
+  check(
+    'every sequence keeps its owner',
+    ownerDiffs.length === 0,
+    ownerDiffs.length ? ownerDiffs.join('; ') : 'owners match',
   );
 
   // --- views --------------------------------------------------------------

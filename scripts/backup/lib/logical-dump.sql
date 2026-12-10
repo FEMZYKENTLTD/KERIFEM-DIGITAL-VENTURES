@@ -131,34 +131,57 @@ select json_build_object(
     from pg_policies p where p.schemaname = 'public'
   ), '[]'::json),
 
+  -- Privileges, read from the CATALOGUE rather than information_schema.
+  --
+  -- information_schema.role_*_grants only reports privileges granted BY (or to) the
+  -- current role, so on a database whose objects are owned by a different role those
+  -- views return NOTHING for the very grants the backup exists to preserve. That
+  -- failure is silent: the capture succeeds, the dump simply has no grants in it, and
+  -- the restore produces a database with the right tables and the wrong privileges.
+  -- aclexplode() over relacl/proacl/nspacl has no such blind spot.
   'grants', coalesce((
     select json_agg(json_build_object(
       'object_type', object_type, 'object', object_name,
       'grantee', grantee, 'privileges', privileges
     ) order by object_type, object_name, grantee)
     from (
-      select 'table' as object_type, table_name as object_name, grantee,
-             string_agg(distinct privilege_type, ',' order by privilege_type) as privileges
-        from information_schema.role_table_grants where table_schema = 'public'
-       group by table_name, grantee
+      select 'table' as object_type, c.relname as object_name,
+             case when a.grantee = 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end as grantee,
+             string_agg(distinct a.privilege_type, ',' order by a.privilege_type) as privileges
+        from pg_class c
+        join pg_namespace n on n.oid = c.relnamespace
+        cross join lateral aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
+       where n.nspname = 'public' and c.relkind in ('r','p','v','m')
+       group by c.relname, grantee
       union all
-      select 'sequence', table_name, grantee,
-             string_agg(distinct privilege_type, ',' order by privilege_type)
-        from information_schema.role_table_grants
-       where table_schema = 'public' and table_name like '%_seq'
-       group by table_name, grantee
+      select 'sequence', c.relname,
+             case when a.grantee = 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end,
+             string_agg(distinct a.privilege_type, ',' order by a.privilege_type)
+        from pg_class c
+        join pg_namespace n on n.oid = c.relnamespace
+        -- acldefault('s', ...) for a SEQUENCE. Using 'r' here (the relation default)
+        -- fabricates table privileges -- DELETE, TRUNCATE, TRIGGER -- for any sequence
+        -- whose relacl is null, which then cannot be restored at all.
+        cross join lateral aclexplode(coalesce(c.relacl, acldefault('s', c.relowner))) a
+       where n.nspname = 'public' and c.relkind = 'S'
+       group by c.relname, 3
       union all
-      select 'function', routine_name, grantee,
-             string_agg(distinct privilege_type, ',' order by privilege_type)
-        from information_schema.role_routine_grants where routine_schema = 'public'
-       group by routine_name, grantee
+      select 'function', p.proname,
+             case when a.grantee = 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end,
+             string_agg(distinct a.privilege_type, ',' order by a.privilege_type)
+        from pg_proc p
+        join pg_namespace n on n.oid = p.pronamespace
+        cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+       where n.nspname = 'public'
+       group by p.proname, 3
       union all
-      -- PG 17 exposes this view with object_schema/object_name, not
-      -- schema_name/table_name as older documentation suggests.
-      select 'schema', ru.object_schema, ru.grantee,
-             string_agg(distinct ru.privilege_type, ',' order by ru.privilege_type)
-        from information_schema.role_usage_grants ru where ru.object_schema = 'public'
-       group by ru.object_schema, ru.grantee
+      select 'schema', n.nspname,
+             case when a.grantee = 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end,
+             string_agg(distinct a.privilege_type, ',' order by a.privilege_type)
+        from pg_namespace n
+        cross join lateral aclexplode(coalesce(n.nspacl, acldefault('n', n.nspowner))) a
+       where n.nspname in ('public', 'supabase_migrations')
+       group by n.nspname, 3
     ) g
   ), '[]'::json),
 
