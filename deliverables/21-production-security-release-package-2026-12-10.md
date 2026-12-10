@@ -32,17 +32,17 @@ blocker that keeps the release unstarted.
 
 ## 2. Required backup contents
 
-| Must contain | Why |
-| --- | --- |
-| `public` schema, all objects | the entire application surface |
-| All rows of all 28 tables | 4 enquiries, 253 analytics events, 22 sessions are live data |
-| Function definitions incl. `prosecdef` and `proconfig` | `search_path` pinning is the control being installed |
-| Policies and RLS flags | the access model |
-| Grants | the thing this release changes; recovery needs the originals |
-| Sequences with current values | otherwise restored IDs collide on first insert |
-| `supabase_migrations.schema_migrations` | without it every applied migration looks unapplied |
-| View options (`security_invoker`) | not in `pg_get_viewdef`; lost silently by a naive restore |
-| Storage bucket configuration | currently 0 buckets; capture so a later restore is not blind |
+| Must contain                                           | Why                                                          |
+| ------------------------------------------------------ | ------------------------------------------------------------ |
+| `public` schema, all objects                           | the entire application surface                               |
+| All rows of all 28 tables                              | 4 enquiries, 253 analytics events, 22 sessions are live data |
+| Function definitions incl. `prosecdef` and `proconfig` | `search_path` pinning is the control being installed         |
+| Policies and RLS flags                                 | the access model                                             |
+| Grants                                                 | the thing this release changes; recovery needs the originals |
+| Sequences with current values                          | otherwise restored IDs collide on first insert               |
+| `supabase_migrations.schema_migrations`                | without it every applied migration looks unapplied           |
+| View options (`security_invoker`)                      | not in `pg_get_viewdef`; lost silently by a naive restore    |
+| Storage bucket configuration                           | currently 0 buckets; capture so a later restore is not blind |
 
 Deliberately **out of scope**, and must be stated as such in the backup record:
 `auth` schema (credentials), Storage object bytes (none exist), physical files, WAL,
@@ -56,7 +56,7 @@ cluster roles and passwords.
 ```
 
 That order is what was tested, but it is **not required**: `09` was applied to a
-fresh database *without* `08` and passed, so the two are genuinely independent. Do
+fresh database _without_ `08` and passed, so the two are genuinely independent. Do
 not reorder into `09` then `08` without re-running the preflight in that order.
 
 Both files are `begin … commit`, re-runnable, and abort on their own self-check
@@ -89,17 +89,17 @@ After each file:
 Digits in `anon` cells are the number of relations on which the role holds
 `TRUNCATE`/`DELETE` before and after.
 
-| Object / capability | anon before | anon after | authenticated before | authenticated after | service_role before | service_role after |
-| --- | --- | --- | --- | --- | --- | --- |
-| `purge_site_analytics(interval)` EXECUTE | **yes** | **no** | **yes** | **no** | **no** | **yes** |
-| `purge_site_analytics` `search_path` | `public` | `""` | — | — | — | — |
-| `purge_site_analytics` SECURITY DEFINER | yes | **yes** (preserved) | — | — | — | — |
-| table grants (rows in catalog) | 14 | **0** | 85 | **71** | — | — |
-| relations where role holds TRUNCATE/DELETE | **2** | **0** | — | — | — | — |
-| `enquiries` SELECT | no | no | no | no | yes | yes |
-| `growth_campaign_attribution` SELECT | yes | yes | yes | yes | yes | yes |
-| `growth_campaign_attribution` `security_invoker` | true | **true** | — | — | — | — |
-| RETENTION: `purge` callable by the job | — | — | — | — | **broken** | **works** |
+| Object / capability                              | anon before | anon after          | authenticated before | authenticated after | service_role before | service_role after |
+| ------------------------------------------------ | ----------- | ------------------- | -------------------- | ------------------- | ------------------- | ------------------ |
+| `purge_site_analytics(interval)` EXECUTE         | **yes**     | **no**              | **yes**              | **no**              | **no**              | **yes**            |
+| `purge_site_analytics` `search_path`             | `public`    | `""`                | —                    | —                   | —                   | —                  |
+| `purge_site_analytics` SECURITY DEFINER          | yes         | **yes** (preserved) | —                    | —                   | —                   | —                  |
+| table grants (rows in catalog)                   | 14          | **0**               | 85                   | **71**              | —                   | —                  |
+| relations where role holds TRUNCATE/DELETE       | **2**       | **0**               | —                    | —                   | —                   | —                  |
+| `enquiries` SELECT                               | no          | no                  | no                   | no                  | yes                 | yes                |
+| `growth_campaign_attribution` SELECT             | yes         | yes                 | yes                  | yes                 | yes                 | yes                |
+| `growth_campaign_attribution` `security_invoker` | true        | **true**            | —                    | —                   | —                   | —                  |
+| RETENTION: `purge` callable by the job           | —           | —                   | —                    | —                   | **broken**          | **works**          |
 
 The `service_role` row is the one to watch. It could **not** execute the purge before
 the release; a migration that only revoked `anon` would have left the retention job
@@ -162,15 +162,15 @@ order by 1, 2;
 
 Run in this order; stop at the first failure.
 
-| Step | Command / action | What a failure means |
-| --- | --- | --- |
-| 1 | `npm run test:permission-matrix` | the role model changed in a way the tests disagree with |
-| 2 | `npm run test:admin-authorization` | owner gating broke |
-| 3 | `npm run test:analytics` | the analytics write path broke |
-| 4 | `npm run test:growthos` | a GrowthOS workflow broke |
-| 5 | `npm run test:e2e` | a user journey broke |
-| 6 | Manually load `/admin` analytics, then the business-summary CSV export | the retention/admin path uses `service_role`; this is the live check for §6's last row |
-| 7 | Submit one real enquiry through `/contact` | proves the contact path still writes |
+| Step | Command / action                                                       | What a failure means                                                                   |
+| ---- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| 1    | `npm run test:permission-matrix`                                       | the role model changed in a way the tests disagree with                                |
+| 2    | `npm run test:admin-authorization`                                     | owner gating broke                                                                     |
+| 3    | `npm run test:analytics`                                               | the analytics write path broke                                                         |
+| 4    | `npm run test:growthos`                                                | a GrowthOS workflow broke                                                              |
+| 5    | `npm run test:e2e`                                                     | a user journey broke                                                                   |
+| 6    | Manually load `/admin` analytics, then the business-summary CSV export | the retention/admin path uses `service_role`; this is the live check for §6's last row |
+| 7    | Submit one real enquiry through `/contact`                             | proves the contact path still writes                                                   |
 
 ## 9. Rollback and recovery
 
@@ -207,18 +207,18 @@ Stop and do not proceed if any of these is true:
 
 ## What has been proven, and where
 
-| Claim | Evidence | Status |
-| --- | --- | --- |
-| `08` applies alone | `test:migration-preflight` | proven |
-| `09` applies without `08` | `test:migration-preflight` | proven |
-| Both re-runnable; re-run changes nothing | `test:migration-preflight` | proven |
-| The pre-fix state reproduces the live vulnerability | `test:migration-preflight` | proven |
-| `anon` loses all destructive privilege | `test:migration-preflight` | proven on a shaped database |
-| `service_role` gains the ability to purge | `test:migration-preflight` | proven on a shaped database |
-| The permission model holds across 10 workflows × 4 roles | `test:permission-matrix` | proven on a shaped database |
-| A restore reproduces the schema and data | `test:backup:logical`, `test:backup:scenarios` | proven in-process |
-| A restore into a real disposable **project** | — | **NOT DONE** |
-| The migrations behave this way on **production** | — | **NOT DONE** |
+| Claim                                                    | Evidence                                       | Status                      |
+| -------------------------------------------------------- | ---------------------------------------------- | --------------------------- |
+| `08` applies alone                                       | `test:migration-preflight`                     | proven                      |
+| `09` applies without `08`                                | `test:migration-preflight`                     | proven                      |
+| Both re-runnable; re-run changes nothing                 | `test:migration-preflight`                     | proven                      |
+| The pre-fix state reproduces the live vulnerability      | `test:migration-preflight`                     | proven                      |
+| `anon` loses all destructive privilege                   | `test:migration-preflight`                     | proven on a shaped database |
+| `service_role` gains the ability to purge                | `test:migration-preflight`                     | proven on a shaped database |
+| The permission model holds across 10 workflows × 4 roles | `test:permission-matrix`                       | proven on a shaped database |
+| A restore reproduces the schema and data                 | `test:backup:logical`, `test:backup:scenarios` | proven in-process           |
+| A restore into a real disposable **project**             | —                                              | **NOT DONE**                |
+| The migrations behave this way on **production**         | —                                              | **NOT DONE**                |
 
 Everything above was measured against a database built from this repository's
 migrations plus Supabase's default privileges. It is a faithful model of the
