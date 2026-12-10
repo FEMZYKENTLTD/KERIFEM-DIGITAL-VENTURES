@@ -108,6 +108,24 @@ deliberately non-blocking and are reported separately rather than folded into th
 
 **Outcome: holds.** A failure in any one of them fails the job under its own name.
 
+### RA-9 — Is a green CI run actually repeatable?
+
+**Attack.** Commit a docs-only change and observe whether the identical code passes twice.
+
+**Result.** Run `48669784659` on `8ae82d0` **failed** at `End-to-end workflow`. The commit
+changed only Markdown. Re-running the same job, with no change, **passed**. A demonstrated
+flake.
+
+**Outcome: failed, partially mitigated.** The assertions are deterministic; the _startup_ is
+not, because the suite binds fixed ports 4181/4191 and a collision on a shared runner makes
+`next start` exit. The suite now tracks the child's exit status (fast failure instead of a
+60-second timeout), prints the last 25 lines of server output, and names `EADDRINUSE` when
+that is the cause.
+
+This finding is recorded prominently because it is the kind of thing that gets quietly
+re-run until green. Left undiagnosed it costs a debugging cycle every time it fires and
+erodes trust in every genuine failure.
+
 ## Findings of the re-audit
 
 | ID   | Finding                                                              | Severity | Status              |

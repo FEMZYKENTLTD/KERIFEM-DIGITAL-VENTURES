@@ -36,6 +36,7 @@ externally blocked on production credentials.
 | G-14 | **CI is one job with one aggregate gate**; a site-audit failure is attributed to the browser step.                                                                   | **P3** | **OPEN — recommendation**     | New gates are individually named; the aggregate gate remains. Splitting is a CI design decision, not a bug fix. See `ci-cd-assessment.md`.                                                                                                |
 | G-15 | **9 files over 500 LOC**, largest 923.                                                                                                                               | **P3** | **OPEN — recommendation**     | No LOC ceiling imposed: splitting a page into more files changes nothing. Extraction plan for the top three in `architecture-inventory.md`.                                                                                               |
 | G-16 | **Third-party actions pinned by tag, not SHA** (`actions/checkout@v4` etc.).                                                                                         | **P3** | **OPEN — recommendation**     | Real supply-chain hardening. Deferred because it requires Dependabot's SHA-pinning mode to avoid stale pins. See `dependency-and-supply-chain-report.md`.                                                                                 |
+| G-18 | **`test:e2e` can fail on a CI port collision** and reports it as "app did not start". Demonstrated: a docs-only commit failed, then passed on re-run with no change. | **P2** | **PARTIALLY MITIGATED**       | The failure is now fast, prints the server output, and names `EADDRINUSE` when that is the cause. Ports remain fixed; binding port 0 is a P3 follow-up. See `ci-cd-assessment.md` C-04.                                                   |
 | G-17 | **No `engines` query in CI** — Node version is pinned in the workflow but not declared in `package.json`.                                                            | **P4** | **OPEN — recommendation**     | Low impact; the workflow is the single source of truth today.                                                                                                                                                                             |
 
 ## Summary
@@ -48,8 +49,9 @@ externally blocked on production credentials.
 | P3    | 3     | 0                | 3 recommendations      |
 | P4    | 1     | 0                | 1 recommendation       |
 
-**No P0/P1/P2 gap is open except G-01 (production backup, externally blocked) and G-09
-(accepted design decision, documented per migration).**
+**No P0/P1/P2 gap is open except G-01 (production backup, externally blocked), G-09
+(accepted design decision, documented per migration) and G-18 (a flaky CI startup, now
+diagnosable but not eliminated).**
 
 ## What is deliberately not in this register
 

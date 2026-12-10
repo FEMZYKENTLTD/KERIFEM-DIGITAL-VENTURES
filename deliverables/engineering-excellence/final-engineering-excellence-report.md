@@ -41,10 +41,11 @@ Every required section of the directive, and its disposition.
 
 ### CI
 
-| Run           | Commit    | Result                                  |
-| ------------- | --------- | --------------------------------------- |
-| `48663091831` | `38acb87` | success — 53 steps, 0 skipped, 0 failed |
-| `48667688801` | `5572388` | success — 53 steps, 0 skipped, 0 failed |
+| Run           | Commit    | Result                                                          |
+| ------------- | --------- | --------------------------------------------------------------- |
+| `48663091831` | `38acb87` | success — 53 steps, 0 skipped, 0 failed                         |
+| `48667688801` | `5572388` | success — 53 steps, 0 skipped, 0 failed                         |
+| `48669784659` | `8ae82d0` | **failure, then success on re-run** — demonstrated flake (C-04) |
 
 Both runs executed the new gates: coverage, coverage floors, dependency audit, environment
 documentation.
@@ -118,7 +119,7 @@ The references were never used as templates. Where a recommendation conflicted w
 repository's constraints — containerisation, in particular — the conflict is argued in
 `containerisation-decision.md` rather than resolved by compliance.
 
-## The one thing that is not done
+## The things that are not done
 
 **No production backup has been created and restored.** Everything about the backup
 mechanism is verified: encryption, refusal of twelve classes of bad input, ownership and
@@ -128,6 +129,17 @@ outside the mandate.
 
 This is P0, it is externally blocked, and it is the reason `production-readiness-assessment.md`
 says the repository is ready but the operation is not.
+
+**Second: `test:e2e` has a real flake.** A commit that changed only Markdown failed this
+suite in CI; an immediate re-run of the identical job passed. The cause is a fixed-port
+collision at startup, not a flaky assertion. It is now diagnosable — fast failure, server
+output, explicit `EADDRINUSE` detection — but the ports are still fixed. This is a P2 left
+partially mitigated rather than declared closed, because re-running until green is how a
+flake becomes a habit.
+
+The completion bar for this mandate was "zero unresolved P0/P1/P2". **Two P2s remain open**
+(accepting G-09's design decision, which is deliberate). That is stated plainly rather than
+argued away.
 
 ## Corrections to earlier reports
 

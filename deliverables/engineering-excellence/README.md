@@ -61,7 +61,7 @@ Everything below was measured in this repository, not estimated.
 
 | Metric | Value |
 | --- | --- |
-| CI run | `48663091831`, **success**, 53 steps, 0 skipped, 0 failed |
+| CI run | `48667688801`, **success**, 53 steps, 0 skipped, 0 failed |
 | Coverage (statements) | **89.62%** over 38 files in `lib/` |
 | Coverage (branches / functions) | 83.57% / 79.53% |
 | Coverage suites executed | 24 passed, 0 failed, 13 excluded with written reasons |
@@ -85,6 +85,10 @@ Two items remain open at the end of this work. Both are stated here rather than 
    the site audit still reports against the browser step's name. Splitting the job is a
    cost and secret-scoping decision, not a code fix, and is left as a recommendation
    rather than quietly claimed.
+3. **`test:e2e` can still fail on a CI port collision** (P2, partially mitigated). A
+   docs-only commit failed this suite and an identical re-run passed, so the flake is real.
+   It now fails fast, prints the server output, and names `EADDRINUSE` when that is the
+   cause; the fixed ports remain a P3 follow-up.
 
 ## Corrections made to previously reported results
 

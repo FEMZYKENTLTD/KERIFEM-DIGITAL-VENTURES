@@ -115,9 +115,13 @@ async function postBoundForm(path, formHtml, fields = {}) {
   return { status: response.status, location, text: await response.text() };
 }
 
-async function waitForApp(timeoutMs = 60000) {
+async function waitForApp({ timeoutMs = 60000, exited = () => false } = {}) {
   const started = Date.now();
   while (Date.now() - started < timeoutMs) {
+    // If the server process has already exited, waiting the full timeout tells us
+    // nothing and turns a fast failure into a slow one. Report it as not-up and let
+    // the caller print the captured output.
+    if (exited()) return false;
     try {
       const res = await get('/');
       if (res.ok) return true;
@@ -169,9 +173,34 @@ let appLog = '';
 app.stdout.on('data', (d) => (appLog += d));
 app.stderr.on('data', (d) => (appLog += d));
 
-const up = await waitForApp();
+// Track exit so a crash is reported immediately rather than after a 60s wait.
+let appExited = false;
+let appExit = null;
+app.on('exit', (code, signal) => {
+  appExited = true;
+  appExit = { code, signal };
+});
+
+const up = await waitForApp({ exited: () => appExited });
 if (!up) {
-  console.error(appLog);
+  // Report what actually happened. This suite failed once in CI on a commit that changed
+  // only Markdown, and passed on an immediate re-run of the same job: a real flake, most
+  // plausibly a port collision on the fixed 4181/4191 with another job on the shared
+  // runner. A silent 60-second timeout gave no way to tell that apart from a broken build,
+  // so the exit status and the tail of the server output are now printed.
+  const tail = appLog.trim().split('\n').slice(-25).join('\n');
+  console.error(
+    `app did not start on ${APP}.\n` +
+      `child exit: ${appExited ? JSON.stringify(appExit) : 'still running (never became ready)'}\n` +
+      `mock supabase: 127.0.0.1:${MOCK_PORT}\n` +
+      (tail ? `--- last output ---\n${tail}` : '(no output captured)'),
+  );
+  if (/EADDRINUSE/.test(appLog)) {
+    console.error(
+      `\nPort ${APP_PORT} or ${MOCK_PORT} was already in use. This is an environment ` +
+        `collision, not a test failure -- re-run the job.`,
+    );
+  }
   throw new Error('app did not start');
 }
 

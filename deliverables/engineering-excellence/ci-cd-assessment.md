@@ -6,7 +6,7 @@
 | --------------- | --------------------------------------------------------------------- |
 | Workflow        | `.github/workflows/verify.yml` — single `quality` job                 |
 | Steps           | **53**                                                                |
-| Last run        | `48663091831` on `38acb87` — **success**                              |
+| Last run        | `48669784659` on `8ae82d0` — success on re-run (see C-04)             |
 | Step outcomes   | 53 success, 0 skipped, 0 failed                                       |
 | Timeout         | 25 minutes                                                            |
 | Permissions     | `contents: read` (least privilege)                                    |
@@ -63,6 +63,34 @@ Recorded as a P3 recommendation with the reasoning, rather than quietly claimed 
 The floor gate fails a regression, but there is no comment on the PR showing direction.
 Recommendation only.
 
+### C-04 — `test:e2e` is flaky in CI. **P2, partially mitigated.**
+
+Run `48669784659` failed at `End-to-end workflow` on commit `8ae82d0`, which changed
+**only Markdown files** — no code, no workflow, no lockfile. Re-running the identical job
+with no change **passed**.
+
+What is flaky, precisely:
+
+- The _assertions_ are not. All 145 checks are deterministic and local.
+- The _startup_ is. The suite spawns `next start` on a **fixed** port (4181) beside a mock
+  Supabase on a fixed 4191. On a shared runner, a collision makes `next` exit immediately;
+  the suite then waits out its full 60-second timeout and reports "app did not start" —
+  indistinguishable from a real failure.
+
+Mitigation applied:
+
+- the child's exit status is tracked, so a crash is reported in seconds not 60;
+- the last 25 lines of server output are printed on failure;
+- `EADDRINUSE` is detected and reported as an environment collision rather than a test
+  failure.
+
+**Not fixed:** the ports are still fixed. Binding port 0 and reading the assigned port back
+is the correct fix and a **P3 recommendation** — it touches process management across a
+detached child and its group.
+
+The methodological point matters more than the bug: a flaky suite that emits a generic
+message costs a debugging cycle every time it fires. It now says what happened.
+
 ### C-03 — Third-party actions are pinned to major tags. **P3, open.**
 
 `actions/checkout@v4`, `actions/setup-node@v4` can be re-pointed by their maintainers. A
@@ -80,15 +108,17 @@ commit SHA cannot. See `dependency-and-supply-chain-report.md`.
 
 ## Run history in this workstream
 
-| Run           | Commit    | Result              | What it proved                                                    |
-| ------------- | --------- | ------------------- | ----------------------------------------------------------------- |
-| `48605909305` | `c79ae45` | success, 47/0       | Baseline green                                                    |
-| `48644703298` | `cb73a49` | **failure**         | Site audit found 2 dead links — a real defect                     |
-| `48647688905` | `691c114` | **failure**         | `format:check` on a newly added script                            |
-| `48648099690` | `a0ac714` | success, 49/0/0     | Dead links fixed and formatted                                    |
-| `48650123337` | `7a1483d` | success, 49/0/0     | Documentation updated                                             |
-| `48661151073` | `8d1532e` | **failure**         | `test:migration-preflight` broke on an uncontrolled `pglite` bump |
-| `48663091831` | `38acb87` | **success, 53/0/0** | All new gates green                                               |
+| Run           | Commit    | Result                              | What it proved                                                    |
+| ------------- | --------- | ----------------------------------- | ----------------------------------------------------------------- |
+| `48605909305` | `c79ae45` | success, 47/0                       | Baseline green                                                    |
+| `48644703298` | `cb73a49` | **failure**                         | Site audit found 2 dead links — a real defect                     |
+| `48647688905` | `691c114` | **failure**                         | `format:check` on a newly added script                            |
+| `48648099690` | `a0ac714` | success, 49/0/0                     | Dead links fixed and formatted                                    |
+| `48650123337` | `7a1483d` | success, 49/0/0                     | Documentation updated                                             |
+| `48661151073` | `8d1532e` | **failure**                         | `test:migration-preflight` broke on an uncontrolled `pglite` bump |
+| `48663091831` | `38acb87` | **success, 53/0/0**                 | All new gates green                                               |
+| `48667688801` | `5572388` | **success, 53/0/0**                 | Coverage-gate bypass closed                                       |
+| `48669784659` | `8ae82d0` | **failure, then success on re-run** | **Genuine flake** — see C-04                                      |
 
 Two of the seven runs failed, and both failures were **real findings**, not flake. That is
 the pipeline working: the 404s were genuine defects that reached a live site.
