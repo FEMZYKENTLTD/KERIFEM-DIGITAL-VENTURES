@@ -283,6 +283,23 @@ check(
   after.authenticatedGrantRows > 0,
   `${after.authenticatedGrantRows} grant rows`,
 );
+// A COUNT is not enough. The plausible over-correction is to add a customer table to
+// the server-only list, which drops `authenticated` to nothing on that relation while
+// every other grant keeps the total above zero -- so the count check passes and the
+// admin UI breaks. Assert per-relation coverage for the tables the app reads.
+const REQUIRED_AUTHENTICATED = ['growth_prospects', 'growth_documents', 'growth_tasks'];
+const missingAuthGrants = [];
+for (const rel of REQUIRED_AUTHENTICATED) {
+  const [row] = await read(db, `select has_table_privilege('authenticated', $1, 'SELECT') as s`, [
+    `public.${rel}`,
+  ]);
+  if (!row?.s) missingAuthGrants.push(rel);
+}
+check(
+  'after: authenticated still has SELECT on the tables the app reads',
+  missingAuthGrants.length === 0,
+  missingAuthGrants.length ? `lost SELECT on: ${missingAuthGrants.join(', ')}` : 'all present',
+);
 check(
   'after: service_role purge works through the real call',
   behaviourAfter.serviceRolePurge.ok === true,

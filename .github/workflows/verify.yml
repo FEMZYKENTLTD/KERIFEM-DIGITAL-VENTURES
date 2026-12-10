@@ -64,6 +64,10 @@ jobs:
       # incomplete restore - each asserted to be *detected*, not just handled.
       - name: Backup failure scenarios
         run: npm run test:backup:scenarios
+      # Each mutation removes one guarantee and asserts the suite notices. A green
+      # suite proves the code passes; this proves the tests are load bearing.
+      - name: Mutation guards (the checks can fail)
+        run: npm run test:mutation-guards
       # Database security regressions (audit actor identity, direct-write denial,
       # RLS, purge/anon privileges) run against a disposable PostgreSQL cluster.
       # No hosted database is contacted.
