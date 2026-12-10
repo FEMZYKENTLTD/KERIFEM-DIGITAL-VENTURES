@@ -21,8 +21,11 @@
     "test:backup:logical": "node scripts/backup/logical-backup.mjs --self-test",
     "test:backup:pg": "bash scripts/backup/test/local-pg-integration.sh",
     "test:backup:scenarios": "node scripts/backup/test/logical-scenarios.test.mjs",
+    "test:coverage": "c8 --reporter=text --reporter=json-summary --extension=.ts --extension=.mjs --include='lib/**' --exclude='**/*.d.ts' node scripts/coverage/suites.mjs",
+    "test:coverage:check": "node scripts/coverage/check.mjs",
     "test:dedupe": "tsx scripts/dedupe-check.ts",
     "test:e2e": "node scripts/e2e/full-workflow-check.mjs",
+    "test:env-example": "node scripts/site/env-example.mjs",
     "test:fixture-parity": "node scripts/db/fixture-parity.mjs",
     "test:free-analysis": "tsx scripts/free-analysis-check.ts",
     "test:gmail-oauth": "tsx scripts/gmail-oauth-check.ts",
@@ -79,6 +82,7 @@
     "@types/three": "^0.181.0",
     "autoprefixer": "10.6.2",
     "axe-core": "^4.10.2",
+    "c8": "^12.0.0",
     "eslint": "9.39.5",
     "eslint-config-next": "15.5.29",
     "postcss": "8.5.34",
@@ -92,6 +96,12 @@
     "node": "22.x"
   },
   "overrides": {
-    "postcss": "$postcss"
+    "next": {
+      "postcss": "^8.5.34"
+    },
+    "test-exclude": {
+      "glob": "^15.0.3",
+      "minimatch": "^11.0.12"
+    }
   }
 }

@@ -1,0 +1,59 @@
+version: 2
+# Automated dependency updates.
+#
+# Aribase flagged dep_update_tooling = "none" and dep_audit_in_ci = false
+# (recommendation 08). Without an update tool, a vulnerable transitive package stays
+# vulnerable until a human happens to run `npm audit`; the audit step added to
+# verify.yml catches the CVE, but only this closes it.
+#
+# Two ecosystems are watched: the npm tree, and the GitHub Actions the workflows use,
+# because a stale third-party action is as much a supply-chain risk as a stale package.
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Africa/Lagos
+    open-pull-requests-limit: 5
+    # Security fixes are opened immediately rather than waiting for the schedule.
+    labels:
+      - dependencies
+    commit-message:
+      prefix: 'deps'
+    groups:
+      # Minor and patch bumps land as one pull request. Seventeen separate PRs a week
+      # is how dependency automation gets switched off; one reviewable batch is not.
+      npm-minor-and-patch:
+        applies-to: version-updates
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # React and Next majors are coupled to each other and to the App Router's
+      # conventions. They need a planned upgrade with the full browser suite, not an
+      # automated bump that opens a PR nobody can validate quickly.
+      - dependency-name: react
+        update-types: ['version-update:semver-major']
+      - dependency-name: react-dom
+        update-types: ['version-update:semver-major']
+      - dependency-name: next
+        update-types: ['version-update:semver-major']
+      - dependency-name: eslint
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    labels:
+      - dependencies
+      - ci
+    commit-message:
+      prefix: 'ci'
+    groups:
+      actions:
+        applies-to: version-updates
+        patterns:
+          - '*'

@@ -13,12 +13,44 @@
  * Run: npm run test:mutation-guards
  */
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, copyFileSync, mkdtempSync } from 'node:fs';
+import { readFileSync, writeFileSync, copyFileSync, cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../..');
+const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../..');
+
+/**
+ * Mutations run against a disposable copy of the repository, never the working tree.
+ *
+ * The original harness mutated tracked files in place and relied on a `finally` to
+ * restore them. `finally` does not run on SIGINT/SIGTERM/SIGKILL, so interrupting a
+ * run -- a cancelled CI job, Ctrl-C, an OOM kill -- left the working tree holding a
+ * deliberately broken migration or guard, with no error and no restore. The next
+ * unrelated command would then "fail" against sabotaged source, and a developer who
+ * trusted `git status` could commit the mutant. Copying first makes corruption of the
+ * real tree structurally impossible rather than merely unlikely.
+ *
+ * The copy is created once per process and removed on exit; no cleanup is needed for
+ * correctness, only for tidiness.
+ */
+const sandbox = mkdtempSync(path.join(tmpdir(), 'mutation-sandbox-'));
+const root = path.join(sandbox, 'repo');
+cpSync(repoRoot, root, {
+  recursive: true,
+  // `node_modules` is large and no mutant needs it: the child processes are Node
+  // built-ins plus local relative imports, and tsx is resolved from the parent's
+  // node_modules via PATH/NODE_PATH below.
+  filter: (src) => !/\/(node_modules|\.git|coverage|\.next)(\/|$)/.test(src),
+});
+process.on('exit', () => {
+  try {
+    rmSync(sandbox, { recursive: true, force: true });
+  } catch {
+    /* best effort: the OS reclaims tmpdir anyway */
+  }
+});
+
 const results = [];
 
 /** Run a script and return {code, out}; never throws on a non-zero exit. */
@@ -26,6 +58,12 @@ function run(script, args = []) {
   try {
     const out = execFileSync('node', [script, ...args], {
       cwd: root,
+      env: {
+        ...process.env,
+        // The sandbox has no node_modules of its own; let child processes resolve
+        // packages (tsx, etc.) from the real install.
+        NODE_PATH: path.join(repoRoot, 'node_modules'),
+      },
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
       timeout: 600_000,

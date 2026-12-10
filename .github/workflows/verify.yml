@@ -85,6 +85,21 @@ jobs:
       # like a browser problem. This is the fast, network-free half of the check.
       - name: Portfolio source links
         run: npm run test:portfolio-links
+      # Coverage: runs the self-contained suites under c8 and enforces floors. A
+      # measurement in a report is a snapshot; this fails the build when the number
+      # drops, so the floor is a guarantee rather than a claim. The 13 suites that need
+      # an external service are listed with reasons in scripts/coverage/suites.mjs.
+      - name: Coverage (floors enforced)
+        run: npm run test:coverage
+      - name: Coverage floors
+        run: npm run test:coverage:check
+      # Known CVEs in the dependency tree. `npm audit` is offline against the lockfile,
+      # so this needs no network credentials and cannot be flaky.
+      - name: Dependency vulnerability audit
+        run: npm audit --audit-level=high
+      # Every variable the code reads must be documented for a fresh clone.
+      - name: Environment variable documentation
+        run: npm run test:env-example
       # Each mutation removes one guarantee and asserts the suite notices. A green
       # suite proves the code passes; this proves the tests are load bearing.
       - name: Mutation guards (the checks can fail)

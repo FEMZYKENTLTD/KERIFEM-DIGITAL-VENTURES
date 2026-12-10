@@ -1,0 +1,101 @@
+/**
+ * Enforce coverage floors so the number cannot silently go down.
+ *
+ * Measuring coverage once, in a report, is a snapshot: the next refactor can drop it
+ * and nothing fails. This gate runs in CI and fails the build when coverage falls below
+ * a floor or when any measured file drops under the per-file minimum without a written
+ * waiver.
+ *
+ * The floors are set just under what the suites actually achieve today, so they are
+ * enforceable rather than aspirational. Raising a floor is a deliberate act; lowering
+ * one requires editing this file, which is the review checkpoint.
+ *
+ * Run: npm run test:coverage:check   (expects coverage/coverage-summary.json)
+ */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+const summaryPath = path.join(repoRoot, 'coverage', 'coverage-summary.json');
+
+/** Global floors. Measured on 2026-12-06: 89.62 / 83.57 / 79.53 / 89.62. */
+const floors = { statements: 89, branches: 83, functions: 79, lines: 89 };
+
+/** No measured file may fall below this without a waiver. */
+const perFileFloor = 50;
+
+/**
+ * Documented waivers: files that are legitimately below the per-file floor today.
+ * Each must say *why*, not just "low". A waiver is a record of a known gap, not an
+ * exemption from fixing it -- remove the entry when the gap closes.
+ */
+const waivers = {
+  'lib/brevo.ts':
+    'Transactional email transport. Exercising the send path needs a live Brevo account; ' +
+    'only the payload-building functions are unit-reachable. The request shape is asserted ' +
+    'in scripts/*-check.ts without an outbound call.',
+  'lib/growth/research/safe-https.ts':
+    'SSRF guard for outbound fetches. The deny path is exercised, but the full scheme/redirect ' +
+    'matrix needs real sockets. The allowlist predicate is asserted directly in ' +
+    'scripts/website-research-check.ts.',
+};
+
+let summary;
+try {
+  summary = JSON.parse(readFileSync(summaryPath, 'utf8'));
+} catch {
+  console.error(
+    `No coverage summary at coverage/coverage-summary.json.\n` +
+      `Run "npm run test:coverage" first; it writes the summary this gate reads.`,
+  );
+  process.exit(1);
+}
+
+const problems = [];
+const total = summary.total;
+
+for (const metric of Object.keys(floors)) {
+  const actual = total[metric]?.pct;
+  if (typeof actual !== 'number') {
+    problems.push(`metric "${metric}" missing from the coverage summary`);
+    continue;
+  }
+  if (actual < floors[metric]) {
+    problems.push(
+      `global ${metric} ${actual}% is below the floor of ${floors[metric]}% ` +
+        `(regression of ${(floors[metric] - actual).toFixed(2)} points)`,
+    );
+  }
+}
+
+const files = Object.entries(summary).filter(([key]) => key !== 'total');
+for (const [filePath, data] of files) {
+  const rel = path
+    .relative(repoRoot, filePath)
+    .split(path.sep)
+    .join('/');
+  const pct = data.statements?.pct;
+  if (typeof pct !== 'number') continue;
+  if (pct >= perFileFloor) continue;
+  if (waivers[rel]) continue;
+  problems.push(
+    `${rel} statements ${pct}% is below the per-file floor of ${perFileFloor}% and has no waiver`,
+  );
+}
+
+const report = {
+  ok: problems.length === 0,
+  floors,
+  perFileFloor,
+  actual: {
+    statements: total.statements?.pct,
+    branches: total.branches?.pct,
+    functions: total.functions?.pct,
+    lines: total.lines?.pct,
+  },
+  filesMeasured: files.length,
+  waivers: Object.keys(waivers),
+  problems,
+};
+console.log(JSON.stringify(report, null, 2));
+process.exit(problems.length === 0 ? 0 : 1);
