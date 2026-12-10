@@ -1,6 +1,6 @@
 {
   "base": "http://127.0.0.1:3400",
-  "crawledAt": "2026-12-10T08:54:41.188Z",
+  "crawledAt": "2026-12-10T20:51:25.977Z",
   "pages": [
     "/",
     "/about",
@@ -27,18 +27,18 @@
     "/terms-of-service",
     "/cookie-policy",
     "/admin/sign-in",
+    "/contact/thank-you/first-step",
+    "/contact/thank-you/focused-brief",
+    "/contact/thank-you/clear-foundation",
+    "/contact/thank-you/planned-build",
+    "/contact/thank-you/connected-work",
+    "/contact/thank-you/phased-delivery",
     "/api/enquiry"
   ],
   "imageCount": 94,
   "internalLinkCount": 25,
   "externalLinkCount": 17,
-  "problems": [
-    {
-      "kind": "contact-journey",
-      "url": "/contact/thank-you/does-not-exist",
-      "detail": "HTTP 404"
-    }
-  ],
+  "problems": [],
   "notes": [
     "/: no canonical link (expected on non-indexable previews)",
     "/about: no canonical link (expected on non-indexable previews)",
