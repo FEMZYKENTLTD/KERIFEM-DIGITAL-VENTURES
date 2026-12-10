@@ -61,7 +61,8 @@ Everything below was measured in this repository, not estimated.
 
 | Metric | Value |
 | --- | --- |
-| CI run | `48667688801`, **success**, 53 steps, 0 skipped, 0 failed |
+| Final commit | `31e7d8d` |
+| CI run | `48672222750`, **success**, 53 steps, 0 skipped, 0 failed |
 | Coverage (statements) | **89.62%** over 38 files in `lib/` |
 | Coverage (branches / functions) | 83.57% / 79.53% |
 | Coverage suites executed | 24 passed, 0 failed, 13 excluded with written reasons |
