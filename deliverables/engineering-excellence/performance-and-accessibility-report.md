@@ -9,14 +9,14 @@ or estimation. The evidence files are artifacts written by CI runs.
 
 `docs/qa-2026-12-06/perf-results.json`, measured 2026-12-07T01:35Z.
 
-| Profile | Route | Load (ms) | LCP (ms) | CLS | Requests | Total | JS |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| desktop | `/` | 227 | 3096 | **0** | 24 | 45 KB | 1 KB |
-| desktop | `/portfolio` | 298 | 1068 | **0** | 42 | 270 KB | 1 KB |
-| desktop | `/contact` | 202 | 1024 | **0** | 24 | 8 KB | 1 KB |
-| mobile | `/` | 1560 | 1984 | **0** | 21 | 15 KB | 1 KB |
-| mobile | `/portfolio` | 2047 | 1048 | **0** | 29 | 112 KB | 1 KB |
-| mobile | `/contact` | 1624 | 728 | **0** | 23 | 7 KB | 1 KB |
+| Profile | Route        | Load (ms) | LCP (ms) | CLS   | Requests | Total  | JS   |
+| ------- | ------------ | --------- | -------- | ----- | -------- | ------ | ---- |
+| desktop | `/`          | 227       | 3096     | **0** | 24       | 45 KB  | 1 KB |
+| desktop | `/portfolio` | 298       | 1068     | **0** | 42       | 270 KB | 1 KB |
+| desktop | `/contact`   | 202       | 1024     | **0** | 24       | 8 KB   | 1 KB |
+| mobile  | `/`          | 1560      | 1984     | **0** | 21       | 15 KB  | 1 KB |
+| mobile  | `/portfolio` | 2047      | 1048     | **0** | 29       | 112 KB | 1 KB |
+| mobile  | `/contact`   | 1624      | 728      | **0** | 23       | 7 KB   | 1 KB |
 
 **CLS is 0 on every measured route.** That is a real measurement recorded in the file, not
 an inference.
@@ -42,31 +42,31 @@ guard against measuring the wrong thing and reporting it as good news.
 
 ### Accessibility
 
-| Fact | Value | Source |
-| --- | --- | --- |
+| Fact                       | Value            | Source                                                   |
+| -------------------------- | ---------------- | -------------------------------------------------------- |
 | axe-core scan, WCAG 2.2 AA | **0 violations** | CI step `axe-core accessibility scan`, run `48663091831` |
-| Pages crawled | 32 | `scripts/site/audit.cjs` |
-| Images checked | 94 | same |
-| Internal links checked | 25 | same |
-| External links checked | 15 | same |
-| Problems | **0** | same |
+| Pages crawled              | 32               | `scripts/site/audit.cjs`                                 |
+| Images checked             | 94               | same                                                     |
+| Internal links checked     | 25               | same                                                     |
+| External links checked     | 15               | same                                                     |
+| Problems                   | **0**            | same                                                     |
 
 The WCAG claim is bounded: axe-core automates a subset of WCAG 2.2 AA (roughly a third of
-the success criteria are machine-testable). Zero axe violations means no *automatically
-detectable* barrier on the crawled pages. It does not mean the site is accessible to every
+the success criteria are machine-testable). Zero axe violations means no _automatically
+detectable_ barrier on the crawled pages. It does not mean the site is accessible to every
 user; manual testing with assistive technology is the only way to establish that, and it
 has not been done.
 
 ### Site integrity
 
-| Fact | Value |
-| --- | --- |
-| Pages crawled | 32 |
-| Images | 94 |
-| Internal links | 25 |
-| External links | 15 |
-| Problems | **0** |
-| Base | `http://127.0.0.1:3400` (local production build) |
+| Fact           | Value                                            |
+| -------------- | ------------------------------------------------ |
+| Pages crawled  | 32                                               |
+| Images         | 94                                               |
+| Internal links | 25                                               |
+| External links | 15                                               |
+| Problems       | **0**                                            |
+| Base           | `http://127.0.0.1:3400` (local production build) |
 
 Measured after the dead-link fix (G-11). Before that fix, 2 of 9 portfolio links returned
 404 — see `remediation-log.md`.

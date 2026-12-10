@@ -5,19 +5,19 @@
 All figures from a full replay of the migration set against a disposable in-process
 database, starting from zero.
 
-| Fact | Value | Command |
-| --- | --- | --- |
-| Migrations | **21** | `npm run test:migrations` |
-| Public tables created | **35** | same |
-| Indexes | **79** | same |
-| Failures applying from zero | **0** | same |
-| Tables with RLS enabled | 28 | same |
-| Policies | 23 | `git grep -c "create policy"` |
-| `SECURITY DEFINER` functions | 20 | same |
-| …with pinned `search_path` | **20 of 20** | same |
-| `anon` table grants in `public` | **0** | same |
-| `anon` DML on any public relation | **0 of 34** | same |
-| Re-runnable migrations | **11 of 21** | `npm run test:rerun-audit` |
+| Fact                              | Value        | Command                       |
+| --------------------------------- | ------------ | ----------------------------- |
+| Migrations                        | **21**       | `npm run test:migrations`     |
+| Public tables created             | **35**       | same                          |
+| Indexes                           | **79**       | same                          |
+| Failures applying from zero       | **0**        | same                          |
+| Tables with RLS enabled           | 28           | same                          |
+| Policies                          | 23           | `git grep -c "create policy"` |
+| `SECURITY DEFINER` functions      | 20           | same                          |
+| …with pinned `search_path`        | **20 of 20** | same                          |
+| `anon` table grants in `public`   | **0**        | same                          |
+| `anon` DML on any public relation | **0 of 34**  | same                          |
+| Re-runnable migrations            | **11 of 21** | `npm run test:rerun-audit`    |
 
 ### Verified security invariants
 
@@ -41,12 +41,12 @@ assertion that cannot fail is a comment.
 
 11 of 21 migrations can be applied twice. 10 cannot:
 
-| Count | SQLSTATE | Meaning | Consequence |
-| --- | --- | --- | --- |
-| 6 | `42P07` | `relation already exists` | `create table` / `create view` without a guard |
-| 2 | `42710` | `policy already exists` | `create policy` without a guard |
-| 1 | `42723` | `function already exists` | `create function` without `or replace` |
-| 1 | — | cascaded from an earlier error | — |
+| Count | SQLSTATE | Meaning                        | Consequence                                    |
+| ----- | -------- | ------------------------------ | ---------------------------------------------- |
+| 6     | `42P07`  | `relation already exists`      | `create table` / `create view` without a guard |
+| 2     | `42710`  | `policy already exists`        | `create policy` without a guard                |
+| 1     | `42723`  | `function already exists`      | `create function` without `or replace`         |
+| 1     | —        | cascaded from an earlier error | —                                              |
 
 Split by transaction safety:
 
@@ -64,7 +64,7 @@ deliberately not done**, for a reason that matters:
 `create table if not exists` on a table whose definition has changed **silently leaves the
 old definition in place**. A migration that appears to succeed while doing nothing is
 worse than one that fails loudly. The current behaviour — a second application fails with a
-clear SQLSTATE — is a *safe* failure.
+clear SQLSTATE — is a _safe_ failure.
 
 The correct remediation is not idempotent guards on historical migrations. It is:
 
@@ -94,7 +94,7 @@ This area held the most serious defect in the repository, and it was subtle.
 relations owned by the wrong role still reported success. The test suite agreed with the
 broken state.
 
-Why it is subtle: the *privileges* were correct, because the owner holds them implicitly
+Why it is subtle: the _privileges_ were correct, because the owner holds them implicitly
 through a different mechanism, and the grant comparison saw matching ACLs. Only a direct
 post-condition — "is this relation owned by `postgres`?" — can see it.
 
@@ -116,14 +116,14 @@ with a coverage predicate that a mutation guard mutates to prove it is load-bear
 
 ## Findings
 
-| ID | Finding | Class | Status |
-| --- | --- | --- | --- |
-| D-01 | 10 of 21 migrations are not re-runnable | P2 | **ACCEPTED**, documented per migration |
-| D-02 | 8 migrations are not wrapped in an explicit transaction | P3 | **OPEN — recommendation** |
-| D-03 | Ownership post-condition was not asserted per relation | P1 | **FIXED** |
-| D-04 | Grant capture missed non-table object types | P1 | **FIXED** |
-| D-05 | No production database has ever been restored from a backup | **P0** | **OPEN — externally blocked**, see `backup-and-recovery-report.md` |
-| D-06 | RLS policy *correctness* is not proven, only conformance | P3 | **OPEN** — the matrix proves the database matches the migrations, not that the policies are right |
+| ID   | Finding                                                     | Class  | Status                                                                                            |
+| ---- | ----------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------- |
+| D-01 | 10 of 21 migrations are not re-runnable                     | P2     | **ACCEPTED**, documented per migration                                                            |
+| D-02 | 8 migrations are not wrapped in an explicit transaction     | P3     | **OPEN — recommendation**                                                                         |
+| D-03 | Ownership post-condition was not asserted per relation      | P1     | **FIXED**                                                                                         |
+| D-04 | Grant capture missed non-table object types                 | P1     | **FIXED**                                                                                         |
+| D-05 | No production database has ever been restored from a backup | **P0** | **OPEN — externally blocked**, see `backup-and-recovery-report.md`                                |
+| D-06 | RLS policy _correctness_ is not proven, only conformance    | P3     | **OPEN** — the matrix proves the database matches the migrations, not that the policies are right |
 
 ## What is not claimed
 

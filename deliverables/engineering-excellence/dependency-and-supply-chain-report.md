@@ -2,15 +2,15 @@
 
 ## Verified facts
 
-| Fact | Value | How measured |
-| --- | --- | --- |
-| Lockfile | v3, committed, single ecosystem | `package-lock.json` |
-| Direct dependencies | 18 production, 17 dev | `package.json` |
-| Resolved packages | 520 entries in the lockfile | lockfile `packages` |
-| Advisories, all deps | **0** | `npm audit` |
-| Advisories, production only | **0** | `npm audit --omit=dev` |
-| Audit in CI | yes, named step | `verify.yml` |
-| Update automation | yes, npm + github-actions | `.github/dependabot.yml` |
+| Fact                        | Value                           | How measured             |
+| --------------------------- | ------------------------------- | ------------------------ |
+| Lockfile                    | v3, committed, single ecosystem | `package-lock.json`      |
+| Direct dependencies         | 18 production, 17 dev           | `package.json`           |
+| Resolved packages           | 520 entries in the lockfile     | lockfile `packages`      |
+| Advisories, all deps        | **0**                           | `npm audit`              |
+| Advisories, production only | **0**                           | `npm audit --omit=dev`   |
+| Audit in CI                 | yes, named step                 | `verify.yml`             |
+| Update automation           | yes, npm + github-actions       | `.github/dependabot.yml` |
 
 ## The finding Aribase did not make
 
@@ -25,11 +25,11 @@ untouched baseline:
 6 vulnerabilities (5 moderate, 1 high)
 ```
 
-| Package | Severity | Reached via | Why it mattered |
-| --- | --- | --- | --- |
-| `postcss` ≤ 8.5.22 | **high** | `next@15.5.29` → `node_modules/next/node_modules/postcss@8.4.31` | Four advisories, including an arbitrary file read via attacker-controlled `sourceMappingURL`. This is in the **production** tree. |
-| `glob` ≤ 14.0.5 | moderate | `c8` → `test-exclude` | `ignore` patterns bypassed when the path contains braces. |
-| `minimatch` 7.0.0–11.0.7 | moderate | `glob` and `test-exclude` | ReDoS via globparts amplification. |
+| Package                  | Severity | Reached via                                                      | Why it mattered                                                                                                                   |
+| ------------------------ | -------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `postcss` ≤ 8.5.22       | **high** | `next@15.5.29` → `node_modules/next/node_modules/postcss@8.4.31` | Four advisories, including an arbitrary file read via attacker-controlled `sourceMappingURL`. This is in the **production** tree. |
+| `glob` ≤ 14.0.5          | moderate | `c8` → `test-exclude`                                            | `ignore` patterns bypassed when the path contains braces.                                                                         |
+| `minimatch` 7.0.0–11.0.7 | moderate | `glob` and `test-exclude`                                        | ReDoS via globparts amplification.                                                                                                |
 
 An earlier internal summary had recorded "0 vulnerabilities". That was wrong. The
 correct figure is above, and it is recorded here rather than quietly overwritten,
@@ -75,15 +75,15 @@ dependency change, and the guard against it is the committed lockfile plus `npm 
 
 ### Proof the overrides are inert for behaviour
 
-| Check | Result |
-| --- | --- |
-| Coverage | **identical** — 89.62 / 83.57 / 79.53 / 89.62, 38 files |
-| `test:migration-preflight` | pass |
-| `test:migrations` (21 migrations, 35 tables, 79 indexes) | pass |
-| `test:e2e` (145 checks) | pass |
-| `test:growthos`, `test:manager-db`, `test:permission-matrix`, `test:fixture-parity` | pass |
-| `typecheck`, `lint`, `build` | pass |
-| `pglite` version | **0.4.2**, unchanged from baseline |
+| Check                                                                               | Result                                                  |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Coverage                                                                            | **identical** — 89.62 / 83.57 / 79.53 / 89.62, 38 files |
+| `test:migration-preflight`                                                          | pass                                                    |
+| `test:migrations` (21 migrations, 35 tables, 79 indexes)                            | pass                                                    |
+| `test:e2e` (145 checks)                                                             | pass                                                    |
+| `test:growthos`, `test:manager-db`, `test:permission-matrix`, `test:fixture-parity` | pass                                                    |
+| `typecheck`, `lint`, `build`                                                        | pass                                                    |
+| `pglite` version                                                                    | **0.4.2**, unchanged from baseline                      |
 
 ## Automation
 
@@ -114,12 +114,12 @@ queue nobody reviews, which is how dependency tooling gets switched off.
 
 These are real and are **not** claimed as solved:
 
-| Gap | Class | Status |
-| --- | --- | --- |
-| Third-party actions pinned to tags (`actions/checkout@v4`), not commit SHAs | P3 | **Open.** A tag can be re-pointed at new code; a SHA cannot. Fixing it properly means enabling Dependabot's SHA-pinning so the pins do not go stale. Recorded as a recommendation, not silently left. |
-| No `engines` field in `package.json` | P4 | **Open.** Node 22 is pinned in the workflow, which is the effective source of truth. |
-| No SBOM produced | P4 | **Open.** Would help a downstream consumer audit the tree. Not required by any stated criterion. |
-| No `npm provenance` / signed publish | n/a | Not applicable: this project publishes no packages. |
+| Gap                                                                         | Class | Status                                                                                                                                                                                                |
+| --------------------------------------------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Third-party actions pinned to tags (`actions/checkout@v4`), not commit SHAs | P3    | **Open.** A tag can be re-pointed at new code; a SHA cannot. Fixing it properly means enabling Dependabot's SHA-pinning so the pins do not go stale. Recorded as a recommendation, not silently left. |
+| No `engines` field in `package.json`                                        | P4    | **Open.** Node 22 is pinned in the workflow, which is the effective source of truth.                                                                                                                  |
+| No SBOM produced                                                            | P4    | **Open.** Would help a downstream consumer audit the tree. Not required by any stated criterion.                                                                                                      |
+| No `npm provenance` / signed publish                                        | n/a   | Not applicable: this project publishes no packages.                                                                                                                                                   |
 
 ## What this report does not claim
 

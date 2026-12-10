@@ -13,19 +13,19 @@ are given.
 
 ## Verified facts
 
-| Property | Result | How verified |
-| --- | --- | --- |
-| Real credentials in the working tree | **0** | Pattern scan for provider key formats across all tracked files |
-| Real credentials in git history | **0** | Full-history scan |
-| Admin routes reachable unauthenticated | **0 of 8** — every one answers 307 → sign-in | Requested each route |
-| `SECURITY DEFINER` functions with pinned `search_path` | **20 of 20** | Migration replay + assertion |
-| Tables with RLS | 28 | Migration replay |
-| Tables with RLS but no policy | 0 | Permission matrix |
-| `anon` can execute the purge function | **no** | Preflight assertion (and a mutation guard that proves the assertion fails if the REVOKE is removed) |
-| Request-body limits | 415 / 400 / 400 / 413 / 403 on malformed input | `test:e2e` |
-| Enquiry endpoint behaviour on oversized payload | rejected | `test:e2e` |
-| Secrets logged by the backup pipeline | none | Code review + `test:backup` assertions |
-| Plaintext fallback in backup encryption | refused | `test:backup` |
+| Property                                               | Result                                         | How verified                                                                                        |
+| ------------------------------------------------------ | ---------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Real credentials in the working tree                   | **0**                                          | Pattern scan for provider key formats across all tracked files                                      |
+| Real credentials in git history                        | **0**                                          | Full-history scan                                                                                   |
+| Admin routes reachable unauthenticated                 | **0 of 8** — every one answers 307 → sign-in   | Requested each route                                                                                |
+| `SECURITY DEFINER` functions with pinned `search_path` | **20 of 20**                                   | Migration replay + assertion                                                                        |
+| Tables with RLS                                        | 28                                             | Migration replay                                                                                    |
+| Tables with RLS but no policy                          | 0                                              | Permission matrix                                                                                   |
+| `anon` can execute the purge function                  | **no**                                         | Preflight assertion (and a mutation guard that proves the assertion fails if the REVOKE is removed) |
+| Request-body limits                                    | 415 / 400 / 400 / 413 / 403 on malformed input | `test:e2e`                                                                                          |
+| Enquiry endpoint behaviour on oversized payload        | rejected                                       | `test:e2e`                                                                                          |
+| Secrets logged by the backup pipeline                  | none                                           | Code review + `test:backup` assertions                                                              |
+| Plaintext fallback in backup encryption                | refused                                        | `test:backup`                                                                                       |
 
 ### The two "hardcoded secret" hits Aribase reported
 
@@ -36,22 +36,22 @@ environment. They are not credentials, and no live key of any kind exists in the
 in history.
 
 This is recorded rather than simply dismissed because the distinction matters: a mock that
-*looks* like a key is the correct way to test key handling, and deleting it to make a
+_looks_ like a key is the correct way to test key handling, and deleting it to make a
 scanner happy would remove a real test.
 
 ## Authorization model
 
 Three layers, each verified independently:
 
-| Layer | Mechanism | Verified by |
-| --- | --- | --- |
-| Route | `middleware.ts` refreshes the session only — it does **not** enforce | Explicitly checked: the middleware is not relied on |
-| Layout | `requireOwner()` in `app/admin/growth-os/layout.tsx` | Route request returns 307 |
-| Data loader | `requireOwner()` inside `loadProposalDocument` and siblings | E2E asserts the loader refuses without an owner session |
-| Database | RLS on 28 tables + grant matrix | Permission matrix across anon/authenticated/owner/service_role |
+| Layer       | Mechanism                                                            | Verified by                                                    |
+| ----------- | -------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Route       | `middleware.ts` refreshes the session only — it does **not** enforce | Explicitly checked: the middleware is not relied on            |
+| Layout      | `requireOwner()` in `app/admin/growth-os/layout.tsx`                 | Route request returns 307                                      |
+| Data loader | `requireOwner()` inside `loadProposalDocument` and siblings          | E2E asserts the loader refuses without an owner session        |
+| Database    | RLS on 28 tables + grant matrix                                      | Permission matrix across anon/authenticated/owner/service_role |
 
 **The middleware being refresh-only is correct, and worth stating explicitly.** A pattern
-where the middleware *appears* to enforce but does not would be a P1. Here it does not
+where the middleware _appears_ to enforce but does not would be a P1. Here it does not
 pretend: the enforcement is in the layout and the loader, both of which were tested
 directly. The failure mode this avoids is the classic one where somebody later removes the
 layout check, believing the middleware covers it.
@@ -67,13 +67,13 @@ This distinction is stated because an earlier internal summary claimed "permissi
 
 ## Supply chain
 
-| Concern | Status |
-| --- | --- |
-| Known advisories | **0** (was 1 high + 5 moderate on the pristine tree; fixed) |
-| Audit in CI | yes, named step, `--audit-level=high` |
-| Update automation | Dependabot, npm + GitHub Actions |
-| Actions pinned to SHA | **no — P3, open** |
-| Lockfile integrity | v3, committed, `npm ci` in CI |
+| Concern               | Status                                                      |
+| --------------------- | ----------------------------------------------------------- |
+| Known advisories      | **0** (was 1 high + 5 moderate on the pristine tree; fixed) |
+| Audit in CI           | yes, named step, `--audit-level=high`                       |
+| Update automation     | Dependabot, npm + GitHub Actions                            |
+| Actions pinned to SHA | **no — P3, open**                                           |
+| Lockfile integrity    | v3, committed, `npm ci` in CI                               |
 
 See `dependency-and-supply-chain-report.md`.
 
@@ -114,14 +114,14 @@ recommendation rather than quietly omitted.
 
 ## Threat-model notes
 
-| Threat | Current posture |
-| --- | --- |
-| Unauthenticated access to admin data | Blocked, verified by requesting every route |
-| Client-side secret exposure | Only the publishable key is `NEXT_PUBLIC_`; the service key is `server-only`, enforced at build |
-| SQL injection | Queries go through the Supabase client / parameterised SQL; no string-concatenated SQL found in `app/` |
-| Backup exfiltration | Bundles are encrypted; the pipeline refuses a plaintext fallback |
-| Malicious dependency | Mitigated by audit + Dependabot + lockfile; **not** mitigated against a compromised but non-advisory package |
-| Privilege escalation via `anon` | Verified denied on the purge path, with a mutation guard proving the check is real |
+| Threat                               | Current posture                                                                                              |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Unauthenticated access to admin data | Blocked, verified by requesting every route                                                                  |
+| Client-side secret exposure          | Only the publishable key is `NEXT_PUBLIC_`; the service key is `server-only`, enforced at build              |
+| SQL injection                        | Queries go through the Supabase client / parameterised SQL; no string-concatenated SQL found in `app/`       |
+| Backup exfiltration                  | Bundles are encrypted; the pipeline refuses a plaintext fallback                                             |
+| Malicious dependency                 | Mitigated by audit + Dependabot + lockfile; **not** mitigated against a compromised but non-advisory package |
+| Privilege escalation via `anon`      | Verified denied on the purge path, with a mutation guard proving the check is real                           |
 
 ## Corrections to earlier claims
 

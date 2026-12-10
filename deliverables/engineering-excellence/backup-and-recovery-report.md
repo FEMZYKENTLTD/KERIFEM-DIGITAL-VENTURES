@@ -8,31 +8,31 @@ databases. No production backup has ever been created or restored.**
 That gap (G-01 / D-05) is the only P0 in this assessment and it is **not** closed by this
 work. It cannot be: no production credential exists in this environment, and restoring a
 production database is outside the boundary of the mandate. Everything below is about what
-*was* verified, and it is labelled so that nobody mistakes mechanism verification for
+_was_ verified, and it is labelled so that nobody mistakes mechanism verification for
 recovery assurance.
 
 ## Verified facts
 
-| Property | Result | Verified by |
-| --- | --- | --- |
-| Logical export produces a restorable bundle | pass | `test:backup:logical` |
-| Bundle is encrypted | pass | `test:backup` |
-| Plaintext fallback | **refused** | `test:backup` |
-| Credentials written to logs | **none** | `test:backup` |
-| Restore refuses a bundle from the wrong environment | pass | `test:backup`, `RESTORE_EXPECT_*` |
-| Restore refuses a newer format version (rather than half-reading it) | pass | `test:backup:scenarios` |
-| Restore refuses a bundle with tables but no row counts | pass | same |
-| Failure scenarios covered | **12** | `test:backup:scenarios` |
-| Ownership restored correctly | 43 of 43 relations owned by `postgres` | `test:backup:logical` |
-| Sequence ownership restored | pass | mutation guard 10 |
-| Grant capture complete across object types | pass | mutation guard 8 |
-| Values with quotes, semicolons and unicode survive | pass | `test:backup:scenarios` |
-| Retention policy | asserted | `test:backup` |
-| Manifest and provenance | asserted | `test:backup` |
+| Property                                                             | Result                                 | Verified by                       |
+| -------------------------------------------------------------------- | -------------------------------------- | --------------------------------- |
+| Logical export produces a restorable bundle                          | pass                                   | `test:backup:logical`             |
+| Bundle is encrypted                                                  | pass                                   | `test:backup`                     |
+| Plaintext fallback                                                   | **refused**                            | `test:backup`                     |
+| Credentials written to logs                                          | **none**                               | `test:backup`                     |
+| Restore refuses a bundle from the wrong environment                  | pass                                   | `test:backup`, `RESTORE_EXPECT_*` |
+| Restore refuses a newer format version (rather than half-reading it) | pass                                   | `test:backup:scenarios`           |
+| Restore refuses a bundle with tables but no row counts               | pass                                   | same                              |
+| Failure scenarios covered                                            | **12**                                 | `test:backup:scenarios`           |
+| Ownership restored correctly                                         | 43 of 43 relations owned by `postgres` | `test:backup:logical`             |
+| Sequence ownership restored                                          | pass                                   | mutation guard 10                 |
+| Grant capture complete across object types                           | pass                                   | mutation guard 8                  |
+| Values with quotes, semicolons and unicode survive                   | pass                                   | `test:backup:scenarios`           |
+| Retention policy                                                     | asserted                               | `test:backup`                     |
+| Manifest and provenance                                              | asserted                               | `test:backup`                     |
 
 ### The 12 failure scenarios
 
-The suite asserts behaviour on the *bad* paths, which is where a restore silently does the
+The suite asserts behaviour on the _bad_ paths, which is where a restore silently does the
 wrong thing:
 
 1. Missing bundle → refused, not treated as empty.
@@ -53,7 +53,7 @@ wrong thing:
 **What is proven:** the pipeline can back up a database and restore it, with ownership,
 grants and data intact, and it refuses twelve classes of bad input.
 
-**What is not proven:** that a backup of the *actual production database* works. The
+**What is not proven:** that a backup of the _actual production database_ works. The
 differences that matter are exactly the ones synthetic data cannot reproduce:
 
 - Real data volume (millions of rows vs. a fixture).
@@ -99,13 +99,13 @@ confirmed against the production project.
 
 ## Findings
 
-| ID | Finding | Class | Status |
-| --- | --- | --- | --- |
-| B-01 | No production backup has ever been created and restored | **P0** | **OPEN — externally blocked** |
-| B-02 | Backup workflow is unscheduled | P2 | **OWNER DECISION**, documented |
-| B-03 | No evidence of the last successful production backup run | P2 | **OPEN** — cannot be determined from the repository; needs the Supabase/Vercel dashboards |
-| B-04 | Restore target assertions depend on correct configuration | P2 | Mitigated: the restore *refuses* on mismatch rather than trusting the operator |
-| B-05 | Retention is asserted but never exercised against real artifacts | P3 | **OPEN** — `BACKUP_RETENTION_APPLY` defaults to a dry run |
+| ID   | Finding                                                          | Class  | Status                                                                                    |
+| ---- | ---------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------- |
+| B-01 | No production backup has ever been created and restored          | **P0** | **OPEN — externally blocked**                                                             |
+| B-02 | Backup workflow is unscheduled                                   | P2     | **OWNER DECISION**, documented                                                            |
+| B-03 | No evidence of the last successful production backup run         | P2     | **OPEN** — cannot be determined from the repository; needs the Supabase/Vercel dashboards |
+| B-04 | Restore target assertions depend on correct configuration        | P2     | Mitigated: the restore _refuses_ on mismatch rather than trusting the operator            |
+| B-05 | Retention is asserted but never exercised against real artifacts | P3     | **OPEN** — `BACKUP_RETENTION_APPLY` defaults to a dry run                                 |
 
 ## Recommended sequence to close B-01
 

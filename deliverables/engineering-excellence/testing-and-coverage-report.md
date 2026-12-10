@@ -2,20 +2,20 @@
 
 ## Verified facts
 
-| Fact | Value | How measured |
-| --- | --- | --- |
-| Source LOC | 28,545 | `git ls-files 'app/*' 'lib/*' 'components/*' \| xargs wc -l` |
-| Test/script LOC | 13,985 | `git ls-files 'scripts/*'`, excluding site/browser drivers |
-| Test-to-source ratio | **1 : 2.04** | Derived |
-| Test entry points in `package.json` | 40 | `npm run` script list |
-| Suites that run with no external service | 24 | Enumerated in `scripts/coverage/suites.mjs` |
-| Mutation guards | 13 | `npm run test:mutation-guards` |
-| CI steps exercising tests | 53 total, 0 skipped | Run `48663091831` |
+| Fact                                     | Value               | How measured                                                 |
+| ---------------------------------------- | ------------------- | ------------------------------------------------------------ |
+| Source LOC                               | 28,545              | `git ls-files 'app/*' 'lib/*' 'components/*' \| xargs wc -l` |
+| Test/script LOC                          | 13,985              | `git ls-files 'scripts/*'`, excluding site/browser drivers   |
+| Test-to-source ratio                     | **1 : 2.04**        | Derived                                                      |
+| Test entry points in `package.json`      | 40                  | `npm run` script list                                        |
+| Suites that run with no external service | 24                  | Enumerated in `scripts/coverage/suites.mjs`                  |
+| Mutation guards                          | 13                  | `npm run test:mutation-guards`                               |
+| CI steps exercising tests                | 53 total, 0 skipped | Run `48663091831`                                            |
 
 Aribase counted `test_spec_files=6` and a 1:33 ratio. Both figures are wrong for this
 repository: detection keyed on `*.spec.*` / `*.test.*` filenames, and this project names
 its suites `*-check.ts` / `*.test.mjs` under `scripts/`. The real ratio is 1:2.04 — the
-opposite failure mode. This is recorded rather than dismissed because the *lesson* is
+opposite failure mode. This is recorded rather than dismissed because the _lesson_ is
 real: a test suite that cannot be discovered by conventional tooling is a discoverability
 defect even when the tests are good.
 
@@ -42,12 +42,12 @@ All files   |  89.62 % Stmts |  83.57 % Branch |  79.53 % Funcs |  89.62 % Lines
 
 38 files measured under `lib/`.
 
-| Directory | Statements |
-| --- | --- |
-| `lib/` (root modules) | 86.80% |
-| `lib/analytics` | 100% |
-| `lib/growth` | 97.33% |
-| `lib/growth/research` | 70.10% |
+| Directory             | Statements |
+| --------------------- | ---------- |
+| `lib/` (root modules) | 86.80%     |
+| `lib/analytics`       | 100%       |
+| `lib/growth`          | 97.33%     |
+| `lib/growth/research` | 70.10%     |
 
 Well-covered by design: `guide-intent.ts` 99.61%, `guide-search.ts` 100%,
 `admin-permissions.ts` 100%, `growthos.ts` 100%, `intelligence.ts` 100%.
@@ -72,48 +72,48 @@ Weakest measured: `lib/brevo.ts` 17.96%, `lib/growth/research/safe-https.ts` 27.
 `statements: 1.0`, the gate exits 1. With an unwaived file at 10%, it exits 1 and names
 the file. Restored, it exits 0.
 
-### What is *not* covered, and why
+### What is _not_ covered, and why
 
 13 suites produce no coverage in this run. Each excluded entry carries its reason in
 `scripts/coverage/suites.mjs`, so the gap is auditable rather than invisible:
 
-| Suite | Reason |
-| --- | --- |
-| `test:backup:scenarios`, `test:backup:logical` | spawn child processes whose coverage is not merged |
-| `test:mutation-guards` | runs mutants inside a disposable copy; coverage of a copy is noise |
-| `test:backup:pg`, `test:backup:full` | need `initdb`, absent in this environment |
-| `test:integration` | needs a deployed preview and credentials |
-| `test:smoke`, `test:site` | need a running server; drive HTTP, not modules |
-| `test:a11y` | needs a browser engine |
-| `test:partial-failure` | long-running analysis, not pass/fail |
-| `test:rerun-audit` | non-idempotent by documented design |
-| `test:migration-preflight` | covered indirectly by the mutation guards |
-| `test:admin-authorization` | exercised by `test:e2e` |
+| Suite                                          | Reason                                                             |
+| ---------------------------------------------- | ------------------------------------------------------------------ |
+| `test:backup:scenarios`, `test:backup:logical` | spawn child processes whose coverage is not merged                 |
+| `test:mutation-guards`                         | runs mutants inside a disposable copy; coverage of a copy is noise |
+| `test:backup:pg`, `test:backup:full`           | need `initdb`, absent in this environment                          |
+| `test:integration`                             | needs a deployed preview and credentials                           |
+| `test:smoke`, `test:site`                      | need a running server; drive HTTP, not modules                     |
+| `test:a11y`                                    | needs a browser engine                                             |
+| `test:partial-failure`                         | long-running analysis, not pass/fail                               |
+| `test:rerun-audit`                             | non-idempotent by documented design                                |
+| `test:migration-preflight`                     | covered indirectly by the mutation guards                          |
+| `test:admin-authorization`                     | exercised by `test:e2e`                                            |
 
 ## Test integrity
 
-Coverage proves code was *executed*. It does not prove the assertions would *notice* a
+Coverage proves code was _executed_. It does not prove the assertions would _notice_ a
 regression. The mutation guards do.
 
 13 guards, each removing exactly one protection and asserting the owning suite fails:
 
 Verbatim from the run (`passed 13 total 13`):
 
-| # | Guard | Result |
-| --- | --- | --- |
-| 1 | preflight passes unmodified (baseline) | pass |
-| 2 | preflight FAILS when the revocation is removed from 000008 | pass |
-| 3 | preflight FAILS when 000009 over-revokes a table the app reads | pass |
-| 4 | restore scenarios FAIL when the ACL reset is removed | pass |
-| 5 | restore scenarios FAIL when view options are dropped | pass |
-| 6 | the drill FAILS when a statement is skipped during replay | pass |
-| 7 | permission matrix FAILS when anon is re-granted TRUNCATE | pass |
-| 8 | the drill FAILS if the grant capture only covers one object type | pass |
-| 9 | the restore FAILS if table ownership is not applied | pass |
-| 10 | the drill FAILS if sequence ownership is not applied on restore | pass |
-| 11 | permission matrix FAILS when an RLS policy becomes permissive | pass |
-| 12 | fixture parity FAILS when the fixture diverges from production | pass |
-| 13 | the fixture FAILS if ownership transfer does not take effect | pass |
+| #   | Guard                                                            | Result |
+| --- | ---------------------------------------------------------------- | ------ |
+| 1   | preflight passes unmodified (baseline)                           | pass   |
+| 2   | preflight FAILS when the revocation is removed from 000008       | pass   |
+| 3   | preflight FAILS when 000009 over-revokes a table the app reads   | pass   |
+| 4   | restore scenarios FAIL when the ACL reset is removed             | pass   |
+| 5   | restore scenarios FAIL when view options are dropped             | pass   |
+| 6   | the drill FAILS when a statement is skipped during replay        | pass   |
+| 7   | permission matrix FAILS when anon is re-granted TRUNCATE         | pass   |
+| 8   | the drill FAILS if the grant capture only covers one object type | pass   |
+| 9   | the restore FAILS if table ownership is not applied              | pass   |
+| 10  | the drill FAILS if sequence ownership is not applied on restore  | pass   |
+| 11  | permission matrix FAILS when an RLS policy becomes permissive    | pass   |
+| 12  | fixture parity FAILS when the fixture diverges from production   | pass   |
+| 13  | the fixture FAILS if ownership transfer does not take effect     | pass   |
 
 Guard 1 is the control: it proves the baseline passes, so that a failure in guards 2–13
 cannot be blamed on the un-mutated suite being broken already.
@@ -128,13 +128,13 @@ the tree byte-identical).
 
 These are **not** passed and are **not** claimed as passed:
 
-| Suite | Behaviour | Reason |
-| --- | --- | --- |
-| `test:backup:pg` | cannot run | no `initdb` / Postgres binary in this sandbox |
-| `test:backup:full` | exits **42** (documented environment skip) | same |
-| `test:integration` | cannot run | needs a deployed preview and credentials |
-| `test:smoke` | cannot run | needs a running production server |
-| `test:a11y`, `test:site` | cannot run locally without a server/engine; **do run in CI** | browser binaries unavailable here |
+| Suite                    | Behaviour                                                    | Reason                                        |
+| ------------------------ | ------------------------------------------------------------ | --------------------------------------------- |
+| `test:backup:pg`         | cannot run                                                   | no `initdb` / Postgres binary in this sandbox |
+| `test:backup:full`       | exits **42** (documented environment skip)                   | same                                          |
+| `test:integration`       | cannot run                                                   | needs a deployed preview and credentials      |
+| `test:smoke`             | cannot run                                                   | needs a running production server             |
+| `test:a11y`, `test:site` | cannot run locally without a server/engine; **do run in CI** | browser binaries unavailable here             |
 
 `test:site` was run successfully against a locally started production server earlier in
 this workstream: 32 pages, 94 images, 25 links, 0 problems. That is a real result from a

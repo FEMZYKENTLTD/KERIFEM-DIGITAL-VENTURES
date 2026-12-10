@@ -2,15 +2,15 @@
 
 ## Verified facts
 
-| Fact | Value |
-| --- | --- |
-| Workflow | `.github/workflows/verify.yml` — single `quality` job |
-| Steps | **53** |
-| Last run | `48663091831` on `38acb87` — **success** |
-| Step outcomes | 53 success, 0 skipped, 0 failed |
-| Timeout | 25 minutes |
-| Permissions | `contents: read` (least privilege) |
-| Triggers | `pull_request`, `push` to `main`, `workflow_dispatch` |
+| Fact            | Value                                                                 |
+| --------------- | --------------------------------------------------------------------- |
+| Workflow        | `.github/workflows/verify.yml` — single `quality` job                 |
+| Steps           | **53**                                                                |
+| Last run        | `48663091831` on `38acb87` — **success**                              |
+| Step outcomes   | 53 success, 0 skipped, 0 failed                                       |
+| Timeout         | 25 minutes                                                            |
+| Permissions     | `contents: read` (least privilege)                                    |
+| Triggers        | `pull_request`, `push` to `main`, `workflow_dispatch`                 |
 | Second workflow | `backup.yml` — `workflow_dispatch` only (schedule suspended by owner) |
 
 ## What runs
@@ -40,7 +40,7 @@ Grouped by purpose, in execution order:
 
 This is not hypothetical. It happened in this workstream. Run `48644703298` failed, the
 browser and axe steps reported **success**, and the job still failed. The cause was two
-404s found by the site audit, which runs *inside* the aggregate step whose exit code gets
+404s found by the site audit, which runs _inside_ the aggregate step whose exit code gets
 reported against the browser step's name. Reading the step list alone gives the wrong
 answer; the check-run **annotations** were what identified it.
 
@@ -70,25 +70,25 @@ commit SHA cannot. See `dependency-and-supply-chain-report.md`.
 
 ## What was verified about the pipeline, not assumed
 
-| Claim | Verification |
-| --- | --- |
-| Every `test:*` script in the workflow actually exists | Run locally and in CI; all resolve |
-| No `continue-on-error` masks a real failure | `grep continue-on-error` → the only occurrence is WebKit, which is explicitly documented as non-blocking and reported separately |
-| The aggregate gate is not vacuous | Demonstrated by run `48644703298`: it failed the job for a real reason |
-| The new gates can fail | Mutation-tested locally: doctored coverage summary → exit 1; unwaived low-coverage file → exit 1 |
-| Success is real, not skipped | `48663091831`: 53 steps, **0 skipped**, 0 failed |
+| Claim                                                 | Verification                                                                                                                     |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Every `test:*` script in the workflow actually exists | Run locally and in CI; all resolve                                                                                               |
+| No `continue-on-error` masks a real failure           | `grep continue-on-error` → the only occurrence is WebKit, which is explicitly documented as non-blocking and reported separately |
+| The aggregate gate is not vacuous                     | Demonstrated by run `48644703298`: it failed the job for a real reason                                                           |
+| The new gates can fail                                | Mutation-tested locally: doctored coverage summary → exit 1; unwaived low-coverage file → exit 1                                 |
+| Success is real, not skipped                          | `48663091831`: 53 steps, **0 skipped**, 0 failed                                                                                 |
 
 ## Run history in this workstream
 
-| Run | Commit | Result | What it proved |
-| --- | --- | --- | --- |
-| `48605909305` | `c79ae45` | success, 47/0 | Baseline green |
-| `48644703298` | `cb73a49` | **failure** | Site audit found 2 dead links — a real defect |
-| `48647688905` | `691c114` | **failure** | `format:check` on a newly added script |
-| `48648099690` | `a0ac714` | success, 49/0/0 | Dead links fixed and formatted |
-| `48650123337` | `7a1483d` | success, 49/0/0 | Documentation updated |
-| `48661151073` | `8d1532e` | **failure** | `test:migration-preflight` broke on an uncontrolled `pglite` bump |
-| `48663091831` | `38acb87` | **success, 53/0/0** | All new gates green |
+| Run           | Commit    | Result              | What it proved                                                    |
+| ------------- | --------- | ------------------- | ----------------------------------------------------------------- |
+| `48605909305` | `c79ae45` | success, 47/0       | Baseline green                                                    |
+| `48644703298` | `cb73a49` | **failure**         | Site audit found 2 dead links — a real defect                     |
+| `48647688905` | `691c114` | **failure**         | `format:check` on a newly added script                            |
+| `48648099690` | `a0ac714` | success, 49/0/0     | Dead links fixed and formatted                                    |
+| `48650123337` | `7a1483d` | success, 49/0/0     | Documentation updated                                             |
+| `48661151073` | `8d1532e` | **failure**         | `test:migration-preflight` broke on an uncontrolled `pglite` bump |
+| `48663091831` | `38acb87` | **success, 53/0/0** | All new gates green                                               |
 
 Two of the seven runs failed, and both failures were **real findings**, not flake. That is
 the pipeline working: the 404s were genuine defects that reached a live site.
