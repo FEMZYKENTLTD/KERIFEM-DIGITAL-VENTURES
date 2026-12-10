@@ -7,9 +7,100 @@ not been proven.
 **Project:** `enhvqlqsuulfjyvmqxxv` — "Kerifem Enquiries", eu-west-1, PG 17.12
 **Migrations:** `20261201000008_site_analytics_purge_hardening.sql`,
 `20261201000009_anon_privilege_hardening.sql`
-**Verification:** `npm run test:migration-preflight` (20 checks),
-`npm run test:permission-matrix` (32 checks), `npm run test:backup:scenarios`
-(11 checks) — all green in CI on this branch.
+**Verification:** `test:migration-preflight` (21 checks), `test:permission-matrix`
+(33 checks), `test:backup:scenarios` (12 checks), `test:backup:logical` (20 checks),
+`test:fixture-parity` (20/20), `test:mutation-guards` (12/12) — all green in CI.
+
+**Baseline:** `docs/qa-2026-12-06/evidence/production-baseline-2026-12-10.json`,
+captured 2026-12-10T09:44:38Z, redacted, digest
+`700898e2…` (`npm run test:inventory-digest`).
+
+**Project identity**
+
+| Field          | Value                                                         |
+| -------------- | ------------------------------------------------------------- |
+| Project ref    | `enhvqlqsuulfjyvmqxxv`                                        |
+| Name           | Kerifem Enquiries                                             |
+| Region         | eu-west-1                                                     |
+| PostgreSQL     | 17.12                                                         |
+| Roles (15)     | `postgres`, `anon`, `authenticated`, `service_role`, + others |
+| Relations (35) | 28 tables, 1 view, 6 sequences                                |
+| Ledger         | 17 applied migrations                                         |
+
+**What requires owner access.** Everything in §5. Specifically: creating the disposable
+restore project, running `pg_dump` against production, retrieving the backup encryption
+key, applying any migration, and any Storage or credential change. None of it can be
+done from this repository, and none of it has been done.
+
+**Honest status.** Repository-ready. Not production-verified. Not deployed. The
+December migrations are **unapplied in production**: `anon` still holds TRUNCATE on 15
+tables, and `purge_site_analytics` is still callable by `anon` and `authenticated` with
+`search_path=public`.
+
+---
+
+## 0. Current security inventory (as captured, before any change)
+
+Everything below is from the redacted production capture of 2026-12-10T09:44:38Z, not
+from memory. The full artifact and its digests are in
+`docs/qa-2026-12-06/evidence/production-baseline-2026-12-10.json`; `npm run
+test:inventory-digest` proves the file still hashes and that every security-bearing
+section is present. No customer rows were read: `scripts/db/production-inventory.sql`
+issues one read-only statement and selects from catalogs only.
+
+| Fact                        | Value                                         |
+| --------------------------- | --------------------------------------------- |
+| Roles                       | 15                                            |
+| Public relations            | 35 — 28 tables, 1 view, 6 sequences           |
+| Policies                    | 15                                            |
+| Triggers                    | 5                                             |
+| RLS enabled                 | 28 of 28 tables                               |
+| RLS **forced**              | **0** — the owner bypasses RLS on every table |
+| Column-level grants         | 0                                             |
+| Storage buckets / objects   | 0 / 0                                         |
+| Migration ledger entries    | 17                                            |
+| December migrations applied | **0**                                         |
+
+**Default privileges** are the root cause of most of what follows. Under both `postgres`
+and `supabase_admin`, in schema `public`:
+
+- tables → `arwdDxtm` to `postgres`, `anon`, `authenticated`, `service_role`
+- sequences → `rwU` to the same four
+- functions → `X` (EXECUTE) to the same four
+
+The consequence is that **every new public function is world-executable the moment it is
+created**, and every new table arrives with `TRUNCATE` already granted to `anon`. A
+migration that revokes from existing objects does not fix the next object; that is why
+`09` also alters default privileges.
+
+**Table privileges by role, current state:**
+
+| Role            | TRUNCATE | Notes                                                      |
+| --------------- | -------- | ---------------------------------------------------------- |
+| `anon`          | **15**   | plus SELECT on 1 view                                      |
+| `authenticated` | **15**   |                                                            |
+| `service_role`  | 16       | revoked entirely on 12 GrowthOS tables by `20261123040000` |
+
+**Sixteen relations are fully open to `anon`**: growth_campaign_attribution,
+growth_communications, growth_contacts, growth_milestones, growth_notes,
+growth_onboarding_checklist, growth_opportunities, growth_project_tasks, growth_projects,
+growth_proposal_revisions, growth_proposals, growth_prospect_tags, growth_retention_reviews,
+growth_tags, site_analytics_events, site_analytics_sessions.
+
+Two annotations matter, and they cut in opposite directions:
+
+- `growth_campaign_attribution` is a **`security_invoker=true` view**, so an `anon` grant
+  on it fails closed with 42501 rather than returning rows. Listed as open, effectively
+  not.
+- `growth_prospects` is the one table whose `authenticated` grant set is already narrowed.
+
+`service_role` is revoked on 12 GrowthOS tables — so the claim that "`service_role`
+retains broad access to GrowthOS tables" was wrong and is retracted. GrowthOS runs on
+confirmed owner sessions, not the server key.
+
+**Function `search_path`:** all 15 public functions carry a setting. 14 pin
+`search_path=""`; `purge_site_analytics` pins `search_path=public`, which is
+schema-aware and therefore redirectable. `08` changes it to `""`.
 
 ---
 
@@ -99,11 +190,19 @@ Digits in `anon` cells are the number of relations on which the role holds
 | `enquiries` SELECT                               | no          | no                  | no                   | no                  | yes                 | yes                |
 | `growth_campaign_attribution` SELECT             | yes         | yes                 | yes                  | yes                 | yes                 | yes                |
 | `growth_campaign_attribution` `security_invoker` | true        | **true**            | —                    | —                   | —                   | —                  |
-| RETENTION: `purge` callable by the job           | —           | —                   | —                    | —                   | **broken**          | **works**          |
+| RETENTION: `purge` callable by the job           | —           | —                   | —                    | —                   | yes                 | yes                |
 
-The `service_role` row is the one to watch. It could **not** execute the purge before
-the release; a migration that only revoked `anon` would have left the retention job
-broken and nobody would have noticed until analytics stopped being pruned.
+**Correction to an earlier version of this table.** It said `service_role` could _not_
+execute the purge before the release, and that `08` repaired the retention job. That was
+wrong. Production's `proacl` already grants `service_role` EXECUTE on
+`purge_site_analytics`; `08` does not change it. The claim came from the shaped fixture,
+which listed only `postgres` in the function ACL, and was a statement about the model
+rather than about production. `08` changes access for `anon` and `authenticated` only.
+
+What _does_ need watching is narrower and still real: `08` must not revoke the
+`service_role` grant while removing the client grants, because the retention job runs as
+`service_role` and nothing else calls the function. The preflight asserts the grant
+survives; a migration that revoked too broadly would break pruning silently.
 
 ## 7. Seven post-migration verification queries
 
@@ -261,23 +360,67 @@ Stop and do not proceed if any of these is true:
 
 ---
 
+## 11. Known limitations
+
+These are stated so they cannot be discovered later as surprises.
+
+1. **No production backup has been created or restored.** The backup tooling is proven
+   against PGlite, not against the hosted project, and no `pg_dump` has been run. A
+   "backup" is not a backup until it has been restored into an isolated environment; that
+   step has not happened. Everything in §1 is a requirement, not a record.
+2. **The restore drill runs against PGlite, not a real PostgreSQL server.** Several
+   behaviours cannot be reproduced there — most notably the `information_schema` role
+   filter, which PGlite's bootstrap masks. The equivalent guard is tested by mutating the
+   capture directly, and the limit is noted in the test.
+3. **The fixture is not production.** It is built from the repository's migrations plus
+   Supabase's defaults. Four differences are declared in "Fixture versus production"
+   above. The ones that matter: `enquiry_metrics` is reconstructed, not reproduced, and
+   the six functions defined by the unapplied December migrations exist only in the repo.
+4. **`auth` schema, storage object bytes, WAL and cluster roles are not captured.** The
+   logical backup is a `public`-schema backup. `auth.users` is out of scope by design
+   (credentials), which means a full disaster recovery also needs Supabase's own backup
+   or PITR — not this tool.
+5. **`09` alters default privileges for schema `public` only.** Objects created in another
+   schema, or by a role whose default privileges were set separately, are not covered.
+6. **The migration ledger does not match the repository.** Nine migrations exist only in
+   production, nine only in the repo, and nine share a name with a different version.
+   `db push` must not be the release mechanism; the two security migrations are applied by
+   hand. Reconciling the ledger is a separate workstream and is not part of this release.
+7. **Seven of the eight non-transactional migrations require manual repair if they fail
+   partway.** Their forward-only guards are specified in `deliverables/20` but are not
+   applied. This release does not touch them.
+8. **Forced RLS is zero.** The owner — which is the account the application actually uses
+   — bypasses RLS on every table. The policies are real for `anon` and `authenticated`
+   only. This is a modelled risk, not a defect, but it means the RLS assertions do not
+   constrain the owner's own path.
+9. **"`authenticated` but not owner" is a constructed context.** Production has one owner
+   account. The denial assertions describe a leaked-session scenario, not a path the
+   system exercises today.
+10. **The website QA is repository-level.** 24 routes, 32 pages audited, accessibility and
+    performance gates pass against a local production build. Nothing here proves the
+    deployed site behaves identically, and no claim is made that it does.
+
+---
+
 ## What has been proven, and where
 
-| Claim                                                    | Evidence                                                        | Status                      |
-| -------------------------------------------------------- | --------------------------------------------------------------- | --------------------------- |
-| `08` applies alone                                       | `test:migration-preflight`                                      | proven                      |
-| `09` applies without `08`                                | `test:migration-preflight`                                      | proven                      |
-| Both re-runnable; re-run changes nothing                 | `test:migration-preflight`                                      | proven                      |
-| The pre-fix state reproduces the live vulnerability      | `test:migration-preflight`                                      | proven                      |
-| `anon` loses all destructive privilege                   | `test:migration-preflight`                                      | proven on a shaped database |
-| `service_role` gains the ability to purge                | `test:migration-preflight`                                      | proven on a shaped database |
-| The permission model holds across 10 workflows × 4 roles | `test:permission-matrix`                                        | proven on a shaped database |
-| A restore reproduces the schema and data                 | `test:backup:logical`, `test:backup:scenarios`                  | proven in-process           |
-| A restore reproduces **privileges and ownership**        | `test:backup:logical` (20 checks), `test:backup:scenarios` (12) | proven in-process           |
-| The restore verifier cannot pass on an empty capture     | `test:mutation-guards` (10/10)                                  | proven by mutation          |
-| The fixture matches the recorded production inventory    | `test:fixture-parity` (20/20)                                   | proven on a shaped database |
-| A restore into a real disposable **project**             | —                                                               | **NOT DONE**                |
-| The migrations behave this way on **production**         | —                                                               | **NOT DONE**                |
+| Claim                                                          | Evidence                                                        | Status                      |
+| -------------------------------------------------------------- | --------------------------------------------------------------- | --------------------------- |
+| `08` applies alone                                             | `test:migration-preflight`                                      | proven                      |
+| `09` applies without `08`                                      | `test:migration-preflight`                                      | proven                      |
+| Both re-runnable; re-run changes nothing                       | `test:migration-preflight`                                      | proven                      |
+| The pre-fix state reproduces the live vulnerability            | `test:migration-preflight`                                      | proven                      |
+| `anon` loses all destructive privilege                         | `test:migration-preflight`                                      | proven on a shaped database |
+| `anon`/`authenticated` lose the purge; `service_role` keeps it | `test:migration-preflight`                                      | proven on a shaped database |
+| The permission model holds across 10 workflows × 4 roles       | `test:permission-matrix` (33/33)                                | proven on a shaped database |
+| A restore reproduces the schema and data                       | `test:backup:logical`, `test:backup:scenarios`                  | proven in-process           |
+| A restore reproduces **privileges and ownership**              | `test:backup:logical` (20 checks), `test:backup:scenarios` (12) | proven in-process           |
+| The restore verifier cannot pass on an empty capture           | `test:mutation-guards` (12/12)                                  | proven by mutation          |
+| The fixture matches the recorded production inventory          | `test:fixture-parity` (20/20)                                   | proven on a shaped database |
+| The access-control assertions can actually fail                | `test:mutation-guards` — RLS-widening mutant                    | proven by mutation          |
+| The baseline inventory still hashes and is complete            | `test:inventory-digest`                                         | proven in CI                |
+| A restore into a real disposable **project**                   | —                                                               | **NOT DONE**                |
+| The migrations behave this way on **production**               | —                                                               | **NOT DONE**                |
 
 Everything above was measured against a database built from this repository's
 migrations plus Supabase's default privileges. It is a faithful model of the
