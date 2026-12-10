@@ -253,6 +253,9 @@ check(
   after.purgeAuthExec === false,
   `authenticated execute=${after.purgeAuthExec}`,
 );
+// Note: this asserts the SHAPED database's behaviour, not production's. Production's
+// proacl already grants service_role EXECUTE, so the migration does not add it there.
+// The check still earns its place: it fails if a future edit over-revokes service_role.
 check(
   'after: service_role can still execute purge_site_analytics',
   after.purgeServiceExec === true,

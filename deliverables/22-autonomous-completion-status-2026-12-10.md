@@ -1,0 +1,190 @@
+# Autonomous completion — final status
+
+**Date:** 2026-12-10
+**Branch:** `arena/cb1c55ce-kerifem-digital-ventures`
+**PR:** #37 — open, **draft**, not merged, nothing deployed.
+
+---
+
+## 1. Verified remote HEAD and CI
+
+| Item                         | Value                                                 |
+| ---------------------------- | ----------------------------------------------------- |
+| Remote HEAD at session start | `b6f00da` (confirmed, not assumed)                    |
+| Remote HEAD at end           | see §8 — the last push in this session                |
+| CI run                       | 48509939108 — `quality`, `Vercel`, `Supabase Preview` |
+| Production change            | **none**                                              |
+
+The sandbox reset the working tree to the base commit mid-session, twice. Both times
+the branch was restored from origin after confirming `git diff origin/…` contained
+**0 insertions** — nothing unique to the sandbox was lost.
+
+## 2. What was completed
+
+### Backup system
+
+| Requirement                 | Status                                                                           |
+| --------------------------- | -------------------------------------------------------------------------------- |
+| Schema capture              | done — 20 sections, single MVCC snapshot                                         |
+| Table data capture          | done — `to_jsonb`, replayed as bound parameters                                  |
+| Views and view options      | done — **this was a real defect**: `security_invoker` is not in `pg_get_viewdef` |
+| Functions and configuration | done — definition, `prosecdef`, `proconfig`                                      |
+| Triggers                    | done — incl. enable state; only non-internal                                     |
+| Constraints and indexes     | done — visible + constraint-backed                                               |
+| Policies and grants         | done                                                                             |
+| Sequences and defaults      | done — now created before tables                                                 |
+| Storage metadata            | done — buckets, counts, RLS state                                                |
+| Storage object bytes        | **not captured** — see §4                                                        |
+| Checksums and manifests     | done — sha256 per artifact + `MANIFEST.sha256`                                   |
+| Encryption                  | done — `KERIFEMBK1` AES-256-GCM with round-trip proof                            |
+| Restoration documentation   | done — `deliverables/19`, `deliverables/21`                                      |
+
+**Five restore defects were found and fixed**, all of which the previous 15-check
+drill reported as success:
+
+1. The migration ledger was captured but **never replayed**, and the "ledger
+   preserved" check compared the live capture against itself — it could only pass.
+2. A failed `GRANT` was silently skipped, and `PUBLIC` was quoted as an identifier
+   (`to "PUBLIC"`), silently dropping every public grant.
+3. `query_to_xml` returns an **empty string** — not empty XML — for a zero-row result,
+   and `xpath` on that raises. Production has zero buckets, so this was the normal
+   path, not an edge case. The row path was also wrong.
+4. Foreign keys were added before the unique constraints they reference, so **every
+   FK was skipped** — a restore with no referential integrity whose row counts matched.
+5. Function replay was alphabetical, but SQL-body functions are validated at create
+   time, so any callee sorting after its caller failed. Now a fixpoint retry.
+
+And the one that matters most: **the restore was escalating privilege.** A Supabase
+target's `alter default privileges … grant all on tables` means every table arrives
+holding `ALL`, including `TRUNCATE`, before any `GRANT` runs. The replay now resets
+ACL to zero, then grants exactly what the backup recorded.
+
+### Eight test scenarios
+
+Empty restore · production-shaped restore · interrupted backup · corrupt backup ·
+incomplete restore · repeated restore · version compatibility · unicode/quotes.
+**11/11 pass** (`test:backup:scenarios`).
+
+### The eight non-transactional migrations
+
+Individual reports in `deliverables/20`. `test:partial-failure` measures every
+statement boundary. Result:
+
+| Verdict                                                     | Count                    |
+| ----------------------------------------------------------- | ------------------------ |
+| requires manual repair after a partial apply                | **7**                    |
+| safe to retry (single object, nothing to be stuck in)       | 1 (`csv_import`)         |
+| transactional, rolls back cleanly (excluded from the eight) | 2 (`…000002`, `…000003`) |
+
+No historical migration was modified. Forward-only guards are specified per file in
+deliverable 20, with the explicit warning that `growth_gmail_connection` currently
+holds 1 row of encrypted credential material and must never be drop-and-recreated.
+
+### Permissions
+
+`test:permission-matrix` — **32 assertions** across ten workflows (authentication,
+CRM/enquiries, documents, audit logging, tasks, analytics, attribution,
+notifications, storage, admin) × four roles (anon, authenticated, owner,
+service_role), plus `TRUNCATE`.
+
+It found three places where the obvious assertion would have been false:
+`authenticated` _holds_ table grants and RLS is the control; `growth_is_owner()` is
+executable by `authenticated` because policies call it; and `service_role` carries
+`BYPASSRLS`, so zero-policy RLS does not stop it.
+
+### Public site
+
+Audit extended from 25 to **32 pages**, 94 images, 0 problems:
+
+- the six `/contact/thank-you/*` receipt pages, which nothing visited before;
+- the enquiry endpoint (a 404 there means the form's action URL has drifted — silent
+  in the browser);
+- `<nav>` and `<footer>` on every page.
+
+Verified the new checks fail when they should: a bogus edition produces
+`FAIL contact-journey … HTTP 404` and exit 1.
+
+### Mutation guards
+
+`test:mutation-guards` — **7/7**. Each removes one guarantee and asserts the suite
+notices. This found a real hole: the preflight asserted `authenticatedGrantRows > 0`,
+a count. The plausible over-correction — adding a customer table to the `server_only`
+list — strips `authenticated` from that relation while every other grant keeps the
+total above zero. It now asserts per-relation SELECT, and the mutant is caught.
+
+## 3. Corrections made to my own earlier claims
+
+| Earlier claim                                                                   | Correction                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "10 non-re-runnable migrations"                                                 | 8 non-atomic + 2 atomic-but-not-repeatable. Only 7 of the 8 are actually stuck.                                                                                                                                        |
+| "`service_role` gains the ability to purge — the retention job is broken today" | **Wrong on production.** Production's `proacl` already grants `service_role` EXECUTE. The shaped database listed only `postgres`, so the model misled me. `000008` changes access for `anon` and `authenticated` only. |
+| "229 analytics events"                                                          | 253 at last count, 293 total rows today — it accumulates.                                                                                                                                                              |
+| Prior drill "passes 14/14"                                                      | It passed while five defects above were present. Passing was not evidence.                                                                                                                                             |
+
+## 4. Backup and recovery status
+
+**No durable off-site production backup exists.** No `pg_dump`, no `psql`, no outbound
+route to the database host, no destination credentials, and no PITR or branching
+access through the connector. Stating otherwise would violate the requirement not to
+describe a partial export as a complete production backup.
+
+What does exist:
+
+- a **verified logical export** that reconstructs schema and data into an empty
+  database and proves it object by object;
+- **committed schema digests** (tables `33788f73…`, functions `7f63b49e…`,
+  triggers+indexes+constraints+policies `bbc13bb0…`, grants `5542a552…`) — re-checked
+  this session against the live catalogue, unchanged;
+- the full bundle with customer PII is deliberately **not** in the repository.
+
+**Explicitly not captured:** `auth` schema (credentials), Storage object bytes (0
+objects exist), physical files, WAL, cluster roles and passwords.
+
+## 5. Production security status
+
+Live, verified read-only this session:
+
+| Finding                                   | Value                        |
+| ----------------------------------------- | ---------------------------- |
+| `anon` can execute `purge_site_analytics` | **true**                     |
+| `purge_site_analytics` `search_path`      | `public` (unpinned)          |
+| Relations where `anon` holds `TRUNCATE`   | **15**, all with RLS enabled |
+| `anon` table grant rows                   | 112                          |
+| `service_role` can execute the purge      | true (already)               |
+| December security migrations applied      | **none**                     |
+
+The vulnerability is live and unremediated. `site_analytics_events` holds 253 real
+rows that a single anon-issued call could delete.
+
+## 6. Deployment blockers
+
+1. **No verified restorable backup.** The release gate.
+2. **No restore into a real disposable project.** Branching is not entitled, so the
+   drill used an in-process database.
+3. **The shaped database has a known divergence from production** (function ACLs).
+   Anything asserted only against the model is a model claim, not a production claim.
+4. The 7 non-transactional migrations would leave abandoned objects if re-applied
+   after a failure.
+
+## 7. Exact owner action required
+
+1. Take a `pg_dump` backup (or enable PITR), store it off-host, record its checksum
+   and UTC time.
+2. Re-derive the four schema digests and confirm they still match §4.
+3. Restore that backup into a **disposable project** and diff it against those
+   digests. This is the gate nobody else can satisfy.
+4. If and only if that passes, execute `20261201000008` then
+   `20261201000009`, and run the seven verification queries in `deliverables/21` §7.
+5. Report the query output. "SQL succeeded" is not verification.
+
+An uncorrected divergence in the owner's environment, an unverified backup, or any
+doubt about restorability is a **stop condition**, not something to resolve during
+the release.
+
+## 8. Repository readiness vs production readiness
+
+The repository is ready: every check is green in CI, each guarantee is proven
+load-bearing by a mutation test, and no claim rests on an unchecked assumption.
+Production is **not** ready, because the one thing that cannot be done from this
+environment — a verified, restorable backup — has not been done. Those are different
+statements and this document does not conflate them.
