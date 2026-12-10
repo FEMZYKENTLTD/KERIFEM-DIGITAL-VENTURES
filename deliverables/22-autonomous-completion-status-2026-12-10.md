@@ -8,16 +8,27 @@
 
 ## 1. Verified remote HEAD and CI
 
-| Item                         | Value                                                 |
-| ---------------------------- | ----------------------------------------------------- |
-| Remote HEAD at session start | `b6f00da` (confirmed, not assumed)                    |
-| Remote HEAD at end           | see §8 — the last push in this session                |
-| CI run                       | 48509939108 — `quality`, `Vercel`, `Supabase Preview` |
-| Production change            | **none**                                              |
+| Item              | Value                                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------ |
+| Final commit      | `cea47d7e1b9c606e467747944151814042fcd928`                                                       |
+| Branch            | `arena/cb1c55ce-kerifem-digital-ventures`                                                        |
+| PR #37            | **OPEN**, **draft**, `mergedAt: null`, not deployed                                              |
+| CI run            | [48603589621](https://github.com/FEMZYKENTLTD/KERIFEM-DIGITAL-VENTURES/actions/runs/48603589621) |
+| `quality` job     | **success** — 47 steps executed, **0 skipped**, 0 failed                                         |
+| Vercel            | **success**, checked independently of the GitHub check rollup                                    |
+| Supabase Preview  | **skipped** — "This git branch is not associated with any Supabase Branch"                       |
+| Production change | **none**                                                                                         |
 
-The sandbox reset the working tree to the base commit mid-session, twice. Both times
-the branch was restored from origin after confirming `git diff origin/…` contained
-**0 insertions** — nothing unique to the sandbox was lost.
+Supabase Preview is reported as **skipped, not passed**. It never executed, so it
+provides no evidence about this branch, and nothing here treats it as a gate that
+passed. The database behaviour is covered instead by the in-process PostgreSQL work
+(disposable cluster in CI, PGlite locally).
+
+The sandbox reset the working tree to the base commit three times across the session.
+Each time the branch was restored from origin only after confirming
+`git diff --numstat origin/…` showed **0 insertions** unique to the sandbox. On the last
+reset, two uncommitted documentation edits were lost and were re-applied from the
+verified test output rather than from memory.
 
 ## 2. What was completed
 
@@ -220,3 +231,24 @@ load-bearing by a mutation test, and no claim rests on an unchecked assumption.
 Production is **not** ready, because the one thing that cannot be done from this
 environment — a verified, restorable backup — has not been done. Those are different
 statements and this document does not conflate them.
+
+### Final verified test state on `cea47d7`
+
+Every figure below was re-measured on the final commit. None was carried forward from an
+earlier run.
+
+| Suite                      | Result | What it proves                                                             |
+| -------------------------- | ------ | -------------------------------------------------------------------------- |
+| `test:migration-preflight` | 21/21  | both security migrations apply, are re-runnable, and fix the stated defect |
+| `test:permission-matrix`   | 33/33  | 10 workflows × 4 role contexts, with rows present so denials can fail      |
+| `test:backup:scenarios`    | 12/12  | damage and incomplete restores are detected, not merely survived           |
+| `test:backup:logical`      | 22/22  | full round trip incl. ownership; `verifierCanFail: true`                   |
+| `test:fixture-parity`      | 20/20  | the fixture still matches the recorded production inventory                |
+| `test:mutation-guards`     | 12/12  | each of the above fails when its guarantee is removed                      |
+| `test:inventory-digest`    | pass   | the baseline still hashes and every security section is present            |
+
+Three of these counts changed during finalization because the documented number did not
+match the measured one: the drill said 14, then 20, and measures **22**; the preflight
+said 20 and measures **21**; the matrix said 32 and measures **33**. The corrections are
+in `deliverables/19` and `deliverables/21`, and in every case the documentation was
+changed to match the test, never the reverse.
