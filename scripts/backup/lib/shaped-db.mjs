@@ -223,15 +223,33 @@ export async function productionShaped({ applySecurity = false } = {}) {
       failures.push(`${file}: ${err.message.split('\n')[0]}`);
     }
   }
+  const ownershipErrors = [];
   // Transfer everything the migrations created to postgres, matching production.
   // web_user also owns objects outside public (and can appear inside the schema the
   // migrations build), so its ACLs are cleared everywhere it lingers rather than only
   // where this fixture happens to look. Left in place they are a grantee that exists
   // on no Supabase project, which makes every privilege comparison unreliable.
+  // `reassign owned by web_user to postgres` aborts entirely when web_user owns any
+  // object the database system requires (it owns some bootstrap relations), leaving
+  // every public object still owned by web_user. The public relations are therefore
+  // transferred explicitly, which is what this fixture actually depends on; the blanket
+  // reassign then runs as a best-effort sweep for anything outside public.
+  for (const r of (
+    await db.query(
+      "select c.relname, c.relkind from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and pg_get_userbyid(c.relowner)='web_user' and c.relkind in ('r','v','S')",
+    )
+  ).rows) {
+    const keyword = r.relkind === 'S' ? 'sequence' : 'table';
+    try {
+      await db.exec(`alter ${keyword} public.${ident(r.relname)} owner to postgres;`);
+    } catch (err) {
+      ownershipErrors.push(`public.${r.relname}: ${err.message.split('\n')[0]}`);
+    }
+  }
   try {
     await db.exec('reassign owned by web_user to postgres;');
   } catch {
-    /* nothing owned when it is already reassigned */
+    /* best-effort sweep; the explicit transfer above is what the fixture relies on */
   }
   const strayWebUser = (
     await db.query(`select count(*)::int n from pg_class where relacl::text like '%web_user%'`)
@@ -268,8 +286,11 @@ export async function productionShaped({ applySecurity = false } = {}) {
           : `alter function ${o.n} owner to postgres`;
       try {
         await db.exec(`${stmt};`);
-      } catch {
-        /* sequences/view variants reported by the ownership check, not here */
+      } catch (err) {
+        // Recorded rather than discarded. The post-condition below is the authority on
+        // whether ownership is correct, but naming the object that resisted makes the
+        // failure diagnosable instead of a bare "wrong owner" summary.
+        ownershipErrors.push(`${o.n}: ${err.message.split('\n')[0]}`);
       }
     }
   }
@@ -286,6 +307,46 @@ export async function productionShaped({ applySecurity = false } = {}) {
       // reported through the ordinary assertion path
     }
   }
+  // --- post-conditions --------------------------------------------------------
+  // The per-object owners above are best-effort: some statements are skipped because a
+  // view or sequence form differs. Skipping is only safe if something afterwards checks
+  // the result, so ownership is verified rather than assumed. Without this, a total
+  // failure of the ownership transfer (every object still owned by web_user) reported
+  // zero failures, and every downstream privilege comparison silently measured the
+  // wrong role.
+  const notOwnedByPostgres = (
+    await db.query(`
+      select count(*)::int n from (
+        select pg_get_userbyid(c.relowner) o from pg_class c
+          join pg_namespace ns on ns.oid = c.relnamespace
+         where ns.nspname = 'public' and c.relkind in ('r','v','S')
+        union all
+        select pg_get_userbyid(p.proowner) o from pg_proc p
+          join pg_namespace ns on ns.oid = p.pronamespace
+         where ns.nspname = 'public'
+      ) x
+      where x.o <> 'postgres'
+    `)
+  ).rows[0].n;
+  if (notOwnedByPostgres > 0) {
+    failures.push(
+      `${notOwnedByPostgres} public object(s) are not owned by postgres` +
+        (ownershipErrors.length ? ` (${ownershipErrors.slice(0, 3).join('; ')})` : ''),
+    );
+  }
+
+  // The stray web_user ACL sweep above is also best-effort. Verify it worked, because a
+  // surviving web_user grant makes a role that should be inert look privileged.
+  const remainingStray = (
+    await db.query(
+      `select count(*)::int n from pg_class c join pg_namespace n on n.oid=c.relnamespace
+        where n.nspname='public' and c.relacl::text like '%web_user%'`,
+    )
+  ).rows[0].n;
+  if (remainingStray > 0) {
+    failures.push(`${remainingStray} relation(s) still carry a web_user ACL after the sweep`);
+  }
+
   return { db, failures };
 }
 

@@ -292,6 +292,35 @@ test('fixture parity FAILS when the fixture diverges from production', () => {
   assert.match(out, /service_role|bypass/, `expected a role failure: ${out.slice(-400)}`);
 });
 
+test('the fixture FAILS if ownership transfer does not take effect', () => {
+  // Ownership is the premise every privilege comparison rests on. The transfer is
+  // best-effort in three places (explicit public transfer, blanket reassign, per-object
+  // loop) and all three can no-op. Without a post-condition, a total failure left every
+  // object owned by the bootstrap role and reported ZERO failures -- so every downstream
+  // privilege assertion was measuring the wrong role.
+  const { code, out } = withMutatedFile(
+    'scripts/backup/lib/shaped-db.mjs',
+    (s) =>
+      s
+        .replace(
+          /await db\.exec\(`alter \$\{keyword\} public\.\$\{ident\(r\.relname\)\} owner to postgres;`\);/,
+          'await db.exec(`select 1`);',
+        )
+        .replace(/\? `alter table \$\{o\.n\} owner to postgres`/, '? `select 1`')
+        .replace(
+          "await db.exec('reassign owned by web_user to postgres;');",
+          "await db.exec('select 1;');",
+        ),
+    () => run('scripts/db/fixture-parity.mjs'),
+  );
+  assert.equal(code, 1, 'a silent ownership-transfer failure must fail fixture parity');
+  assert.match(
+    out,
+    /not owned by postgres|web_user ACL/,
+    `expected an ownership post-condition failure: ${out.slice(-400)}`,
+  );
+});
+
 const failed = results.filter((r) => !r.ok);
 console.log(
   JSON.stringify(
