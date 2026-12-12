@@ -179,6 +179,104 @@ await test('after: default privileges no longer grant new tables to anon', async
   );
 });
 
+// ---------------------------------------------------------------------------------------
+// Added 2026-12-12 after re-reading migration 08's body rather than its header.
+//
+// 08 does not only change settings: it REPLACES the function and introduces a new
+// precondition (older_than >= 30 days) plus an auth.uid() refusal. A behaviour change that
+// arrives inside a "hardening" migration is exactly the kind of thing that breaks an
+// operator script months later, so it is asserted from both directions.
+// ---------------------------------------------------------------------------------------
+
+await test('after: a retention window under 30 days is refused, not silently honoured', async () => {
+  // Migration 08 added this floor. Before it, purge_site_analytics('1 day') would delete a
+  // year of analytics on request. The guard must raise rather than prune.
+  const db = await buildTo();
+  let raised = null;
+  try {
+    await db.exec(`select public.purge_site_analytics(interval '1 day');`);
+  } catch (err) {
+    raised = err.message;
+  }
+  await db.close();
+  assert.ok(raised, 'a sub-30-day retention window must raise, not prune');
+  assert.match(
+    raised,
+    /retention window must be at least 30 days/,
+    `expected the retention floor guard, got: ${raised}`,
+  );
+});
+
+await test('after: the documented 13-month call still succeeds', async () => {
+  // The counterpart to the floor test: the guard must not have broken the call that
+  // docs/analytics.md actually documents.
+  const db = await buildTo();
+  let error = null;
+  try {
+    await db.exec(`select public.purge_site_analytics(interval '13 months');`);
+  } catch (err) {
+    error = err.message;
+  }
+  await db.close();
+  assert.equal(error, null, `the documented '13 months' invocation must still work, got: ${error}`);
+});
+
+await test('after: customer enquiries remain unreachable by BOTH client roles', async () => {
+  // The finding is about availability/integrity on GrowthOS tables, NOT confidentiality of
+  // enquiries. Asserting the negative keeps the severity claim honest in both directions:
+  // anon cannot truncate, but no client role could read customer data before or after.
+  const db = await buildTo();
+  const [r] = await rows(
+    db,
+    `select has_table_privilege('anon','public.enquiries','SELECT') as anon,
+            has_table_privilege('authenticated','public.enquiries','SELECT') as auth,
+            has_table_privilege('anon','public.enquiries','TRUNCATE') as anon_trunc`,
+  );
+  await db.close();
+  assert.equal(r.anon, false, 'anon must not read enquiries');
+  assert.equal(r.auth, false, 'authenticated must not read enquiries directly');
+  assert.equal(r.anon_trunc, false, 'anon must not truncate enquiries');
+});
+
+await test('migration 09 is safe to apply twice', async () => {
+  // Forward-only does not mean un-runnable. If a partial release replays it, it must not
+  // fail and must not leave anything open.
+  const db = await buildTo('20261201000009_anon_privilege_hardening.sql');
+  await db.exec(
+    readFileSync(path.join(MIGRATIONS, '20261201000009_anon_privilege_hardening.sql'), 'utf8'),
+  );
+  const [r] = await rows(
+    db,
+    `select count(*)::int n from pg_class c join pg_namespace n on n.oid=c.relnamespace
+      where n.nspname='public' and c.relkind in ('r','v')
+        and (has_table_privilege('anon', c.oid, 'TRUNCATE') or has_table_privilege('anon', c.oid, 'DELETE'))`,
+  );
+  await db.close();
+  assert.equal(r.n, 0, `${r.n} relation(s) still open after replaying migration 09`);
+});
+
+await test('migration 10 guards every ALTER on the role existing (structural)', async () => {
+  // Labelled structural because it inspects the SQL rather than running it on a cluster
+  // without Supabase role names (the harness cannot build one). An unguarded ALTER would
+  // abort the whole migration on any environment lacking anon/authenticated/service_role.
+  const sql = readFileSync(
+    path.join(MIGRATIONS, '20261201000010_default_privilege_hardening.sql'),
+    'utf8',
+  );
+  const open = sql.indexOf('do $$');
+  const body = sql.slice(open, sql.indexOf('\n$$;', open));
+  const matches = [...body.matchAll(/execute\s+'alter default privileges/gi)];
+  assert.ok(matches.length >= 5, `expected several guarded ALTERs, found ${matches.length}`);
+  for (const m of matches) {
+    const before = body.slice(0, m.index).trimEnd();
+    assert.match(
+      before,
+      /\bif\s+has_[a-z_]+(?:\s+and\s+has_[a-z_]+)*\s+then$/i,
+      `ALTER is not directly guarded by a role-existence check: ${before.split('\n').pop()}`,
+    );
+  }
+});
+
 const failed = results.filter((r) => !r.ok);
 console.log(
   JSON.stringify(
