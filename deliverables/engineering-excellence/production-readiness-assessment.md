@@ -106,8 +106,16 @@ is as misleading as one that only lists successes:
 - **Access control is real and tested.** Not "there is an auth file" — every admin route was
   requested and observed redirecting, the data loaders refuse, and the database grants were
   asserted per role across four roles.
-- **The database is deterministic.** 22 migrations from zero produce exactly 34 tables and
-  79 indexes, repeatedly, in-process.
+- **The database is deterministic _given the fixture_.** 22 migrations from zero produce
+  exactly 34 tables and 79 indexes, repeatedly, in-process. Two caveats, both material and
+  both verified 2026-12-12. First, the fixtures are not the migrations: `enquiries` has no
+  migration at all, so both fixtures hand-write it, and one of the two copies had already
+  drifted (`id bigserial` vs production's `uuid`, a `status` column production lacks, no
+  `notification` column) — now detected by `test:base-schema-parity`. Second, the count
+  disagrees with production: **34 from zero, 28 live**, because the December migrations are
+  unapplied and `growth_documents` does not exist in production. "Deterministic from zero"
+  is a fact about the fixture. It is not evidence that the migrations reproduce production,
+  and G-24/G-25 record the difference.
 - **The tests can fail.** 13 mutation guards prove it. This is rarer than it should be, and
   it is the difference between a suite and a ritual.
 - **The queries are parameterised, the secrets are server-only, the config fails closed.**
