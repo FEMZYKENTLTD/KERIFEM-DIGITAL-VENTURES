@@ -48,7 +48,17 @@ const BASE_SCHEMA = `
   ${enquiriesFullSql()}
 `;
 
-const BOOTSTRAP = `
+/**
+ * The cluster floor a restore target must already have: the Supabase schemas, the three
+ * client roles, and an `auth.users` table referenced by foreign keys and RLS helpers.
+ *
+ * Exported because it is not a test fixture detail — it is a DR PRECONDITION. `restore.mjs`
+ * runs `pg_restore --schema=public --no-owner` and assumes the target is a real Supabase
+ * project that already owns these schemas and roles. A restore into a bare Postgres cluster
+ * does not fail loudly: the replayer records each unappliable statement and continues, so you
+ * get a half-empty database with a long list of skips. See 09-backup-dr-evidence.md.
+ */
+export const CLUSTER_FLOOR = `
   create schema if not exists auth;
   create schema if not exists storage;
   create schema if not exists supabase_migrations;
@@ -182,6 +192,8 @@ const SECURITY_MIGRATIONS = [
 export async function shapedScaffold({ includeBaseSchema = true } = {}) {
   const { PGlite } = require('@electric-sql/pglite');
   const db = new PGlite();
+  // CLUSTER_FLOOR is the Supabase-shaped scaffolding; BASE_SCHEMA is appended by the default.
+  const BOOTSTRAP = CLUSTER_FLOOR;
   await db.exec(includeBaseSchema ? BOOTSTRAP : BOOTSTRAP.replace(BASE_SCHEMA, ''));
   return db;
 }
