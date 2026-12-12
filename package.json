@@ -52,6 +52,7 @@
     "test:production-fidelity": "node scripts/db/production-fidelity.test.mjs",
     "test:qualify": "tsx scripts/qualify-check.ts",
     "test:rerun-audit": "node scripts/db/probe-rerun.mjs",
+    "test:schema-inventory": "node scripts/db/schema-inventory.test.mjs",
     "test:security-remediation": "node scripts/db/security-remediation.test.mjs",
     "test:site": "node scripts/site/audit.cjs",
     "test:smoke": "node scripts/smoke.mjs",

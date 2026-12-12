@@ -78,6 +78,10 @@ jobs:
       # because it includes a migration production has never received.
       - name: Production fidelity and migration ordering
         run: npm run test:production-fidelity
+      # Inventories every schema object and flags ones the migration chain does not
+      # establish. A ratchet: it fails if the count of outside-chain objects rises.
+      - name: Schema source inventory (nothing outside the migration chain)
+        run: npm run test:schema-inventory
       # Asserts the hardening migrations actually change grant state as documented, and
       # that a NEW table is not born world-destructive. The default-privilege check is
       # the one that prevents the next recurrence rather than the current one.
