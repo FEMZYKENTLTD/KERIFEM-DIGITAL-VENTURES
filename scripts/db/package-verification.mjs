@@ -258,14 +258,17 @@ const { UNAPPLIED_MIGRATIONS, APPLIED_REPO_MIGRATIONS, measure } = await import(
   './production-fidelity.test.mjs'
 );
 
-await check('inventory: repo has 22 migrations, split 12 applied / 10 unapplied', () => {
+await check('inventory: repo has 23 migrations, split 12 applied / 11 unapplied', () => {
+  // 23, not 22: `20261121000000_enquiries_baseline` was added on 2026-12-12, giving
+  // `public.enquiries` a migration for the first time. It sorts before every other file and
+  // has no ledger entry in production, so it counts as unapplied.
   const total = readdirSync(path.join(repoRoot, 'supabase/migrations')).filter((f) =>
     f.endsWith('.sql'),
   ).length;
-  if (total !== 22) throw new Error(`expected 22 migration files, found ${total}`);
-  if (APPLIED_REPO_MIGRATIONS.length + UNAPPLIED_MIGRATIONS.length !== 22) {
+  if (total !== 23) throw new Error(`expected 23 migration files, found ${total}`);
+  if (APPLIED_REPO_MIGRATIONS.length + UNAPPLIED_MIGRATIONS.length !== 23) {
     throw new Error(
-      `applied(${APPLIED_REPO_MIGRATIONS.length}) + unapplied(${UNAPPLIED_MIGRATIONS.length}) must be 22`,
+      `applied(${APPLIED_REPO_MIGRATIONS.length}) + unapplied(${UNAPPLIED_MIGRATIONS.length}) must be 23`,
     );
   }
 });

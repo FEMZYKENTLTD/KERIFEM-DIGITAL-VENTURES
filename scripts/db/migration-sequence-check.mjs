@@ -26,6 +26,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { enquiriesFullSql } from './base-schema.mjs';
 
 const require = createRequire(import.meta.url);
 import path from 'node:path';
@@ -88,27 +89,12 @@ const bootstrap = ({ supabaseDefaultPrivileges }) => `
       : ''
   }
 
-  -- Mirrors production exactly (verified read-only 2026-12-12) and matches
-  -- supabase/enquiries.sql. It previously declared id as bigserial, a status column that
-  -- production does not have, and notification_detail as text where production uses
-  -- jsonb -- and omitted notification entirely. None of that broke the migration replay,
-  -- because the only columns this fixture's dependent migrations touch are
-  -- payload/created_at/deleted_at, via the attribution view. It was still wrong: a fixture
-  -- that does not match production cannot prove anything about production, and a future
-  -- migration using notification, or comparing notification_detail, would have failed
-  -- against the fixture for a reason that does not exist in reality.
-  -- scripts/db/base-schema-parity.test.mjs now keeps this copy honest.
-  create table public.enquiries (
-    id uuid primary key default gen_random_uuid(),
-    created_at timestamptz not null default now(),
-    payload jsonb not null,
-    notification text not null default 'pending',
-    notification_detail jsonb not null default '{}'::jsonb,
-    notification_message_id text,
-    workflow_status text not null default 'pending',
-    deleted_at timestamptz
-  );
-  alter table public.enquiries enable row level security;
+  -- The production base schema now lives in the migration chain
+  -- (supabase/migrations/20261121000000_enquiries_baseline.sql) and is read from there, so
+  -- this fixture cannot drift from it. It is still *stubbed before* the chain runs, because
+  -- this harness measures "apply every migration to a database that already looks like
+  -- production" — which is the situation the unapplied migrations will actually meet.
+  ${enquiriesFullSql()}
 `;
 
 const fresh = async (shape = { supabaseDefaultPrivileges: false }) => {

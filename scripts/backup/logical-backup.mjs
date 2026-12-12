@@ -108,13 +108,17 @@ async function selfTest(log) {
   // security_invoker, rows, and grants to the three Supabase roles.
   const source = await disposableDatabase();
   await source.exec(`
-    create table if not exists public.enquiries (
+    -- Deliberately NOT named "enquiries". This is a backup round-trip fixture: it needs a
+    -- table with a jsonb column, RLS and a trigger, and it does not need to be, or claim to
+    -- be, the production schema. Naming it after the real table made it a fourth definition
+    -- of that table that no one was comparing against the others.
+    create table if not exists public.backup_fixture_rows (
       id uuid primary key default gen_random_uuid(),
       payload jsonb not null default '{}'::jsonb,
       created_at timestamptz not null default now(),
       deleted_at timestamptz
     );
-    alter table public.enquiries enable row level security;
+    alter table public.backup_fixture_rows enable row level security;
     create table if not exists public.audit (id bigserial primary key, note text);
     alter table public.audit enable row level security;
     create policy audit_owner_read on public.audit for select to authenticated using (true);
@@ -122,7 +126,7 @@ async function selfTest(log) {
       security definer set search_path = '' as $$ begin return new; end $$;
     create trigger audit_touch before insert on public.audit for each row execute function public.touch();
     create view public.audit_count with (security_invoker = true) as select count(*) as n from public.audit;
-    grant select, insert, update on public.enquiries to authenticated;
+    grant select, insert, update on public.backup_fixture_rows to authenticated;
     grant select on public.audit to authenticated;
     insert into public.audit (note) values ('one'), ('two'), ('quote '' and ; semicolon');
   `);

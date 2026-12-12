@@ -64,6 +64,11 @@ export const APPLIED_REPO_MIGRATIONS = [
 
 /** The ten migrations production has NOT applied, in dependency order. */
 export const UNAPPLIED_MIGRATIONS = [
+  // The enquiries baseline. Production already HAS these objects (they were created through
+  // ledger entries that have no repository migration), so the ledger has no entry for this
+  // version. It is unapplied in the ledger sense, and harmless to apply: every statement in
+  // it is `if not exists` / conditional.
+  '20261121000000_enquiries_baseline',
   '20261201000001_attribution_view_service_role',
   '20261201000002_task_assignment_notifications',
   '20261201000003_document_management',

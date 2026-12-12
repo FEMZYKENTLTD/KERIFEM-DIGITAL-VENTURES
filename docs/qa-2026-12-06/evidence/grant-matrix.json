@@ -6,7 +6,7 @@
       "relation": "enquiries",
       "anon": [],
       "authenticated": [],
-      "service_role": ["INSERT", "SELECT", "UPDATE"]
+      "service_role": ["DELETE", "INSERT", "SELECT", "UPDATE"]
     },
     {
       "relation": "growth_activity",

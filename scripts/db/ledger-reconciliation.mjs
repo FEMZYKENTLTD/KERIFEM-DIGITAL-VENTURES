@@ -60,10 +60,14 @@ const NAME_TO_REPO = {
 
 /**
  * Repository versions that create the objects for a production-only ledger entry.
- * These loose SQL files are the ONLY definition of those objects in the repo.
+ *
+ * `create_private_enquiries` is now covered by the baseline migration, which is the single
+ * definition of the enquiries table. The other four remain loose SQL: their content is
+ * either a fragment of, or superseded by, what production actually has. See
+ * deliverables/production-reconciliation-2026-12-12/08-migration-reconciliation.md.
  */
 const PRODUCTION_ONLY_SOURCE = {
-  create_private_enquiries: 'supabase/enquiries.sql',
+  create_private_enquiries: 'supabase/migrations/20261121000000_enquiries_baseline.sql',
   enquiry_admin_and_metrics: 'supabase/enquiry-admin.sql + supabase/enquiry-metrics.sql',
   enquiry_notification_diagnostics: 'supabase/enquiry-notification-detail.sql',
   enquiry_workflow_and_recycle_bin: 'supabase/enquiry-workflow.sql',

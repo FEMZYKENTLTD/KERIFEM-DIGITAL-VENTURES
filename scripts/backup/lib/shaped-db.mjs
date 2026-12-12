@@ -26,6 +26,7 @@
  * prints a summary and exits.
  */
 import { readFileSync, readdirSync } from 'node:fs';
+import { enquiriesFullSql } from '../../db/base-schema.mjs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
@@ -35,24 +36,16 @@ const require = createRequire(import.meta.url);
 
 const MIGRATIONS = 'supabase/migrations';
 
-/** The production base schema, which no repository migration creates. */
+/**
+ * The production base schema.
+ *
+ * The definition now lives in the migration chain
+ * (`supabase/migrations/20261121000000_enquiries_baseline.sql`) and is read from there, so
+ * this fixture cannot drift from the chain. It previously carried its own transcription of
+ * the table, which had already diverged from production once.
+ */
 const BASE_SCHEMA = `
-  -- The production base schema. Created by migrations present in the hosted
-  -- project's ledger and absent from this repository; reconstructed here from
-  -- supabase/enquiries.sql. RLS with zero policies is part of its definition, and
-  -- it matters: it is what makes the table service-role-only.
-  create table public.enquiries (
-    id uuid primary key default gen_random_uuid(),
-    created_at timestamptz not null default now(),
-    payload jsonb not null,
-    notification text not null default 'pending',
-    notification_detail jsonb not null default '{}'::jsonb,
-    notification_message_id text,
-    workflow_status text not null default 'pending',
-    deleted_at timestamptz
-  );
-  alter table public.enquiries enable row level security;
-  grant select, insert, update, delete on public.enquiries to service_role;
+  ${enquiriesFullSql()}
 `;
 
 const BOOTSTRAP = `

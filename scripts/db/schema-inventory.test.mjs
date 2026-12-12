@@ -27,15 +27,26 @@ const SCRIPT = path.join(repoRoot, 'scripts/db/schema-source-inventory.mjs');
  * currently outside the chain. Raising any of these numbers is a regression.
  */
 const BASELINE = {
-  LOOSE_ONLY: 5,
+  // Was 5 / 14 / 6 before the enquiries baseline migration landed. `enquiries` and its three
+  // indexes and `enquiry_metrics()` moved INTO the migration chain when
+  // 20261121000000_enquiries_baseline.sql was added, so they are no longer "outside" it.
+  // LOOSE_ONLY is now 0: every object the loose files define is also chain-defined, which is
+  // exactly what "the repository can reconstruct production" means.
+  LOOSE_ONLY: 0,
   STAGED_ONLY: 14,
-  AMBIGUOUS_BOTH: 6,
+  // Rose from 6 to 9 for a benign reason: the three enquiries objects are now defined BOTH in
+  // a migration AND in the loose files (which are retained as provenance, see
+  // 08-migration-reconciliation.md). Being dual-defined is what AMBIGUOUS_BOTH measures, so
+  // the correct response is to record it, not to delete the provenance.
+  AMBIGUOUS_BOTH: 9,
 };
 
 /** Objects that must appear outside the chain — if one disappears, the inventory broke. */
 const MUST_APPEAR_OUTSIDE_CHAIN = [
-  ['table', 'enquiries'],
-  ['function', 'enquiry_metrics'],
+  // `enquiries` and `enquiry_metrics` were here until the baseline migration landed. They are
+  // deliberately removed: the whole point of that migration was that these objects should no
+  // longer be reachable only outside the chain. What remains is the staged access model,
+  // which is genuinely outside and must stay visible.
   ['table', 'workspace_managers'],
   ['policy', 'growth_tasks_staff'],
 ];
@@ -54,14 +65,20 @@ const test = (name, fn) => {
   }
 };
 
-test('the repository still cannot be rebuilt from migrations alone', () => {
-  // If this starts passing, the architecture defect was actually resolved and the
-  // baseline below should be removed rather than celebrated silently.
+test('the repository CAN now be rebuilt from migrations alone for the production schema', () => {
+  // Inverted on 2026-12-12. This previously asserted the opposite — that a migration-only
+  // reconstruction was impossible — because `enquiries` had no migration and its definition
+  // lived only in a loose file. The baseline migration fixed that, so the assertion now
+  // guards the fix rather than the defect.
+  //
+  // Scoped honestly: this covers the objects that correspond to the PRODUCTION schema. The
+  // staged access model remains outside the chain by design and is counted separately below.
+  const looseOnly = inventory.summary.by_status.LOOSE_ONLY ?? 0;
   assert.equal(
-    inventory.summary.reconstructable_from_migrations_alone,
-    false,
-    'the inventory now reports a migration-only reconstruction works — if true, delete ' +
-      'this baseline and the G-24 finding; if not, the inventory script has a bug',
+    looseOnly,
+    0,
+    `expected no object to be defined only outside the chain; ${looseOnly} remain. ` +
+      `If this regresses, an object lost its migration.`,
   );
 });
 
@@ -103,15 +120,24 @@ test('the staged access model is present, unapplied, and unambiguously marked', 
   assert.match(sql, /STAGED ONLY/i, 'the staged file must keep its STAGED ONLY warning at the top');
 });
 
-test('ambiguous objects are the known six, not a growing set', () => {
-  // These are defined BOTH in a migration and in the staged file, which means applying the
-  // staged file would silently replace definitions that migrations own. That is why it must
-  // not be applied as-is.
+test('ambiguous objects are the known nine, not a growing set', () => {
+  // Defined BOTH in a migration and outside it. Six are staged-vs-migration conflicts (why
+  // the staged file must not be applied as-is). Three are the enquiries objects, which are
+  // dual-defined because the loose files were kept as provenance after the baseline
+  // migration took over their job.
   const names = inventory.ambiguous_objects.map((o) => o.name).sort();
   assert.ok(
     names.length <= BASELINE.AMBIGUOUS_BOTH,
     `ambiguous object count rose to ${names.length}: ${names.join(', ')}`,
   );
+  // And name the provenance trio explicitly, so a future reader knows why they are here.
+  for (const n of [
+    'enquiries_deleted_at_idx',
+    'enquiries_workflow_status_idx',
+    'enquiry_metrics',
+  ]) {
+    assert.ok(names.includes(n), `expected ${n} among the dual-defined objects`);
+  }
 });
 
 const failed = results.filter((r) => !r.ok);

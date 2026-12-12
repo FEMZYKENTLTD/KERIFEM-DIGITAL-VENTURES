@@ -67,11 +67,11 @@ jobs:
       # does not roll back, so a retry cannot recover.
       - name: Migration re-run audit (no dangerous non-atomic migrations)
         run: npm run test:rerun-audit
-      # The `enquiries` base table has no migration; its definition lives in
-      # supabase/enquiries.sql and is hand-copied into two fixtures. This keeps the three
-      # copies, and production's actual columns, from drifting apart.
-      - name: Base schema parity (enquiries definition across fixtures)
-        run: npm run test:base-schema-parity
+      # There must be exactly ONE definition of `enquiries`, and it lives in the migration
+      # chain. This replaces the old parity test, which compared three hand-written copies
+      # instead of removing the duplication that let them drift.
+      - name: Base schema single source (one definition of enquiries)
+        run: npm run test:base-schema-single-source
       # Reproduces the ACTUAL production state (28 tables, 15 anon-TRUNCATE) rather than the
       # full repository set, then proves the pending migrations apply in order and remove the
       # exposure. The existing production-shaped fixture shows 2 anon-TRUNCATE tables
