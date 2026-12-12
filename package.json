@@ -25,6 +25,7 @@
     "test:coverage:check": "node scripts/coverage/check.mjs",
     "test:dedupe": "tsx scripts/dedupe-check.ts",
     "test:e2e": "node scripts/e2e/full-workflow-check.mjs",
+    "test:e2e-isolation": "node scripts/e2e/isolation.test.mjs",
     "test:env-example": "node scripts/site/env-example.mjs",
     "test:fixture-parity": "node scripts/db/fixture-parity.mjs",
     "test:free-analysis": "tsx scripts/free-analysis-check.ts",

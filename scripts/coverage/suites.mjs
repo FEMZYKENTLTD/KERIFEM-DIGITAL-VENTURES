@@ -41,6 +41,7 @@ export const measured = [
   ['test:migrations', 'migration sequence replay'],
   ['test:backup', 'backup crypto, retention, manifest, storage, provenance'],
   ['test:e2e', 'full workflow (in-process)'],
+  ['test:e2e-isolation', 'harness isolation: ports, timeouts, retry, cleanup'],
   ['test:portfolio-links', 'portfolio data invariants'],
   ['test:supabase-config', 'configuration selection (fail-closed)'],
 ];

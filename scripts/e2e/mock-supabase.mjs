@@ -694,8 +694,28 @@ export function createMockSupabase() {
     setRequireOwnerToken(value) {
       requireOwnerToken = Boolean(value);
     },
-    listen(port = 4191) {
-      return new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
+    /**
+     * Listen on a port and report which one was actually bound.
+     *
+     * Port 0 asks the OS for any free ephemeral port, and `server.address()` returns the
+     * real one. That is the deterministic way to avoid a collision: the kernel allocates
+     * atomically, so two concurrent runs cannot be handed the same port (the fixed-port
+     * scheme made that a certainty rather than a possibility on a shared CI runner).
+     */
+    listen(port = 0) {
+      return new Promise((resolve, reject) => {
+        const onError = (err) => reject(err);
+        server.once('error', onError);
+        server.listen(port, '127.0.0.1', () => {
+          server.removeListener('error', onError);
+          const address = server.address();
+          resolve({ port: address.port });
+        });
+      });
+    },
+    get port() {
+      const address = server.address();
+      return address && typeof address === 'object' ? address.port : null;
     },
     close() {
       return new Promise((resolve) => server.close(resolve));

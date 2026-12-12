@@ -18,9 +18,36 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createMockSupabase } from './mock-supabase.mjs';
 
-const MOCK_PORT = 4191;
-const APP_PORT = 4181;
-const APP = `http://127.0.0.1:${APP_PORT}`;
+/**
+ * Ports are allocated by the kernel, not chosen by us.
+ *
+ * This suite previously used the fixed pair 4181/4191. On a shared CI runner that is not
+ * isolation, it is a collision waiting to happen: two jobs on the same host both want 4181,
+ * one loses, `next start` exits immediately, and the suite reports "app did not start" --
+ * indistinguishable from a real failure. That is exactly what happened on 2026-12-06: a
+ * docs-only commit failed here and an identical re-run passed.
+ *
+ * Binding port 0 makes the OS pick an unused port atomically, so concurrent runs cannot
+ * collide by construction. The reservation is released and the port handed to the child,
+ * which leaves a microsecond TOCTOU window; `next start` failing with EADDRINUSE therefore
+ * triggers one fresh re-allocation.
+ */
+async function reservePort() {
+  const { createServer } = await import('node:net');
+  return new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.unref();
+    probe.on('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+}
+
+const MOCK_PORT = await reservePort();
+let APP_PORT = await reservePort();
+let APP = `http://127.0.0.1:${APP_PORT}`;
 const OWNER_SESSION = {
   access_token: 'e2e-test-token',
   refresh_token: 'e2e-refresh-token',
@@ -53,10 +80,26 @@ const ok = (condition, name, extra = '') => {
   }
 };
 
-const get = (path, options = {}) => fetch(`${APP}${path}`, { redirect: 'manual', ...options });
+/**
+ * Every request carries a timeout.
+ *
+ * `fetch` has no default timeout. If something is listening on the port but not answering
+ * -- a half-dead server, a port taken by an unrelated process, a hung connection -- the
+ * promise never settles and the suite hangs forever instead of failing. That is not
+ * hypothetical: it is why the EADDRINUSE retry could never fire. The startup poll connected
+ * to the port holder, the holder never replied, and `waitForApp` blocked on its first
+ * iteration, so the exit-aware early return was never reached.
+ *
+ * A bounded request turns an indefinite hang into a normal, diagnosable failure.
+ */
+const REQUEST_TIMEOUT_MS = 15000;
+const timedFetch = (url, options = {}) =>
+  fetch(url, { ...options, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+
+const get = (path, options = {}) => timedFetch(`${APP}${path}`, { redirect: 'manual', ...options });
 const getOwner = (path) => get(path, { headers: { cookie: OWNER_COOKIE } });
 const postJson = (path, body, headers = {}) =>
-  fetch(`${APP}${path}`, {
+  timedFetch(`${APP}${path}`, {
     method: 'POST',
     redirect: 'manual',
     headers: { 'content-type': 'application/json', ...headers },
@@ -104,7 +147,7 @@ async function postBoundForm(path, formHtml, fields = {}) {
   const body = new FormData();
   for (const [key, value] of hiddenFields(formHtml)) body.append(key, value);
   for (const [key, value] of Object.entries(fields)) body.append(key, String(value));
-  const response = await fetch(`${APP}${path}`, {
+  const response = await timedFetch(`${APP}${path}`, {
     method: 'POST',
     redirect: 'manual',
     headers: { cookie: OWNER_COOKIE },
@@ -147,60 +190,84 @@ if (!existsSync(path.join(process.cwd(), '.next'))) {
 }
 
 const mock = createMockSupabase();
-await mock.listen(MOCK_PORT);
-console.log(`mock supabase on 127.0.0.1:${MOCK_PORT} (disposable)\n`);
+const mockBound = await mock.listen(MOCK_PORT);
+console.log(`mock supabase on 127.0.0.1:${mockBound.port} (kernel-assigned)\n`);
 
-const app = spawn('npx', ['next', 'start', '-p', String(APP_PORT), '--hostname', '127.0.0.1'], {
-  cwd: process.cwd(),
-  detached: true,
-  env: {
-    ...process.env,
-    NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`,
-    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_mock_e2e',
-    NEXT_PUBLIC_SUPABASE_ANON_KEY: 'sb_publishable_mock_e2e',
-    SUPABASE_SECRET_KEY: 'sb_secret_mock_e2e',
-    SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`,
-    SUPABASE_SERVICE_ROLE_KEY: 'service_role_mock_e2e',
-    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_mock_e2e',
-    BREVO_API_KEY: '',
-    BREVO_SENDER_EMAIL: '',
-    NEXT_PUBLIC_SITE_URL: APP,
-    VERCEL_ENV: 'preview',
-  },
-  stdio: ['ignore', 'pipe', 'pipe'],
-});
-let appLog = '';
-app.stdout.on('data', (d) => (appLog += d));
-app.stderr.on('data', (d) => (appLog += d));
+/**
+ * Start the compiled app on a kernel-assigned port, retrying once if the port was taken
+ * between reservation and bind.
+ *
+ * The retry is not covering for a flaky assertion -- the assertions are deterministic. It
+ * covers the only genuinely racy step: we cannot hold a reservation across the exec of a
+ * child process, so the port is released and re-claimed. Losing that race is rare and
+ * always manifests as EADDRINUSE, which is unambiguous and cheap to retry. The previous
+ * code had fixed ports, no retry, and therefore no way to distinguish this from a broken
+ * build.
+ */
+async function startApp() {
+  APP_PORT = await reservePort();
+  APP = `http://127.0.0.1:${APP_PORT}`;
 
-// Track exit so a crash is reported immediately rather than after a 60s wait.
-let appExited = false;
-let appExit = null;
-app.on('exit', (code, signal) => {
-  appExited = true;
-  appExit = { code, signal };
-});
+  const child = spawn('npx', ['next', 'start', '-p', String(APP_PORT), '--hostname', '127.0.0.1'], {
+    cwd: process.cwd(),
+    detached: true,
+    env: {
+      ...process.env,
+      NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`,
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_mock_e2e',
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'sb_publishable_mock_e2e',
+      SUPABASE_SECRET_KEY: 'sb_secret_mock_e2e',
+      SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`,
+      SUPABASE_SERVICE_ROLE_KEY: 'service_role_mock_e2e',
+      SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_mock_e2e',
+      BREVO_API_KEY: '',
+      BREVO_SENDER_EMAIL: '',
+      NEXT_PUBLIC_SITE_URL: APP,
+      VERCEL_ENV: 'preview',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
 
-const up = await waitForApp({ exited: () => appExited });
-if (!up) {
-  // Report what actually happened. This suite failed once in CI on a commit that changed
-  // only Markdown, and passed on an immediate re-run of the same job: a real flake, most
-  // plausibly a port collision on the fixed 4181/4191 with another job on the shared
-  // runner. A silent 60-second timeout gave no way to tell that apart from a broken build,
-  // so the exit status and the tail of the server output are now printed.
+  const state = { child, log: '', exited: false, exit: null };
+  child.stdout.on('data', (d) => (state.log += d));
+  child.stderr.on('data', (d) => (state.log += d));
+  child.on('exit', (code, signal) => {
+    state.exited = true;
+    state.exit = { code, signal };
+  });
+
+  const ready = await waitForApp({ exited: () => state.exited });
+  return { ...state, ready };
+}
+
+let app = await startApp();
+let appLog = app.log;
+
+if (!app.ready && /EADDRINUSE/.test(app.log)) {
+  console.warn(`port ${APP_PORT} was taken between reservation and bind; retrying on a new port`);
+  try {
+    if (app.child.pid) process.kill(-app.child.pid, 'SIGTERM');
+  } catch {
+    /* already gone */
+  }
+  app = await startApp();
+  appLog = app.log;
+}
+
+if (!app.ready) {
   const tail = appLog.trim().split('\n').slice(-25).join('\n');
   console.error(
     `app did not start on ${APP}.\n` +
-      `child exit: ${appExited ? JSON.stringify(appExit) : 'still running (never became ready)'}\n` +
+      `child exit: ${app.exited ? JSON.stringify(app.exit) : 'still running (never became ready)'}\n` +
       `mock supabase: 127.0.0.1:${MOCK_PORT}\n` +
       (tail ? `--- last output ---\n${tail}` : '(no output captured)'),
   );
-  if (/EADDRINUSE/.test(appLog)) {
-    console.error(
-      `\nPort ${APP_PORT} or ${MOCK_PORT} was already in use. This is an environment ` +
-        `collision, not a test failure -- re-run the job.`,
-    );
+  try {
+    if (app.child.pid) process.kill(-app.child.pid, 'SIGTERM');
+  } catch {
+    /* already gone */
   }
+  await mock.close();
   throw new Error('app did not start');
 }
 
@@ -796,7 +863,7 @@ try {
       'evidence-brief.pdf',
     );
     mock.fault.auditReady = true;
-    const refusedUpload = await fetch(`${APP}/admin/growth-os/prospects/${prospectId}`, {
+    const refusedUpload = await timedFetch(`${APP}/admin/growth-os/prospects/${prospectId}`, {
       method: 'POST',
       redirect: 'manual',
       headers: { cookie: OWNER_COOKIE },
@@ -811,7 +878,7 @@ try {
       'readiness failure creates no object or row',
     );
     mock.fault.auditReady = false;
-    const uploadResponse = await fetch(`${APP}/admin/growth-os/prospects/${prospectId}`, {
+    const uploadResponse = await timedFetch(`${APP}/admin/growth-os/prospects/${prospectId}`, {
       method: 'POST',
       redirect: 'manual',
       headers: { cookie: OWNER_COOKIE },
@@ -916,9 +983,9 @@ try {
 } finally {
   try {
     // next start spawns a child next-server; kill the whole process group.
-    if (app.pid) process.kill(-app.pid, 'SIGTERM');
+    if (app.child.pid) process.kill(-app.child.pid, 'SIGTERM');
   } catch {
-    app.kill('SIGTERM');
+    app.child.kill('SIGTERM');
   }
   await delay(800);
   await mock.close();

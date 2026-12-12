@@ -38,6 +38,11 @@ jobs:
       - run: npm run test:hunter-contacts-db
       # Backup & Recovery suites — failures block this check (owner decision 2026-12-01).
       - run: npm run test:backup
+      # The E2E harness's isolation guarantees, in seconds and without a build: no fixed
+      # ports, every request bounded, a collision retried, cleanup always runs. These were
+      # separate defects found by testing the port fix rather than assuming it worked.
+      - name: E2E isolation (no fixed ports, bounded requests, retry, cleanup)
+        run: npm run test:e2e-isolation
       # The build must precede test:e2e: that suite spawns `next start`, which serves a
       # compiled app and does not compile one. Running it first fails with "app did not
       # start" -- the suite now detects the missing .next and says so explicitly, but the
