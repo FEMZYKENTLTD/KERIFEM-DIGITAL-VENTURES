@@ -95,6 +95,31 @@ test('every outbound request is bounded by a timeout', () => {
   });
   assert.equal(bare.length, 0, `found ${bare.length} unbounded fetch call(s)`);
   assert.match(source, /AbortSignal\.timeout\(/, 'requests must use an abort signal');
+
+  // The presence of an abort signal is not enough. A mutation that swaps
+  // REQUEST_TIMEOUT_MS for 999999999 keeps the pattern and defeats the point -- the suite
+  // would still hang for 31 years, which tests exactly like forever. So the argument must
+  // be the named constant, and the constant must be a sane, finite number.
+  const signalArgs = [...source.matchAll(/AbortSignal\.timeout\(([^)]*)\)/g)].map((m) =>
+    m[1].trim(),
+  );
+  assert.ok(signalArgs.length > 0, 'no AbortSignal.timeout call found');
+  for (const arg of signalArgs) {
+    assert.equal(
+      arg,
+      'REQUEST_TIMEOUT_MS',
+      `abort signal uses "${arg}" instead of the named constant -- a literal can be ` +
+        `changed to a value that never fires without any test noticing`,
+    );
+  }
+  const declared = source.match(/const REQUEST_TIMEOUT_MS\s*=\s*([0-9_]+)/);
+  assert.ok(declared, 'REQUEST_TIMEOUT_MS must be a numeric literal so it can be bounded here');
+  const ms = Number(declared[1].replace(/_/g, ''));
+  assert.ok(
+    Number.isFinite(ms) && ms > 0 && ms <= 60_000,
+    `REQUEST_TIMEOUT_MS is ${ms}ms; a request timeout above 60s is indistinguishable ` +
+      `from no timeout for the purpose of catching a silent socket`,
+  );
 });
 
 test('a port collision is retried, not merely reported', () => {
