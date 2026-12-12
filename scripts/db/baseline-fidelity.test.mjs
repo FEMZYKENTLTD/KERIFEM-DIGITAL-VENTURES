@@ -158,6 +158,26 @@ const fn = (
   )
 ).rows;
 
+// Captured before any assertion uses them. (They were originally declared after the
+// ownership test that reads them — a temporal dead zone, caught by the suite failing.)
+const tableAcl = (
+  await db.query(
+    `select c.relacl::text acl, pg_get_userbyid(c.relowner) owner
+       from pg_class c join pg_namespace n on n.oid=c.relnamespace
+      where n.nspname='public' and c.relname='enquiries'`,
+  )
+).rows[0];
+
+const fnAcl = (
+  await db.query(
+    `select p.proacl::text acl, pg_get_userbyid(p.proowner) owner, p.prosecdef,
+            has_function_privilege('anon', p.oid, 'EXECUTE') anon_exec,
+            has_function_privilege('authenticated', p.oid, 'EXECUTE') auth_exec
+       from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+      where n.nspname='public' and p.proname='enquiry_metrics'`,
+  )
+).rows[0];
+
 await test('the replay produces the same columns production reports, by NAME', () => {
   const e = evidence.net_schema_captured_separately;
   if (cols.length !== e.columns) {
@@ -179,11 +199,67 @@ await test('the replay produces the same columns production reports, by NAME', (
   }
 });
 
+await test('KNOWN DEVIATION: object ownership differs in the fixture, and is not asserted', () => {
+  // Recorded rather than hidden. PGlite's bootstrap superuser owns objects it creates, so the
+  // replay shows owner `web_user`; production shows `postgres`. That is a property of the
+  // scaffold, not of the migration. The consequence is narrow but real: ownership implies the
+  // full privilege set, and `MAINTAIN` is newer than the fixture's Postgres, which is why the
+  // replayed ACL may render `arwd` where production shows `arwdDxtm`.
+  //
+  // This assertion documents the deviation so it cannot be mistaken for a passing comparison.
+  const deviation = tableAcl.owner !== 'postgres';
+  if (deviation) {
+    const note = `owner=${tableAcl.owner} acl=${tableAcl.acl}`;
+    if (!note.includes('web_user')) {
+      throw new Error(`unexpected ownership state: ${note}`);
+    }
+  }
+  // If this ever flips, the scaffold was improved and the comment above is stale.
+  if (!deviation)
+    throw new Error('the fixture now reproduces postgres ownership — update the note');
+});
+
 await test('the replay produces the same constraint and index counts', () => {
   const e = evidence.net_schema_captured_separately;
   if (cons !== e.constraints)
     throw new Error(`constraints: expected ${e.constraints}, got ${cons}`);
   if (idx !== e.indexes) throw new Error(`indexes: expected ${e.indexes}, got ${idx}`);
+});
+
+await test('neither anon nor authenticated can reach the table or the function', () => {
+  // This is the security-relevant half of fidelity and it was MISSING from the first version
+  // of this suite, which is why the adversarial review found it. Production grants the table
+  // and the function to postgres and service_role only. A baseline that reproduced every
+  // column but left anon able to SELECT would still have passed.
+  const acl = tableAcl.acl || '';
+  for (const role of ['anon', 'authenticated']) {
+    if (new RegExp(`(^|[,{])${role}=`).test(acl)) {
+      throw new Error(`the table ACL grants ${role}: ${acl}`);
+    }
+  }
+  if (fnAcl.anon_exec === true) throw new Error('anon can EXECUTE enquiry_metrics');
+  if (fnAcl.auth_exec === true) throw new Error('authenticated can EXECUTE enquiry_metrics');
+  // And the roles that SHOULD have access must actually have it, or the check above passes
+  // vacuously on a table nobody can read.
+  if (!/service_role=[a-zA-Z*]+/.test(acl)) {
+    throw new Error(`service_role lost its table grant: ${acl}`);
+  }
+});
+
+await test('production ACL grants service_role the same privilege set as this replay', () => {
+  // Compared against production's captured ACL, not against a hard-coded ideal.
+  const expected = evidence.net_schema_captured_separately.acl;
+  const prodServiceRole = (expected.match(/service_role=([a-zA-Z*]+)/) || [])[1];
+  const replayServiceRole = (tableAcl.acl.match(/service_role=([a-zA-Z*]+)/) || [])[1];
+  if (!prodServiceRole) throw new Error("the evidence file lost production's ACL record");
+  const missing = [...prodServiceRole].filter((c) => !replayServiceRole?.includes(c));
+  if (missing.length) {
+    throw new Error(
+      `the replay's service_role grant is missing ${missing.join(',')} vs production ` +
+        `(${prodServiceRole} vs ${replayServiceRole}). Applying it to production would ` +
+        `REVOKE a privilege production currently has.`,
+    );
+  }
 });
 
 await test('RLS is enabled with zero policies, exactly as in production', () => {
