@@ -83,6 +83,10 @@ jobs:
       # the one that prevents the next recurrence rather than the current one.
       - name: Security remediation (grants, search_path, default privileges)
         run: npm run test:security-remediation
+      # Proves migration 10 halves the default-privilege hole and cannot close it: the
+      # supabase_admin-owned anon grants survive, because postgres cannot SET ROLE to it.
+      - name: Default-privilege owners (the residual is real and quantified)
+        run: npm run test:default-privilege-owners
       # Release preflight for the two security migrations: builds the PRE-FIX
       # production-shaped database, proves it reproduces the live vulnerability,
       # applies both migrations, then checks the resulting state and behaviour.

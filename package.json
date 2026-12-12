@@ -26,6 +26,7 @@
     "test:coverage-gate": "node scripts/coverage/check.test.mjs",
     "test:coverage:check": "node scripts/coverage/check.mjs",
     "test:dedupe": "tsx scripts/dedupe-check.ts",
+    "test:default-privilege-owners": "node scripts/db/default-privilege-owners.test.mjs",
     "test:e2e": "node scripts/e2e/full-workflow-check.mjs",
     "test:e2e-isolation": "node scripts/e2e/isolation.test.mjs",
     "test:env-example": "node scripts/site/env-example.mjs",

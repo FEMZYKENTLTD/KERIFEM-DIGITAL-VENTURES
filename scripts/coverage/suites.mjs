@@ -44,6 +44,7 @@ export const measured = [
   ['test:coverage-gate', 'coverage gate rejects forged summaries'],
   ['test:base-schema-parity', 'enquiries definition agrees across copies and with production'],
   ['test:production-fidelity', 'reproduces live production state; proves pending-migration ordering'],
+  ['test:default-privilege-owners', 'migration 10 halves the default-privilege hole; residual proven'],
   ['test:backup', 'backup crypto, retention, manifest, storage, provenance'],
   ['test:e2e', 'full workflow (in-process)'],
   ['test:e2e-isolation', 'harness isolation: ports, timeouts, retry, cleanup'],
