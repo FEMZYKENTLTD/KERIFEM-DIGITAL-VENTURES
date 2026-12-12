@@ -53,8 +53,13 @@ export const excluded = [
   ['test:backup:scenarios', 'spawns child processes whose coverage is not merged here'],
   ['test:backup:logical', 'spawns child processes whose coverage is not merged here'],
   ['test:mutation-guards', 'runs mutants inside a disposable copy; coverage of a copy is noise'],
-  ['test:backup:pg', 'needs a real Postgres binary (initdb) not present in this environment'],
-  ['test:backup:full', 'needs initdb; exits 42 as a documented environment skip'],
+  // Both run against a real disposable cluster when PGBIN is set, which CI does and a
+  // local pgserver venv can. Without it they exit 42 as a documented environment skip --
+  // a skip, not a pass. Verified green with PGBIN on 2026-12-12: encrypted backup,
+  // restore into a second empty database, row counts, tricky values, RLS as anon and
+  // as authenticated.
+  ['test:backup:pg', 'real cluster: needs PGBIN (initdb/pg_dump); exit 42 without it'],
+  ['test:backup:full', 'real cluster: needs PGBIN; exit 42 without it, not a pass'],
   ['test:integration', 'needs a deployed preview environment and credentials'],
   ['test:smoke', 'needs a running production server'],
   ['test:site', 'needs a running production server and drives HTTP, not modules'],

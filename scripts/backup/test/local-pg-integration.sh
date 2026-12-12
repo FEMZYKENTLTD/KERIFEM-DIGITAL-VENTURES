@@ -160,6 +160,39 @@ if [ "${STORAGE_DRILL:-0}" = 1 ]; then
   echo "restored document path: $DOC_REF"
 fi
 
+echo "== independent schema verification (not trusting restore.mjs's own report)"
+# restore.mjs prints "tables: source=34 target=34". That is the tool grading its own
+# homework. These counts come from psql against the restored database and are compared
+# to numbers queried from the SOURCE database, so a restore that dropped or duplicated
+# objects fails here even if restore.mjs reports success.
+indep() {
+  "$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -At -d "$1" -c "$2"
+}
+for probe in "tables|select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r'" \
+             "policies|select count(*) from pg_policies where schemaname='public'" \
+             "indexes|select count(*) from pg_indexes where schemaname='public'" \
+             "functions|select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public'"; do
+  label="${probe%%|*}"; sql="${probe#*|}"
+  src="$(indep "$DB_SRC" "$sql")"; dst="$(indep "$DB_DST" "$sql")"
+  [ "$src" = "$dst" ] && [ "$src" != "" ] || { echo "INDEPENDENT SCHEMA MISMATCH ($label): src=$src dst=$dst"; exit 1; }
+  echo "  $label: $src restored = $src source"
+done
+
+# Every public table present in the source must exist in the target by name, not just
+# by count -- a count alone would pass a restore that swapped one table for another.
+missing="$("$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -At -d "$DB_DST" -c "
+  select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace
+   where n.nspname='public' and c.relkind='r'
+     and c.relname not in (
+       select c2.relname from pg_class c2 join pg_namespace n2 on n2.oid=c2.relnamespace
+        where n2.nspname='public' and c2.relkind='r')")"
+src_tables="$("$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -At -d "$DB_SRC" -c \
+  "select string_agg(c.relname, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r'")"
+dst_tables="$("$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -At -d "$DB_DST" -c \
+  "select string_agg(c.relname, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r'")"
+[ "$src_tables" = "$dst_tables" ] || { echo "TABLE NAME SET MISMATCH"; echo "src: $src_tables"; echo "dst: $dst_tables"; exit 1; }
+echo "  table name sets identical"
+
 echo "== row-count verification"
 TARGET_COUNT=$("$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -At -d "$DB_DST" -c 'select count(*) from public.growth_prospects;')
 [ "$SOURCE_COUNT" = "$TARGET_COUNT" ] || { echo "ROW COUNT MISMATCH: src=$SOURCE_COUNT dst=$TARGET_COUNT"; exit 1; }
