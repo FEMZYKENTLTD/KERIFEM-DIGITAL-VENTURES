@@ -285,13 +285,28 @@ jobs:
           # `continue-on-error` masks a failure as a green step, so the step's
           # `outcome` is the only honest signal. Name the culprit in the
           # annotation: a bare "gate failed" cannot be acted on without logs.
+          # "skipped" is not "passed" and must fail the job: browser and accessibility
+          # verification did not happen, and calling that green would be the exact
+          # dishonesty this gate exists to prevent. But it is a DIFFERENT failure from
+          # "ran and failed", and saying so matters: a skipped step is almost never the
+          # browser suite's fault, it means an earlier step failed and cascaded. The first
+          # version of this message blamed the harness for every outcome, which sent the
+          # reader to the wrong place.
           if [ "$SUITE" != "success" ]; then
             failed=1
-            echo "::error title=browser/performance/site suite $SUITE::$SUITE — the browser engines, the site audit or the performance harness reported a problem. Check the annotations emitted by those steps."
+            if [ "$SUITE" = "skipped" ]; then
+              echo "::error title=browser/performance/site suite SKIPPED::The suite never ran. An earlier step in this job failed, and GitHub skips the rest. This is not a browser-engine result — fix the first failure above, then re-run to get a real verdict."
+            else
+              echo "::error title=browser/performance/site suite $SUITE::$SUITE — the browser engines, the site audit or the performance harness reported a problem. Check the annotations emitted by those steps."
+            fi
           fi
           if [ "$AXE" != "success" ]; then
             failed=1
-            echo "::error title=axe-core scan $AXE::$AXE — see the accessibility annotations for the failing rule, page and selector."
+            if [ "$AXE" = "skipped" ]; then
+              echo "::error title=axe-core scan SKIPPED::The scan never ran because an earlier step failed. Accessibility is UNVERIFIED for this run, not failed."
+            else
+              echo "::error title=axe-core scan $AXE::$AXE — see the accessibility annotations for the failing rule, page and selector."
+            fi
           fi
           exit $failed
       - name: Write the QA summary
