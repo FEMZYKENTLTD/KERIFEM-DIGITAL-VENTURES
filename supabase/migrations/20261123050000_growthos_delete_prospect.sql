@@ -1,3 +1,4 @@
+begin;
 -- Prospect deletion is explicit, owner-only, and leaves a minimal audit record.
 -- No existing records are modified by applying this migration.
 create table public.growth_deletion_audit (
@@ -27,3 +28,5 @@ begin
 end; $$;
 revoke all on function public.growth_delete_prospect(uuid) from public, anon, authenticated, service_role;
 grant execute on function public.growth_delete_prospect(uuid) to authenticated;
+
+commit;

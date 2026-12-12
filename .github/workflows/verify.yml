@@ -58,6 +58,10 @@ jobs:
       # migration sequence, on an embedded PostgreSQL. No server needed.
       - name: Migration sequence (fresh install + resulting security state)
         run: npm run test:migrations
+      # Atomicity: a migration that fails part-way must not leave a half-migrated schema.
+      # Proves the property, not just the presence of BEGIN/COMMIT.
+      - name: Migration atomicity (no partial application on failure)
+        run: npm run test:migration-atomicity
       # Release preflight for the two security migrations: builds the PRE-FIX
       # production-shaped database, proves it reproduces the live vulnerability,
       # applies both migrations, then checks the resulting state and behaviour.

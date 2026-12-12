@@ -39,6 +39,7 @@ export const measured = [
   ['test:inventory-digest', 'inventory digest'],
   ['test:permission-matrix', 'grant matrix'],
   ['test:migrations', 'migration sequence replay'],
+  ['test:migration-atomicity', 'migration atomicity and drift'],
   ['test:backup', 'backup crypto, retention, manifest, storage, provenance'],
   ['test:e2e', 'full workflow (in-process)'],
   ['test:e2e-isolation', 'harness isolation: ports, timeouts, retry, cleanup'],

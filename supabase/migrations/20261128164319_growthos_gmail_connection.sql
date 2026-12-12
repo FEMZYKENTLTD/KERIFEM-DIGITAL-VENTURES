@@ -1,3 +1,4 @@
+begin;
 -- Additive Gmail credential storage; application OAuth flow remains unverified.
 -- Only the authenticated owner can store an encrypted credential; the plaintext
 -- refresh token and encryption key are never passed to Postgres.
@@ -45,3 +46,5 @@ begin
 end; $$;
 revoke all on function public.growth_gmail_status() from public, anon, authenticated, service_role;
 grant execute on function public.growth_gmail_status() to authenticated;
+
+commit;

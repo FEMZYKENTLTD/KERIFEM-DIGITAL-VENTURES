@@ -38,6 +38,7 @@
     "test:intelligence": "tsx scripts/intelligence-check.ts",
     "test:inventory-digest": "node scripts/db/inventory-digest.mjs --self-check",
     "test:manager-db": "node scripts/manager-db-check.mjs",
+    "test:migration-atomicity": "node scripts/db/migration-atomicity.test.mjs",
     "test:migration-preflight": "node scripts/backup/migration-preflight.mjs",
     "test:migrations": "node scripts/db/migration-sequence-check.mjs",
     "test:mutation-guards": "node scripts/backup/test/mutation-guards.test.mjs",
