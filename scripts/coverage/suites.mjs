@@ -41,6 +41,7 @@ export const measured = [
   ['test:migrations', 'migration sequence replay'],
   ['test:migration-atomicity', 'migration atomicity and drift'],
   ['test:security-remediation', 'security remediation state'],
+  ['test:coverage-gate', 'coverage gate rejects forged summaries'],
   ['test:backup', 'backup crypto, retention, manifest, storage, provenance'],
   ['test:e2e', 'full workflow (in-process)'],
   ['test:e2e-isolation', 'harness isolation: ports, timeouts, retry, cleanup'],

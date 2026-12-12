@@ -49,7 +49,32 @@ Instead, scoped `overrides`:
 }
 ```
 
-Result: **7 lockfile entries changed**, and `npm audit` → 0 for both production and dev.
+Result: `npm audit` → 0 for both production and dev.
+
+**Correction, re-verified 2026-12-12 against `154bc65^`.** This section previously said
+"7 lockfile entries changed". That number was approximate and is now measured exactly.
+Diffing the pristine `package-lock.json` (the commit before the first override landed)
+against the current one for the three overridden packages gives **6 changed entries**:
+
+| Entry                                              | Before | After   |
+| -------------------------------------------------- | ------ | ------- |
+| `node_modules/next/node_modules/postcss`           | 8.4.31 | removed |
+| `node_modules/postcss`                             | 8.5.6  | 8.5.34  |
+| `node_modules/glob`                                | 7.2.3  | 15.0.3  |
+| `node_modules/glob/node_modules/minimatch`         | absent | 11.0.12 |
+| `node_modules/test-exclude/node_modules/minimatch` | absent | 11.0.12 |
+| `node_modules/@typescript-eslint/.../minimatch`    | 10.2.6 | 11.0.10 |
+
+Two of those work in the other direction from a naive "everything went up" reading, and
+that matters: `next/node_modules/postcss` **disappears** rather than being upgraded, which
+is the intended effect of the override — Next stops carrying a private vulnerable copy and
+resolves to the shared one. And the typescript-estree `minimatch` moved 10.2.6 → 11.0.10,
+with 11.0.12 held only by the two nested copies the override targets. Nobody should read
+this ledger as "six packages were upgraded"; it is "one private copy was eliminated, two
+nested copies were added, three versions moved."
+
+Also measured: `@electric-sql/pglite` is still **0.4.2**, unchanged. The near-miss below is
+the reason that is checked rather than assumed.
 
 The `postcss` override is safe by construction rather than by hope: the rest of the tree
 (the root `postcss`, `autoprefixer`, `tailwindcss`, `postcss-import`) already resolved to
@@ -67,7 +92,7 @@ error: role "postgres" already exists
 ```
 
 The lockfile was restored and the change redone by removing only the specific nested
-entries and running `npm install --package-lock-only`, so the diff stayed at 7 entries.
+entries and running `npm install --package-lock-only`, so the diff stayed to the entries above and nothing else.
 
 This is recorded because it is the classic false attribution: an unrelated package drifts,
 a test fails, and the test gets blamed. It was not a test defect. It was an uncontrolled

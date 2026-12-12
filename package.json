@@ -22,6 +22,7 @@
     "test:backup:pg": "bash scripts/backup/test/local-pg-integration.sh",
     "test:backup:scenarios": "node scripts/backup/test/logical-scenarios.test.mjs",
     "test:coverage": "c8 --reporter=text --reporter=json-summary --extension=.ts --extension=.mjs --include='lib/**' --exclude='**/*.d.ts' node scripts/coverage/suites.mjs",
+    "test:coverage-gate": "node scripts/coverage/check.test.mjs",
     "test:coverage:check": "node scripts/coverage/check.mjs",
     "test:dedupe": "tsx scripts/dedupe-check.ts",
     "test:e2e": "node scripts/e2e/full-workflow-check.mjs",

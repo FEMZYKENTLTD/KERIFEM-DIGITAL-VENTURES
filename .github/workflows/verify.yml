@@ -113,6 +113,10 @@ jobs:
         run: npm run test:coverage
       - name: Coverage floors
         run: npm run test:coverage:check
+      # Proves the gate above rejects forged or drifted summaries. Without this, a gate
+      # that silently stopped checking anything would still report success.
+      - name: Coverage gate adversarial checks
+        run: npm run test:coverage-gate
       # Known CVEs in the dependency tree. `npm audit` is offline against the lockfile,
       # so this needs no network credentials and cannot be flaky.
       - name: Dependency vulnerability audit

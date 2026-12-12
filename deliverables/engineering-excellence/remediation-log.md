@@ -76,7 +76,7 @@ a coverage-tool downgrade).
 and re-ran `npm install`, floating 84 packages including `@electric-sql/pglite` 0.4.2 →
 0.4.6. That broke `test:migration-preflight` deterministically with
 `error: role "postgres" already exists`. The lockfile was restored and the change redone by
-removing only the specific nested entries, so the final diff was **7 lockfile entries**.
+removing only the specific nested entries. Re-measured 2026-12-12 against the pristine lockfile: the diff is **6 lockfile entries** across postcss and minimatch, one of which is a removal (`next/node_modules/postcss`) rather than an upgrade. The earlier "7" was an estimate; see dependency-and-supply-chain-report.md for the exact table.
 
 **Verified.** `npm audit` → 0 (prod and dev). Coverage **identical** to four decimal places.
 Preflight, all 21 migrations, e2e (145 checks), the PGlite suites, typecheck, lint and build

@@ -16,7 +16,11 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
-const summaryPath = path.join(repoRoot, 'coverage', 'coverage-summary.json');
+// Overridable so the gate itself can be tested against forged input. A gate that can
+// only be pointed at the real summary cannot be proven to reject anything.
+// See scripts/coverage/check.test.mjs.
+const summaryPath =
+  process.env.COVERAGE_SUMMARY_PATH || path.join(repoRoot, 'coverage', 'coverage-summary.json');
 
 /** Global floors. Measured on 2026-12-06: 89.62 / 83.57 / 79.53 / 89.62. */
 const floors = { statements: 89, branches: 83, functions: 79, lines: 89 };
