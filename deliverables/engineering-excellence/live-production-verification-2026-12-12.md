@@ -106,6 +106,63 @@ narrowed. The customer-data risk is therefore **not** direct row exposure. It is
 Stating that precisely matters: "customer data is leaking" would be false, and overstating
 it is as damaging as understating it.
 
+## 3b. The repository cannot rebuild production, and the tests could not detect it
+
+This was found by following the ledger mismatch rather than by reading it.
+
+`test:migrations` prints `PASS all 22 migrations apply on a fresh database` and reports
+"34 tables". Production has **28**. That gap was previously treated as a counting
+discrepancy. It is not.
+
+**Cause 1 — the base table has no migration.** No migration in the repository creates
+`public.enquiries`:
+
+```
+grep -c "create table public.enquiries" supabase/migrations/*.sql   ->  zero matches
+```
+
+Production's ledger records `create_private_enquiries` (20261121150119) for it, and the
+repository has no file for that version. The definition lives in `supabase/enquiries.sql`,
+which is **not a migration, is applied by no script, and is not in the ledger**.
+
+Both test fixtures therefore hand-write their own copy of the table — three definitions of
+one table with nothing comparing them. Compared on 2026-12-12, they had already drifted:
+
+| Copy                                      | `id`            | `notification` | `notification_detail` | `status`    |
+| ----------------------------------------- | --------------- | -------------- | --------------------- | ----------- |
+| production (live)                         | `uuid`          | present        | `jsonb`               | **absent**  |
+| `supabase/enquiries.sql`                  | `uuid`          | present        | `jsonb`               | absent      |
+| `scripts/backup/lib/shaped-db.mjs`        | `uuid`          | present        | `jsonb`               | absent      |
+| `scripts/db/migration-sequence-check.mjs` | **`bigserial`** | **absent**     | **`text`**            | **present** |
+
+The fourth copy was wrong. It did not break anything, because the only columns the
+migrations it guards actually touch are `payload`, `created_at` and `deleted_at` (through
+the attribution view). But a fixture that does not match production cannot demonstrate
+anything about production, and the next migration to use `notification` would have failed
+against the fixture for a reason that does not exist.
+
+**Fixed, in the narrow sense.** `test:base-schema-parity` now compares all three definitions
+against each other and against production's actual column list. Mutation-tested: adding a
+column to one copy, or changing one column's type, both fail it.
+
+**Cause 2 — tables in migrations that production does not have.** `growth_documents` and
+`growth_document_events` are created by `20261201000003` and `20261201000006`, and
+`20261201000009` grants on them. A live query shows `growth_documents` **absent from
+production**. That is consistent with the December migrations being unapplied, which the
+ledger confirms — but it also means the suites' "all 22 migrations apply" is a statement
+about a fixture, not about a target.
+
+**What remains, and why this is not a repo fix.** The structural problem is that the
+migration history is not a faithful record of the schema. Resolving it means either
+backfilling a migration for a table that already exists in production (which requires
+marking it applied, or writing it idempotent — both are choices with real risk) or
+establishing that the December tables were never intended. Neither is a repository edit, and
+neither was performed.
+
+Recording it here matters because "the database is deterministic" was true of the fixture
+and misleading about production. That distinction is now explicit in
+`database-and-migration-assessment.md` and the gap register (G-24, G-25).
+
 ## 4. What this does and does not change
 
 **Changes.** The six production claims move from **UNVERIFIED** to **VERIFIED (2026-12-12)**.

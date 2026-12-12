@@ -21,6 +21,7 @@
     "test:backup:logical": "node scripts/backup/logical-backup.mjs --self-test",
     "test:backup:pg": "bash scripts/backup/test/local-pg-integration.sh",
     "test:backup:scenarios": "node scripts/backup/test/logical-scenarios.test.mjs",
+    "test:base-schema-parity": "node scripts/db/base-schema-parity.test.mjs",
     "test:coverage": "c8 --reporter=text --reporter=json-summary --extension=.ts --extension=.mjs --include='lib/**' --exclude='**/*.d.ts' node scripts/coverage/suites.mjs",
     "test:coverage-gate": "node scripts/coverage/check.test.mjs",
     "test:coverage:check": "node scripts/coverage/check.mjs",

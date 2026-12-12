@@ -88,12 +88,25 @@ const bootstrap = ({ supabaseDefaultPrivileges }) => `
       : ''
   }
 
+  -- Mirrors production exactly (verified read-only 2026-12-12) and matches
+  -- supabase/enquiries.sql. It previously declared id as bigserial, a status column that
+  -- production does not have, and notification_detail as text where production uses
+  -- jsonb -- and omitted notification entirely. None of that broke the migration replay,
+  -- because the only columns this fixture's dependent migrations touch are
+  -- payload/created_at/deleted_at, via the attribution view. It was still wrong: a fixture
+  -- that does not match production cannot prove anything about production, and a future
+  -- migration using notification, or comparing notification_detail, would have failed
+  -- against the fixture for a reason that does not exist in reality.
+  -- scripts/db/base-schema-parity.test.mjs now keeps this copy honest.
   create table public.enquiries (
-    id bigserial primary key,
+    id uuid primary key default gen_random_uuid(),
     created_at timestamptz not null default now(),
-    deleted_at timestamptz,
-    payload jsonb not null default '{}'::jsonb,
-    status text, workflow_status text, notification_detail text
+    payload jsonb not null,
+    notification text not null default 'pending',
+    notification_detail jsonb not null default '{}'::jsonb,
+    notification_message_id text,
+    workflow_status text not null default 'pending',
+    deleted_at timestamptz
   );
   alter table public.enquiries enable row level security;
 `;

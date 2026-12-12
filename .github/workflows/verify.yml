@@ -67,6 +67,11 @@ jobs:
       # does not roll back, so a retry cannot recover.
       - name: Migration re-run audit (no dangerous non-atomic migrations)
         run: npm run test:rerun-audit
+      # The `enquiries` base table has no migration; its definition lives in
+      # supabase/enquiries.sql and is hand-copied into two fixtures. This keeps the three
+      # copies, and production's actual columns, from drifting apart.
+      - name: Base schema parity (enquiries definition across fixtures)
+        run: npm run test:base-schema-parity
       # Asserts the hardening migrations actually change grant state as documented, and
       # that a NEW table is not born world-destructive. The default-privilege check is
       # the one that prevents the next recurrence rather than the current one.
