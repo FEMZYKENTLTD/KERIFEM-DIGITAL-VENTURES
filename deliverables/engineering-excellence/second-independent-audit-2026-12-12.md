@@ -67,14 +67,28 @@ diagnostic script for no change in real coverage.
 
 Every claim in the item-3 scope, with what is actually established:
 
-| Claim                                         | Established by                                        | Verdict                                                                                                                                |
-| --------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| 15 tables with anon TRUNCATE                  | Redacted production capture 2026-12-10, catalog query | **UNVERIFIED NOW** — a snapshot, not re-read this session                                                                              |
-| 16 relations open to anon                     | Same capture                                          | **UNVERIFIED NOW**, and one is a `security_invoker` view that fails closed with 42501, so the effective count is 15                    |
-| RLS not FORCEd on any of 28 tables            | Same capture                                          | **BY DESIGN** in Supabase — the owner bypasses RLS. Not a defect                                                                       |
-| Broad default privileges                      | Same capture, plus `pg_default_acl` reasoning         | **CONFIRMED** by a different route: no migration in the repo contained `alter default privileges`, so nothing could have narrowed them |
-| `purge_site_analytics` executable by anon     | Same capture, plus executed against a shaped database | **REPRODUCED LOCALLY**: `anon_exec=true, auth_exec=true, cfg=search_path=public` before the hardening migrations                       |
-| Migration ledger mismatch on 9 of 17 versions | Read-only production read, `deliverables/15`          | **UNVERIFIED NOW** — recorded observation, not re-read                                                                                 |
+| Claim                                         | Established by                            | Verdict                                                                                                  |
+| --------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| 15 tables with anon TRUNCATE                  | Live catalog query 2026-12-12             | **VERIFIED** — exactly 15                                                                                |
+| 16 relations open to anon                     | Live catalog query 2026-12-12             | **VERIFIED** — exactly 16                                                                                |
+| RLS not FORCEd on any of 28 tables            | Live catalog query 2026-12-12             | **VERIFIED** — 28 enabled, 0 forced. **BY DESIGN** in Supabase; the owner bypasses RLS                   |
+| Broad default privileges                      | Live `pg_default_acl` query, 2026-12-12   | **VERIFIED and WORSE** — six rows, not three; both `postgres` and `supabase_admin` grant `anon=arwdDxtm` |
+| `purge_site_analytics` executable by anon     | Live `has_function_privilege`, 2026-12-12 | **VERIFIED** — `anon=true`, `authenticated=true`                                                         |
+| Migration ledger mismatch on 9 of 17 versions | Live `schema_migrations` read, 2026-12-12 | **VERIFIED** — 17 entries, 0 from December                                                               |
+
+The one that changed the conclusion is the default-privilege row. It was previously
+"CONFIRMED by inference": no migration in the repo contained `alter default privileges`, so
+nothing _could_ have narrowed them. The live query is stronger and found that the hole is
+larger than described — and that **the migration I wrote cannot fully close it**, because
+`postgres` is neither a member of `supabase_admin` nor a superuser:
+
+```
+select current_user, pg_has_role(current_user,'supabase_admin','member'), rolsuper
+-- postgres | false | false
+```
+
+Migration `10` closes the `postgres`-owned defaults. It cannot touch `supabase_admin`'s.
+That residual requires platform access and is an external blocker.
 
 The distinction that matters: the _remediation_ is verified (executed against a
 production-shaped database, with before and after measured). The _production state_ is not

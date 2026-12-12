@@ -113,17 +113,39 @@ commit;
 -- FOLLOW-UP REQUIRING PLATFORM ACCESS (not solvable from a migration)
 -- ---------------------------------------------------------------------------------
 --
--- Production's defaults are set under TWO owners: `postgres` and `supabase_admin`.
--- `alter default privileges` applies only to the current role unless FOR ROLE is given,
--- and this migration runs as `postgres`. If objects continue to arrive destructible after
--- this migration, the remaining source is `supabase_admin`'s defaults, which require
--- either a connection as that role or a platform-side configuration change. Verify with:
+-- CONFIRMED IN PRODUCTION 2026-12-12 (read-only catalog query, no change made).
+--
+-- Production carries SIX default-privilege rows for schema `public`, not three: `postgres`
+-- and `supabase_admin` each own defaults for tables (r), sequences (S) and functions (f),
+-- and BOTH carry an `anon=` entry granting `arwdDxtm` on tables and EXECUTE on functions.
 --
 --   select defaclrole::regrole as owner, defaclnamespace::regnamespace as schema,
 --          defaclobjtype as objtype, defaclacl
---     from pg_default_acl
---    order by 1, 2, 3;
+--     from pg_default_acl order by 1, 2, 3;
 --
--- Expect, after this migration: no `anon=` entry in the ACL for schema `public`.
--- If an `anon=` entry remains under owner `supabase_admin`, that is the residual finding
--- and it is externally blocked.
+-- The executing role cannot fix the second set. Verified:
+--
+--   select current_user, pg_has_role(current_user,'supabase_admin','member'), rolsuper
+--     from pg_roles where rolname = current_user;
+--   -- postgres | false | false
+--
+-- `postgres` is neither a member of `supabase_admin` nor a superuser, so
+-- `alter default privileges for role supabase_admin ...` fails with a permission error.
+--
+-- THEREFORE THIS MIGRATION CLOSES HALF THE HOLE, NOT ALL OF IT. It removes the defaults
+-- owned by `postgres`. A table created by anything running as `supabase_admin` still
+-- arrives `anon`-destructible. Closing that requires one of:
+--
+--   alter default privileges for role supabase_admin in schema public
+--     revoke all on tables from anon;
+--   alter default privileges for role supabase_admin in schema public
+--     revoke all on sequences from anon;
+--   alter default privileges for role supabase_admin in schema public
+--     revoke execute on functions from anon;
+--
+-- executed as `supabase_admin`, or as a role holding it WITH ADMIN OPTION, or via a
+-- platform-side setting. None of those is available to the application role.
+--
+-- This is recorded here rather than left to a report because the next person to touch
+-- privileges will read this file. The residual is externally blocked and must not be
+-- described as resolved when the migration has been applied.
