@@ -87,6 +87,27 @@ jobs:
       # the one that prevents the next recurrence rather than the current one.
       - name: Security remediation (grants, search_path, default privileges)
         run: npm run test:security-remediation
+      # Forward-looking companion to the suite above. That one checks the hardening is in
+      # place today; this one fails if a FUTURE migration reintroduces an anon TRUNCATE/ALL
+      # grant or an unpinned SECURITY DEFINER. Mutation-tested: an injected violation is
+      # caught, so it does not pass vacuously.
+      - name: Privilege regression guard (no future migration reopens the exposure)
+        run: npm run test:privilege-regression
+      # The baseline migration was written by hand from captured ledger SQL. This applies it
+      # to an empty database and compares the CATALOG against recorded production truth,
+      # column name by column name. Mutation-tested against a renamed column and a reverted
+      # metrics body.
+      - name: Enquiries baseline fidelity (replay matches production truth)
+        run: npm run test:baseline-fidelity
+      # Compares each production ledger entry's stored SQL with the repository migration.
+      # Read-only: it reads an evidence file, never a database.
+      - name: Migration ledger SQL equivalence
+        run: npm run verify:ledger-sql
+      # `public.enquiries` and its neighbours were originally created by
+      # `create extension ... with schema public`, which parks extension objects in `public`.
+      # This lints for extension creation without an explicit schema.
+      - name: Extension schema guard (nothing installed into public)
+        run: npm run verify:extension-schema
 
       # Re-derives the 2026-12-12 package's numeric claims from a rebuilt database and fails
       # if a document has drifted from what the code actually does.
