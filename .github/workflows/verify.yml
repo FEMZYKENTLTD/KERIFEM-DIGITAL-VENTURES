@@ -99,6 +99,10 @@ jobs:
       # metrics body.
       - name: Enquiries baseline fidelity (replay matches production truth)
         run: npm run test:baseline-fidelity
+      # Four loose SQL files are kept as provenance. This fails if a new one appears that
+      # nobody classified, or if one starts declaring objects the chain does not establish.
+      - name: Loose SQL provenance (provenance never becomes authority)
+        run: npm run test:loose-sql-provenance
       # Compares each production ledger entry's stored SQL with the repository migration.
       # Read-only: it reads an evidence file, never a database.
       - name: Migration ledger SQL equivalence
