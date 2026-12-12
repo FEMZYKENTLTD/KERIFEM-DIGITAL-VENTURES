@@ -1,0 +1,25 @@
+{
+  "captured_utc": "2026-12-12",
+  "method": "read-only SELECT on supabase_migrations.schema_migrations via Supabase management connector",
+  "project_ref": "enhvqlqsuulfjyvmqxxv",
+  "row_count": 17,
+  "entries": [
+    { "version": "20261121150119", "name": "create_private_enquiries" },
+    { "version": "20261121174336", "name": "enquiry_admin_and_metrics" },
+    { "version": "20261122135550", "name": "enquiry_notification_diagnostics" },
+    { "version": "20261123055948", "name": "enquiry_workflow_and_recycle_bin" },
+    { "version": "20261123060651", "name": "enquiry_metrics_orders_months" },
+    { "version": "20261123185421", "name": "growthos_foundation" },
+    { "version": "20261123185452", "name": "growthos_intelligence" },
+    { "version": "20261123185503", "name": "growthos_csv_import" },
+    { "version": "20261123185719", "name": "growthos_function_privileges" },
+    { "version": "20261123190625", "name": "growthos_restrict_service_role" },
+    { "version": "20261123222646", "name": "growthos_delete_prospect" },
+    { "version": "20261128164319", "name": "growthos_gmail_connection" },
+    { "version": "20261128182200", "name": "growthos_hunter_discovery_limiter" },
+    { "version": "20261128184655", "name": "growthos_hunter_contacts" },
+    { "version": "20261128194439", "name": "growthos_campaigns" },
+    { "version": "20261130173227", "name": "site_analytics" },
+    { "version": "20261130173246", "name": "growthos_lifecycle" }
+  ]
+}

@@ -1,0 +1,494 @@
+{
+  "generated_from": {
+    "ledger_snapshot": "docs/production-reconciliation-2026-12-12/evidence/production-ledger-2026-12-12.json",
+    "ledger_captured": "2026-12-12",
+    "ledger_sha256": "b4bbb9409d862dcedf7bf603fcf8bd0dfc2db3c487b27f4f5c3ceff4ab685f0e",
+    "migrations_dir": "supabase/migrations"
+  },
+  "summary": {
+    "production_ledger_entries": 17,
+    "repository_migration_files": 22,
+    "production_classification": {
+      "EXACT": 3,
+      "VERSION_DRIFT": 9,
+      "PRODUCTION_ONLY": 5,
+      "MAPPED_TARGET_MISSING": 0,
+      "UNMAPPED_NAME": 0
+    },
+    "repository_classification": {
+      "APPLIED": 3,
+      "APPLIED_UNDER_DIFFERENT_VERSION": 9,
+      "UNAPPLIED": 10
+    },
+    "unapplied_blocked_on_missing_objects": 1,
+    "values_agree_with_production": true
+  },
+  "production_entries": [
+    {
+      "production_version": "20261121150119",
+      "production_name": "create_private_enquiries",
+      "repo_file": "supabase/enquiries.sql",
+      "classification": "PRODUCTION_ONLY",
+      "detail": "applied to production; no repository migration file",
+      "has_repo_source": true
+    },
+    {
+      "production_version": "20261121174336",
+      "production_name": "enquiry_admin_and_metrics",
+      "repo_file": "supabase/enquiry-admin.sql + supabase/enquiry-metrics.sql",
+      "classification": "PRODUCTION_ONLY",
+      "detail": "applied to production; no repository migration file",
+      "has_repo_source": true
+    },
+    {
+      "production_version": "20261122135550",
+      "production_name": "enquiry_notification_diagnostics",
+      "repo_file": "supabase/enquiry-notification-detail.sql",
+      "classification": "PRODUCTION_ONLY",
+      "detail": "applied to production; no repository migration file",
+      "has_repo_source": true
+    },
+    {
+      "production_version": "20261123055948",
+      "production_name": "enquiry_workflow_and_recycle_bin",
+      "repo_file": "supabase/enquiry-workflow.sql",
+      "classification": "PRODUCTION_ONLY",
+      "detail": "applied to production; no repository migration file",
+      "has_repo_source": true
+    },
+    {
+      "production_version": "20261123060651",
+      "production_name": "enquiry_metrics_orders_months",
+      "repo_file": "supabase/enquiry-metrics.sql",
+      "classification": "PRODUCTION_ONLY",
+      "detail": "applied to production; no repository migration file",
+      "has_repo_source": true
+    },
+    {
+      "production_version": "20261123185421",
+      "production_name": "growthos_foundation",
+      "repo_version": "20261123000000_growthos_foundation",
+      "repo_file": "20261123000000_growthos_foundation.sql",
+      "classification": "VERSION_DRIFT",
+      "detail": "name matches; production version 20261123185421 != repository version 20261123000000_growthos_foundation"
+    },
+    {
+      "production_version": "20261123185452",
+      "production_name": "growthos_intelligence",
+      "repo_version": "20261123010000_growthos_intelligence",
+      "repo_file": "20261123010000_growthos_intelligence.sql",
+      "classification": "VERSION_DRIFT",
+      "detail": "name matches; production version 20261123185452 != repository version 20261123010000_growthos_intelligence"
+    },
+    {
+      "production_version": "20261123185503",
+      "production_name": "growthos_csv_import",
+      "repo_version": "20261123020000_growthos_csv_import",
+      "repo_file": "20261123020000_growthos_csv_import.sql",
+      "classification": "VERSION_DRIFT",
+      "detail": "name matches; production version 20261123185503 != repository version 20261123020000_growthos_csv_import"
+    },
+    {
+      "production_version": "20261123185719",
+      "production_name": "growthos_function_privileges",
+      "repo_version": "20261123030000_growthos_function_privileges",
+      "repo_file": "20261123030000_growthos_function_privileges.sql",
+      "classification": "VERSION_DRIFT",
+      "detail": "name matches; production version 20261123185719 != repository version 20261123030000_growthos_function_privileges"
+    },
+    {
+      "production_version": "20261123190625",
+      "production_name": "growthos_restrict_service_role",
+      "repo_version": "20261123040000_growthos_restrict_service_role",
+      "repo_file": "20261123040000_growthos_restrict_service_role.sql",
+      "classification": "VERSION_DRIFT",
+      "detail": "name matches; production version 20261123190625 != repository version 20261123040000_growthos_restrict_service_role"
+    },
+    {
+      "production_version": "20261123222646",
+      "production_name": "growthos_delete_prospect",
+      "repo_version": "20261123050000_growthos_delete_prospect",
+      "repo_file": "20261123050000_growthos_delete_prospect.sql",
+      "classification": "VERSION_DRIFT",
+      "detail": "name matches; production version 20261123222646 != repository version 20261123050000_growthos_delete_prospect"
+    },
+    {
+      "production_version": "20261128164319",
+      "production_name": "growthos_gmail_connection",
+      "repo_version": "20261128164319_growthos_gmail_connection",
+      "repo_file": "20261128164319_growthos_gmail_connection.sql",
+      "classification": "EXACT",
+      "detail": "ledger version equals repository filename version"
+    },
+    {
+      "production_version": "20261128182200",
+      "production_name": "growthos_hunter_discovery_limiter",
+      "repo_version": "20261128182200_growthos_hunter_discovery_limiter",
+      "repo_file": "20261128182200_growthos_hunter_discovery_limiter.sql",
+      "classification": "EXACT",
+      "detail": "ledger version equals repository filename version"
+    },
+    {
+      "production_version": "20261128184655",
+      "production_name": "growthos_hunter_contacts",
+      "repo_version": "20261128184655_growthos_hunter_contacts",
+      "repo_file": "20261128184655_growthos_hunter_contacts.sql",
+      "classification": "EXACT",
+      "detail": "ledger version equals repository filename version"
+    },
+    {
+      "production_version": "20261128194439",
+      "production_name": "growthos_campaigns",
+      "repo_version": "20261128090000_growthos_campaigns",
+      "repo_file": "20261128090000_growthos_campaigns.sql",
+      "classification": "VERSION_DRIFT",
+      "detail": "name matches; production version 20261128194439 != repository version 20261128090000_growthos_campaigns"
+    },
+    {
+      "production_version": "20261130173227",
+      "production_name": "site_analytics",
+      "repo_version": "20261130000000_site_analytics",
+      "repo_file": "20261130000000_site_analytics.sql",
+      "classification": "VERSION_DRIFT",
+      "detail": "name matches; production version 20261130173227 != repository version 20261130000000_site_analytics"
+    },
+    {
+      "production_version": "20261130173246",
+      "production_name": "growthos_lifecycle",
+      "repo_version": "20261130000001_growthos_lifecycle",
+      "repo_file": "20261130000001_growthos_lifecycle.sql",
+      "classification": "VERSION_DRIFT",
+      "detail": "name matches; production version 20261130173246 != repository version 20261130000001_growthos_lifecycle"
+    }
+  ],
+  "repository_files": [
+    {
+      "repo_version": "20261123000000_growthos_foundation",
+      "repo_name": "growthos_foundation",
+      "repo_file": "20261123000000_growthos_foundation.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": "20261123185421",
+      "classification": "APPLIED_UNDER_DIFFERENT_VERSION"
+    },
+    {
+      "repo_version": "20261123010000_growthos_intelligence",
+      "repo_name": "growthos_intelligence",
+      "repo_file": "20261123010000_growthos_intelligence.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": "20261123185452",
+      "classification": "APPLIED_UNDER_DIFFERENT_VERSION"
+    },
+    {
+      "repo_version": "20261123020000_growthos_csv_import",
+      "repo_name": "growthos_csv_import",
+      "repo_file": "20261123020000_growthos_csv_import.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": "20261123185503",
+      "classification": "APPLIED_UNDER_DIFFERENT_VERSION"
+    },
+    {
+      "repo_version": "20261123030000_growthos_function_privileges",
+      "repo_name": "growthos_function_privileges",
+      "repo_file": "20261123030000_growthos_function_privileges.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": "20261123185719",
+      "classification": "APPLIED_UNDER_DIFFERENT_VERSION"
+    },
+    {
+      "repo_version": "20261123040000_growthos_restrict_service_role",
+      "repo_name": "growthos_restrict_service_role",
+      "repo_file": "20261123040000_growthos_restrict_service_role.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": "20261123190625",
+      "classification": "APPLIED_UNDER_DIFFERENT_VERSION"
+    },
+    {
+      "repo_version": "20261123050000_growthos_delete_prospect",
+      "repo_name": "growthos_delete_prospect",
+      "repo_file": "20261123050000_growthos_delete_prospect.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": "20261123222646",
+      "classification": "APPLIED_UNDER_DIFFERENT_VERSION"
+    },
+    {
+      "repo_version": "20261128090000_growthos_campaigns",
+      "repo_name": "growthos_campaigns",
+      "repo_file": "20261128090000_growthos_campaigns.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": "20261128194439",
+      "classification": "APPLIED_UNDER_DIFFERENT_VERSION"
+    },
+    {
+      "repo_version": "20261128164319_growthos_gmail_connection",
+      "repo_name": "growthos_gmail_connection",
+      "repo_file": "20261128164319_growthos_gmail_connection.sql",
+      "in_ledger_by_version": true,
+      "in_ledger_by_name_version": "20261128164319",
+      "classification": "APPLIED"
+    },
+    {
+      "repo_version": "20261128182200_growthos_hunter_discovery_limiter",
+      "repo_name": "growthos_hunter_discovery_limiter",
+      "repo_file": "20261128182200_growthos_hunter_discovery_limiter.sql",
+      "in_ledger_by_version": true,
+      "in_ledger_by_name_version": "20261128182200",
+      "classification": "APPLIED"
+    },
+    {
+      "repo_version": "20261128184655_growthos_hunter_contacts",
+      "repo_name": "growthos_hunter_contacts",
+      "repo_file": "20261128184655_growthos_hunter_contacts.sql",
+      "in_ledger_by_version": true,
+      "in_ledger_by_name_version": "20261128184655",
+      "classification": "APPLIED"
+    },
+    {
+      "repo_version": "20261130000000_site_analytics",
+      "repo_name": "site_analytics",
+      "repo_file": "20261130000000_site_analytics.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": "20261130173227",
+      "classification": "APPLIED_UNDER_DIFFERENT_VERSION"
+    },
+    {
+      "repo_version": "20261130000001_growthos_lifecycle",
+      "repo_name": "growthos_lifecycle",
+      "repo_file": "20261130000001_growthos_lifecycle.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": "20261130173246",
+      "classification": "APPLIED_UNDER_DIFFERENT_VERSION"
+    },
+    {
+      "repo_version": "20261201000001_attribution_view_service_role",
+      "repo_name": "attribution_view_service_role",
+      "repo_file": "20261201000001_attribution_view_service_role.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": null,
+      "classification": "UNAPPLIED"
+    },
+    {
+      "repo_version": "20261201000002_task_assignment_notifications",
+      "repo_name": "task_assignment_notifications",
+      "repo_file": "20261201000002_task_assignment_notifications.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": null,
+      "classification": "UNAPPLIED"
+    },
+    {
+      "repo_version": "20261201000003_document_management",
+      "repo_name": "document_management",
+      "repo_file": "20261201000003_document_management.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": null,
+      "classification": "UNAPPLIED"
+    },
+    {
+      "repo_version": "20261201000004_growthos_lifecycle_owner_policies",
+      "repo_name": "growthos_lifecycle_owner_policies",
+      "repo_file": "20261201000004_growthos_lifecycle_owner_policies.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": null,
+      "classification": "UNAPPLIED"
+    },
+    {
+      "repo_version": "20261201000005_backup_runs",
+      "repo_name": "backup_runs",
+      "repo_file": "20261201000005_backup_runs.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": null,
+      "classification": "UNAPPLIED"
+    },
+    {
+      "repo_version": "20261201000006_document_event_identity",
+      "repo_name": "document_event_identity",
+      "repo_file": "20261201000006_document_event_identity.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": null,
+      "classification": "UNAPPLIED"
+    },
+    {
+      "repo_version": "20261201000007_audit_event_integrity",
+      "repo_name": "audit_event_integrity",
+      "repo_file": "20261201000007_audit_event_integrity.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": null,
+      "classification": "UNAPPLIED"
+    },
+    {
+      "repo_version": "20261201000008_site_analytics_purge_hardening",
+      "repo_name": "site_analytics_purge_hardening",
+      "repo_file": "20261201000008_site_analytics_purge_hardening.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": null,
+      "classification": "UNAPPLIED"
+    },
+    {
+      "repo_version": "20261201000009_anon_privilege_hardening",
+      "repo_name": "anon_privilege_hardening",
+      "repo_file": "20261201000009_anon_privilege_hardening.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": null,
+      "classification": "UNAPPLIED"
+    },
+    {
+      "repo_version": "20261201000010_default_privilege_hardening",
+      "repo_name": "default_privilege_hardening",
+      "repo_file": "20261201000010_default_privilege_hardening.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": null,
+      "classification": "UNAPPLIED"
+    }
+  ],
+  "unapplied_in_dependency_order": [
+    {
+      "repo_version": "20261201000001_attribution_view_service_role",
+      "repo_name": "attribution_view_service_role",
+      "repo_file": "20261201000001_attribution_view_service_role.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": null,
+      "classification": "UNAPPLIED",
+      "creates": [],
+      "depends_on": [],
+      "depends_on_missing_in_production": [],
+      "safe_order": "applyable-now"
+    },
+    {
+      "repo_version": "20261201000002_task_assignment_notifications",
+      "repo_name": "task_assignment_notifications",
+      "repo_file": "20261201000002_task_assignment_notifications.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": null,
+      "classification": "UNAPPLIED",
+      "creates": [
+        "growth_task_assignments",
+        "growth_notifications",
+        "growth_notification_preferences"
+      ],
+      "depends_on": [
+        "growth_tasks",
+        "growth_activity"
+      ],
+      "depends_on_missing_in_production": [],
+      "safe_order": "applyable-now"
+    },
+    {
+      "repo_version": "20261201000003_document_management",
+      "repo_name": "document_management",
+      "repo_file": "20261201000003_document_management.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": null,
+      "classification": "UNAPPLIED",
+      "creates": [
+        "growth_documents",
+        "growth_document_events"
+      ],
+      "depends_on": [
+        "growth_activity"
+      ],
+      "depends_on_missing_in_production": [],
+      "safe_order": "applyable-now"
+    },
+    {
+      "repo_version": "20261201000004_growthos_lifecycle_owner_policies",
+      "repo_name": "growthos_lifecycle_owner_policies",
+      "repo_file": "20261201000004_growthos_lifecycle_owner_policies.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": null,
+      "classification": "UNAPPLIED",
+      "creates": [],
+      "depends_on": [],
+      "depends_on_missing_in_production": [],
+      "safe_order": "applyable-now"
+    },
+    {
+      "repo_version": "20261201000005_backup_runs",
+      "repo_name": "backup_runs",
+      "repo_file": "20261201000005_backup_runs.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": null,
+      "classification": "UNAPPLIED",
+      "creates": [
+        "growth_backup_runs"
+      ],
+      "depends_on": [],
+      "depends_on_missing_in_production": [],
+      "safe_order": "applyable-now"
+    },
+    {
+      "repo_version": "20261201000006_document_event_identity",
+      "repo_name": "document_event_identity",
+      "repo_file": "20261201000006_document_event_identity.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": null,
+      "classification": "UNAPPLIED",
+      "creates": [
+        "growth_document_audit_change",
+        "growth_authorize_document_access",
+        "growth_document_audit_ready"
+      ],
+      "depends_on": [
+        "growth_document_events"
+      ],
+      "depends_on_missing_in_production": [
+        "growth_document_events"
+      ],
+      "safe_order": "blocked-on-missing-object"
+    },
+    {
+      "repo_version": "20261201000007_audit_event_integrity",
+      "repo_name": "audit_event_integrity",
+      "repo_file": "20261201000007_audit_event_integrity.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": null,
+      "classification": "UNAPPLIED",
+      "creates": [
+        "growth_audit_lifecycle",
+        "growth_audit_task_assignment",
+        "growth_lifecycle_audit_ready"
+      ],
+      "depends_on": [
+        "growth_activity"
+      ],
+      "depends_on_missing_in_production": [],
+      "safe_order": "applyable-now"
+    },
+    {
+      "repo_version": "20261201000008_site_analytics_purge_hardening",
+      "repo_name": "site_analytics_purge_hardening",
+      "repo_file": "20261201000008_site_analytics_purge_hardening.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": null,
+      "classification": "UNAPPLIED",
+      "creates": [
+        "purge_site_analytics"
+      ],
+      "depends_on": [],
+      "depends_on_missing_in_production": [],
+      "safe_order": "applyable-now"
+    },
+    {
+      "repo_version": "20261201000009_anon_privilege_hardening",
+      "repo_name": "anon_privilege_hardening",
+      "repo_file": "20261201000009_anon_privilege_hardening.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": null,
+      "classification": "UNAPPLIED",
+      "creates": [],
+      "depends_on": [],
+      "depends_on_missing_in_production": [],
+      "safe_order": "applyable-now"
+    },
+    {
+      "repo_version": "20261201000010_default_privilege_hardening",
+      "repo_name": "default_privilege_hardening",
+      "repo_file": "20261201000010_default_privilege_hardening.sql",
+      "in_ledger_by_version": false,
+      "in_ledger_by_name_version": null,
+      "classification": "UNAPPLIED",
+      "creates": [],
+      "depends_on": [],
+      "depends_on_missing_in_production": [],
+      "safe_order": "applyable-now"
+    }
+  ]
+}

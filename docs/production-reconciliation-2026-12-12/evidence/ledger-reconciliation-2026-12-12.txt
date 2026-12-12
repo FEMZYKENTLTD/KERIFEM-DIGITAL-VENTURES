@@ -1,0 +1,50 @@
+=== Production ledger reconciliation ===
+
+production_version    name                                  class                             repo version
+--------------------------------------------------------------------------------------------------------------
+20261121150119        create_private_enquiries              PRODUCTION_ONLY                   supabase/enquiries.sql
+20261121174336        enquiry_admin_and_metrics             PRODUCTION_ONLY                   supabase/enquiry-admin.sql + supabase/enquiry-metrics.sql
+20261122135550        enquiry_notification_diagnostics      PRODUCTION_ONLY                   supabase/enquiry-notification-detail.sql
+20261123055948        enquiry_workflow_and_recycle_bin      PRODUCTION_ONLY                   supabase/enquiry-workflow.sql
+20261123060651        enquiry_metrics_orders_months         PRODUCTION_ONLY                   supabase/enquiry-metrics.sql
+20261123185421        growthos_foundation                   VERSION_DRIFT                     20261123000000_growthos_foundation
+20261123185452        growthos_intelligence                 VERSION_DRIFT                     20261123010000_growthos_intelligence
+20261123185503        growthos_csv_import                   VERSION_DRIFT                     20261123020000_growthos_csv_import
+20261123185719        growthos_function_privileges          VERSION_DRIFT                     20261123030000_growthos_function_privileges
+20261123190625        growthos_restrict_service_role        VERSION_DRIFT                     20261123040000_growthos_restrict_service_role
+20261123222646        growthos_delete_prospect              VERSION_DRIFT                     20261123050000_growthos_delete_prospect
+20261128164319        growthos_gmail_connection             EXACT                             20261128164319_growthos_gmail_connection
+20261128182200        growthos_hunter_discovery_limiter     EXACT                             20261128182200_growthos_hunter_discovery_limiter
+20261128184655        growthos_hunter_contacts              EXACT                             20261128184655_growthos_hunter_contacts
+20261128194439        growthos_campaigns                    VERSION_DRIFT                     20261128090000_growthos_campaigns
+20261130173227        site_analytics                        VERSION_DRIFT                     20261130000000_site_analytics
+20261130173246        growthos_lifecycle                    VERSION_DRIFT                     20261130000001_growthos_lifecycle
+
+=== Repository migrations ===
+
+20261123000000_growthos_foundation            APPLIED_UNDER_DIFFERENT_VERSION   
+20261123010000_growthos_intelligence          APPLIED_UNDER_DIFFERENT_VERSION   
+20261123020000_growthos_csv_import            APPLIED_UNDER_DIFFERENT_VERSION   
+20261123030000_growthos_function_privileges   APPLIED_UNDER_DIFFERENT_VERSION   
+20261123040000_growthos_restrict_service_role APPLIED_UNDER_DIFFERENT_VERSION   
+20261123050000_growthos_delete_prospect       APPLIED_UNDER_DIFFERENT_VERSION   
+20261128090000_growthos_campaigns             APPLIED_UNDER_DIFFERENT_VERSION   
+20261130000000_site_analytics                 APPLIED_UNDER_DIFFERENT_VERSION   
+20261130000001_growthos_lifecycle             APPLIED_UNDER_DIFFERENT_VERSION   
+20261201000001_attribution_view_service_role  UNAPPLIED                         
+20261201000002_task_assignment_notifications  UNAPPLIED                         
+20261201000003_document_management            UNAPPLIED                         
+20261201000004_growthos_lifecycle_owner_policiesUNAPPLIED                         
+20261201000005_backup_runs                    UNAPPLIED                         
+20261201000006_document_event_identity        UNAPPLIED                         
+20261201000007_audit_event_integrity          UNAPPLIED                         
+20261201000008_site_analytics_purge_hardening UNAPPLIED                         
+20261201000009_anon_privilege_hardening       UNAPPLIED                         
+20261201000010_default_privilege_hardening    UNAPPLIED                         
+
+Applied: 3
+Applied under a different version: 9
+Unapplied: 10
+
+Unapplied migrations blocked on objects production lacks: 1
+  20261201000006_document_event_identity.sql  missing: growth_document_events

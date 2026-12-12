@@ -72,6 +72,12 @@ jobs:
       # copies, and production's actual columns, from drifting apart.
       - name: Base schema parity (enquiries definition across fixtures)
         run: npm run test:base-schema-parity
+      # Reproduces the ACTUAL production state (28 tables, 15 anon-TRUNCATE) rather than the
+      # full repository set, then proves the pending migrations apply in order and remove the
+      # exposure. The existing production-shaped fixture shows 2 anon-TRUNCATE tables
+      # because it includes a migration production has never received.
+      - name: Production fidelity and migration ordering
+        run: npm run test:production-fidelity
       # Asserts the hardening migrations actually change grant state as documented, and
       # that a NEW table is not born world-destructive. The default-privilege check is
       # the one that prevents the next recurrence rather than the current one.

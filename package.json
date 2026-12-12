@@ -48,6 +48,7 @@
     "test:partial-failure": "node scripts/db/partial-failure-analysis.mjs",
     "test:permission-matrix": "node scripts/db/permission-matrix.mjs",
     "test:portfolio-links": "node scripts/site/portfolio-links.mjs",
+    "test:production-fidelity": "node scripts/db/production-fidelity.test.mjs",
     "test:qualify": "tsx scripts/qualify-check.ts",
     "test:rerun-audit": "node scripts/db/probe-rerun.mjs",
     "test:security-remediation": "node scripts/db/security-remediation.test.mjs",
