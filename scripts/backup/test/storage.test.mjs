@@ -9,6 +9,8 @@ import { once } from 'node:events';
 
 const store = new Map(); // `${bucket}/${path}` -> { bytes: Buffer, mimetype, createdAt }
 const buckets = new Map(); // id -> config
+let corruptReadback = false;
+let failBucketCreation = false;
 
 function json(res, code, body) {
   const payload = Buffer.from(JSON.stringify(body));
@@ -30,6 +32,7 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, [...buckets.values()]);
   }
   if (url.pathname === '/storage/v1/bucket' && req.method === 'POST') {
+    if (failBucketCreation) return json(res, 503, { error: 'unavailable' });
     const body = JSON.parse((await readBody()).toString() || '{}');
     buckets.set(body.id, {
       id: body.id,
@@ -68,7 +71,7 @@ const server = http.createServer(async (req, res) => {
     const obj = store.get(`${bucket}/${path}`);
     if (!obj) return json(res, 404, { error: 'not found' });
     res.writeHead(200, { 'Content-Type': obj.mimetype });
-    return res.end(obj.bytes);
+    return res.end(corruptReadback ? Buffer.from('corrupt') : obj.bytes);
   }
   if (objMatch && req.method === 'POST') {
     const [, bucket, rest] = objMatch;
@@ -90,7 +93,9 @@ const port = server.address().port;
 process.env.BACKUP_STORAGE_BASE_URL = `http://127.0.0.1:${port}`;
 process.env.BACKUP_STORAGE_SERVICE_KEY = 'mock-service-key-for-tests';
 
-const { snapshotStorage, restoreStorage, listBuckets } = await import('../lib/storage.mjs');
+const { snapshotStorage, restoreStorage, listBuckets, storageRestoreVerified } = await import(
+  '../lib/storage.mjs'
+);
 
 // Seed a bucket + two objects incl. tricky bytes.
 buckets.set('documents', {
@@ -134,6 +139,10 @@ const restore = await restoreStorage({
 });
 assert.deepEqual(restore.bucketsCreated, ['documents']);
 assert.equal(restore.objects.length, 2);
+assert.equal(storageRestoreVerified(restore), true);
+assert.equal(storageRestoreVerified({ objects: [{ ok: true, verified: false }] }), false);
+assert.equal(storageRestoreVerified({ objects: [{ ok: false, verified: false }] }), false);
+assert.equal(storageRestoreVerified({}), false);
 assert.ok(
   restore.objects.every((r) => r.ok),
   JSON.stringify(restore.objects),
@@ -156,6 +165,55 @@ assert.equal(
 const after = await listBuckets();
 assert.equal(after[0].public, false);
 assert.equal(after[0].file_size_limit, 1048576);
+
+// Duplicate destinations are rejected before any bucket or object changes.
+const savedObject = Buffer.from(store.get('documents/notes.txt').bytes);
+const savedBuckets = buckets.size;
+await assert.rejects(
+  restoreStorage({
+    objects: [snapshot.objects[0], snapshot.objects[0]],
+    bucketConfig: snapshot.bucketConfig,
+  }),
+  /duplicate storage target/,
+);
+assert.equal(buckets.size, savedBuckets);
+assert.deepEqual(store.get('documents/notes.txt').bytes, savedObject);
+// Corrected input remains retryable.
+const retry = await restoreStorage({ objects: [snapshot.objects[0]], bucketConfig: [] });
+assert.equal(storageRestoreVerified(retry), true);
+
+// Existing target behavior: the current implementation intentionally upserts.
+// This test is descriptive, NOT a safety approval for non-disposable targets.
+const existing = snapshot.objects.find((o) => o.path === 'notes.txt');
+store.set('documents/notes.txt', {
+  bytes: Buffer.from('previous synthetic target'),
+  mimetype: 'text/plain',
+  createdAt: '2026-01-01T00:00:00Z',
+});
+const replaced = await restoreStorage({ objects: [existing], bucketConfig: [] });
+assert.equal(storageRestoreVerified(replaced), true);
+assert.deepEqual(
+  store.get('documents/notes.txt').bytes,
+  before.get('documents/notes.txt').bytes,
+  'existing object is overwritten by upsert',
+);
+
+// A successful HTTP upload with corrupt read-back must never pass verification.
+corruptReadback = true;
+const corrupt = await restoreStorage({ objects: [snapshot.objects[0]], bucketConfig: [] });
+assert.equal(corrupt.objects[0].ok, true);
+assert.equal(corrupt.objects[0].verified, false);
+assert.equal(storageRestoreVerified(corrupt), false);
+corruptReadback = false;
+
+// A bucket creation failure is fatal, even if no objects would be uploaded.
+buckets.clear();
+failBucketCreation = true;
+await assert.rejects(
+  restoreStorage({ objects: [], bucketConfig: snapshot.bucketConfig }),
+  /bucket documents: create HTTP 503/,
+);
+failBucketCreation = false;
 
 server.close();
 console.log('storage.test OK');

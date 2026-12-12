@@ -1,0 +1,39 @@
+{
+  "artifact": "production schema structural digest",
+  "captured_from": "project enhvqlqsuulfjyvmqxxv, read-only, 2026-12-10T03:14Z",
+  "server_version": "17.12",
+  "note": "DDL text and the full logical bundle contain customer data and are deliberately NOT committed to this repository. This file records only the digests and counts needed to prove a later capture or restore matches.",
+  "tables": {
+    "count": 28,
+    "checksum_md5": "33788f73c42bcaa4a39038289dc4f17c",
+    "checksum_method": "md5 of create-table DDL ordered by table name"
+  },
+  "functions": {
+    "count": 15,
+    "checksum_md5": "7f63b49e6edb2965659266a907e34b55",
+    "search_path_pinned_empty": 14,
+    "search_path_not_pinned": ["public.purge_site_analytics -> search_path=public"]
+  },
+  "triggers_indexes_constraints_policies": {
+    "count": 266,
+    "checksum_md5": "bbc13bb0ec0cc51646c5a0ac601b9e5e",
+    "components": ["5 triggers", "67 indexes", "179 constraints", "15 policies"]
+  },
+  "grants": {
+    "count": 121,
+    "checksum_md5": "5542a552a9ffb3e1e23d24c6d14db8d2",
+    "note": "table, function and schema grants to anon, authenticated and service_role"
+  },
+  "row_counts": {
+    "public.enquiries": 4,
+    "public.site_analytics_events": 253,
+    "public.site_analytics_sessions": 22,
+    "public.growth_gmail_connection": 1,
+    "public.growth_gmail_connection_audit": 1,
+    "public.growth_discovery_requests": 1,
+    "all_other_public_tables": 0
+  },
+  "storage": { "buckets": 0, "objects": 0 },
+  "migration_ledger_entries": 17,
+  "database_size_bytes": 14300851
+}

@@ -3,8 +3,14 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { requireOwner } from '@/lib/admin-auth';
+import { lifecycleAuditReady } from '@/lib/growth-audit';
 
 const uuid = () => z.string().uuid();
+// Refuse mutations until 20261201000007's owner-session audit triggers exist;
+// otherwise the change would succeed with no audit record.
+const ensureAudit = async (db: Awaited<ReturnType<typeof requireOwner>>, path: string) => {
+  if (!(await lifecycleAuditReady(db))) redirect(`${path}?notice=audit-unavailable`);
+};
 const str = (max: number) => z.string().trim().max(max);
 const money = z
   .string()
@@ -14,25 +20,6 @@ const dateOpt = z
   .string()
   .trim()
   .refine((s) => !s || /^\d{4}-\d{2}-\d{2}$/.test(s), 'Use YYYY-MM-DD');
-const logActivity = async (
-  db: Awaited<ReturnType<typeof requireOwner>>,
-  prospectId: string | null,
-  event: string,
-  detail: string,
-) => {
-  if (!prospectId) return;
-  try {
-    await db.from('growth_activity').insert({
-      prospect_id: prospectId,
-      actor_id: (await db.auth.getUser()).data.user?.id ?? null,
-      event,
-      detail,
-    });
-  } catch {
-    // Activity logging must never block the action.
-  }
-};
-
 /* ── Contacts ─────────────────────────────────────────────────────────── */
 const contactSchema = z.object({
   name: str(160).min(1),
@@ -47,18 +34,13 @@ export async function addContact(prospectId: string, fields: FormData) {
   const db = await requireOwner();
   if (!uuid().safeParse(prospectId).success) redirect('/admin/growth-os/prospects');
   const path = `/admin/growth-os/prospects/${prospectId}`;
+  await ensureAudit(db, path);
   const parsed = contactSchema.safeParse(Object.fromEntries(fields));
   if (!parsed.success) redirect(`${path}?notice=invalid`);
   const { error } = await db
     .from('growth_contacts')
     .insert({ ...parsed.data, prospect_id: prospectId });
   if (error) redirect(`${path}?notice=failed`);
-  await logActivity(
-    db,
-    prospectId,
-    'crm_contact_added',
-    `contact:${parsed.data.name.slice(0, 80)}`,
-  );
   revalidatePath(path);
   redirect(`${path}?notice=saved`);
 }
@@ -76,6 +58,7 @@ export async function addCommunication(prospectId: string, fields: FormData) {
   const db = await requireOwner();
   if (!uuid().safeParse(prospectId).success) redirect('/admin/growth-os/prospects');
   const path = `/admin/growth-os/prospects/${prospectId}`;
+  await ensureAudit(db, path);
   const parsed = communicationSchema.safeParse(Object.fromEntries(fields));
   if (!parsed.success) redirect(`${path}?notice=invalid`);
   const occurred = parsed.data.occurred_at ? new Date(parsed.data.occurred_at) : new Date();
@@ -91,12 +74,6 @@ export async function addCommunication(prospectId: string, fields: FormData) {
       : occurred.toISOString(),
   });
   if (error) redirect(`${path}?notice=failed`);
-  await logActivity(
-    db,
-    prospectId,
-    'crm_communication',
-    `${parsed.data.direction}:${parsed.data.channel}`,
-  );
   revalidatePath(path);
   redirect(`${path}?notice=saved`);
 }
@@ -106,13 +83,13 @@ export async function addNote(prospectId: string, fields: FormData) {
   const db = await requireOwner();
   if (!uuid().safeParse(prospectId).success) redirect('/admin/growth-os/prospects');
   const path = `/admin/growth-os/prospects/${prospectId}`;
+  await ensureAudit(db, path);
   const body = str(5000).safeParse(fields.get('body') || '');
   if (!body.success || !body.data) redirect(`${path}?notice=invalid`);
   const { error } = await db
     .from('growth_notes')
     .insert({ prospect_id: prospectId, body: body.data });
   if (error) redirect(`${path}?notice=failed`);
-  await logActivity(db, prospectId, 'crm_note_added', 'note recorded');
   revalidatePath(path);
   redirect(`${path}?notice=saved`);
 }
@@ -132,6 +109,7 @@ export async function addOpportunity(prospectId: string, fields: FormData) {
   const db = await requireOwner();
   if (!uuid().safeParse(prospectId).success) redirect('/admin/growth-os/prospects');
   const path = `/admin/growth-os/prospects/${prospectId}`;
+  await ensureAudit(db, path);
   const parsed = opportunitySchema.safeParse(Object.fromEntries(fields));
   if (!parsed.success) redirect(`${path}?notice=invalid`);
   const min = parsed.data.budget_min ? Number(parsed.data.budget_min) : null;
@@ -151,12 +129,6 @@ export async function addOpportunity(prospectId: string, fields: FormData) {
     indicative: true, // budgets are guidance ranges, never fixed quotes
   });
   if (error) redirect(`${path}?notice=failed`);
-  await logActivity(
-    db,
-    prospectId,
-    'crm_opportunity_created',
-    `opportunity:${parsed.data.name.slice(0, 80)}`,
-  );
   revalidatePath(path);
   redirect(`${path}?notice=saved`);
 }
@@ -169,11 +141,11 @@ export async function setOpportunityStage(
   const stage = String(fields.get('stage') || '');
   const allowed = ['lead', 'qualified', 'discovery', 'proposal', 'negotiation', 'won', 'lost'];
   const path = `/admin/growth-os/prospects/${prospectId}`;
+  await ensureAudit(db, path);
   if (!uuid().safeParse(opportunityId).success || !allowed.includes(stage))
     redirect(`${path}?notice=invalid`);
   const { error } = await db.from('growth_opportunities').update({ stage }).eq('id', opportunityId);
   if (error) redirect(`${path}?notice=failed`);
-  await logActivity(db, prospectId, 'crm_opportunity_stage', `stage:${stage}`);
   revalidatePath(path);
   revalidatePath('/admin/growth-os/pipeline');
   redirect(`${path}?notice=saved`);
@@ -196,6 +168,7 @@ export async function addProposal(prospectId: string, fields: FormData) {
   const db = await requireOwner();
   if (!uuid().safeParse(prospectId).success) redirect('/admin/growth-os/prospects');
   const path = `/admin/growth-os/prospects/${prospectId}`;
+  await ensureAudit(db, path);
   const parsed = proposalSchema.safeParse(Object.fromEntries(fields));
   if (!parsed.success) redirect(`${path}?notice=invalid`);
   const min = parsed.data.budget_min ? Number(parsed.data.budget_min) : null;
@@ -216,18 +189,13 @@ export async function addProposal(prospectId: string, fields: FormData) {
     status: 'draft',
   });
   if (error) redirect(`${path}?notice=failed`);
-  await logActivity(
-    db,
-    prospectId,
-    'crm_proposal_created',
-    `proposal:${parsed.data.title.slice(0, 80)}`,
-  );
   revalidatePath(path);
   redirect(`${path}?notice=saved`);
 }
 export async function setProposalStatus(proposalId: string, prospectId: string, fields: FormData) {
   const db = await requireOwner();
   const path = `/admin/growth-os/prospects/${prospectId}`;
+  await ensureAudit(db, path);
   const status = String(fields.get('status') || '');
   const revisionNote = str(2000).safeParse(fields.get('revision') || '');
   const allowed = ['draft', 'sent', 'accepted', 'declined', 'expired'];
@@ -252,7 +220,6 @@ export async function setProposalStatus(proposalId: string, prospectId: string, 
     .update(bump ? { status, version: currentVersion + 1 } : { status })
     .eq('id', proposalId);
   if (error) redirect(`${path}?notice=failed`);
-  await logActivity(db, prospectId || null, 'crm_proposal_status', `status:${status}`);
   revalidatePath(path);
   revalidatePath('/admin/growth-os/proposals');
   redirect(`${path}?notice=saved`);
@@ -260,6 +227,7 @@ export async function setProposalStatus(proposalId: string, prospectId: string, 
 export async function createProjectFromProposal(proposalId: string, prospectId: string) {
   const db = await requireOwner();
   const path = `/admin/growth-os/prospects/${prospectId}`;
+  await ensureAudit(db, path);
   if (!uuid().safeParse(proposalId).success) redirect('/admin/growth-os/projects');
   const { data: proposal } = await db
     .from('growth_proposals')
@@ -289,12 +257,6 @@ export async function createProjectFromProposal(proposalId: string, prospectId: 
       { item: 'Success criteria recorded', done: false },
     ],
   });
-  await logActivity(
-    db,
-    proposal.prospect_id,
-    'crm_project_created',
-    `project:${proposal.title.slice(0, 80)}`,
-  );
   revalidatePath('/admin/growth-os/projects');
   redirect(`/admin/growth-os/projects/${project.id}?notice=saved`);
 }
@@ -305,6 +267,7 @@ export async function setProjectStatus(projectId: string, fields: FormData) {
   const status = String(fields.get('status') || '');
   const allowed = ['planning', 'active', 'on_hold', 'delivered', 'closed'];
   const path = `/admin/growth-os/projects/${projectId}`;
+  await ensureAudit(db, path);
   if (!uuid().safeParse(projectId).success || !allowed.includes(status))
     redirect(`${path}?notice=invalid`);
   const { error } = await db.from('growth_projects').update({ status }).eq('id', projectId);
@@ -315,6 +278,7 @@ export async function setProjectStatus(projectId: string, fields: FormData) {
 export async function setProjectProgress(projectId: string, fields: FormData) {
   const db = await requireOwner();
   const path = `/admin/growth-os/projects/${projectId}`;
+  await ensureAudit(db, path);
   const progress = z.coerce.number().int().min(0).max(100).safeParse(fields.get('progress'));
   if (!uuid().safeParse(projectId).success || !progress.success) redirect(`${path}?notice=invalid`);
   const { error } = await db
@@ -328,6 +292,7 @@ export async function setProjectProgress(projectId: string, fields: FormData) {
 export async function addMilestone(projectId: string, fields: FormData) {
   const db = await requireOwner();
   const path = `/admin/growth-os/projects/${projectId}`;
+  await ensureAudit(db, path);
   const title = str(200).safeParse(fields.get('title') || '');
   const due = dateOpt.safeParse(fields.get('due_date') || '');
   if (!uuid().safeParse(projectId).success || !title.success || !title.data || !due.success)
@@ -345,6 +310,7 @@ export async function setMilestoneStatus(milestoneId: string, projectId: string,
   const db = await requireOwner();
   const status = String(fields.get('status') || '');
   const path = `/admin/growth-os/projects/${projectId}`;
+  await ensureAudit(db, path);
   if (!['pending', 'in_progress', 'done'].includes(status)) redirect(`${path}?notice=invalid`);
   const { error } = await db.from('growth_milestones').update({ status }).eq('id', milestoneId);
   if (error) redirect(`${path}?notice=failed`);
@@ -354,6 +320,7 @@ export async function setMilestoneStatus(milestoneId: string, projectId: string,
 export async function addProjectTask(projectId: string, fields: FormData) {
   const db = await requireOwner();
   const path = `/admin/growth-os/projects/${projectId}`;
+  await ensureAudit(db, path);
   const title = str(300).safeParse(fields.get('title') || '');
   const assignee = str(120).safeParse(fields.get('assignee') || '');
   const depends = str(300).safeParse(fields.get('depends_on') || '');
@@ -375,6 +342,7 @@ export async function setProjectTaskStatus(taskId: string, projectId: string, fi
   const db = await requireOwner();
   const status = String(fields.get('status') || '');
   const path = `/admin/growth-os/projects/${projectId}`;
+  await ensureAudit(db, path);
   if (!['open', 'in_progress', 'done', 'blocked'].includes(status))
     redirect(`${path}?notice=invalid`);
   const { error } = await db.from('growth_project_tasks').update({ status }).eq('id', taskId);
@@ -385,6 +353,7 @@ export async function setProjectTaskStatus(taskId: string, projectId: string, fi
 export async function toggleOnboardingItem(projectId: string, index: number) {
   const db = await requireOwner();
   const path = `/admin/growth-os/projects/${projectId}`;
+  await ensureAudit(db, path);
   if (!uuid().safeParse(projectId).success || !Number.isInteger(index) || index < 0 || index > 50)
     redirect(`${path}?notice=invalid`);
   const { data } = await db
@@ -412,6 +381,7 @@ export async function toggleOnboardingItem(projectId: string, index: number) {
 export async function addRetentionReview(projectId: string, fields: FormData) {
   const db = await requireOwner();
   const path = `/admin/growth-os/projects/${projectId}`;
+  await ensureAudit(db, path);
   const outcome = str(2000).safeParse(fields.get('outcome') || '');
   const next = str(2000).safeParse(fields.get('next_action') || '');
   const reviewOn = dateOpt.safeParse(fields.get('review_on') || '');

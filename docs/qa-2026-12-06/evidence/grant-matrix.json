@@ -1,0 +1,219 @@
+{
+  "generatedFrom": "npm run test:migrations (fresh install of every repo migration)",
+  "relations": 34,
+  "rows": [
+    {
+      "relation": "enquiries",
+      "anon": [],
+      "authenticated": [],
+      "service_role": ["INSERT", "SELECT", "UPDATE"]
+    },
+    {
+      "relation": "growth_activity",
+      "anon": [],
+      "authenticated": ["SELECT"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_agent_runs",
+      "anon": [],
+      "authenticated": ["SELECT"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_backup_runs",
+      "anon": [],
+      "authenticated": ["SELECT"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_campaigns",
+      "anon": [],
+      "authenticated": ["DELETE", "INSERT", "SELECT", "UPDATE"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_communications",
+      "anon": [],
+      "authenticated": ["INSERT", "SELECT", "UPDATE"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_contacts",
+      "anon": [],
+      "authenticated": ["INSERT", "SELECT", "UPDATE"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_deletion_audit",
+      "anon": [],
+      "authenticated": ["SELECT"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_discovery_requests",
+      "anon": [],
+      "authenticated": ["SELECT"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_document_events",
+      "anon": [],
+      "authenticated": ["SELECT"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_documents",
+      "anon": [],
+      "authenticated": ["INSERT", "SELECT", "UPDATE"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_evidence",
+      "anon": [],
+      "authenticated": ["INSERT", "SELECT"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_gmail_connection",
+      "anon": [],
+      "authenticated": [],
+      "service_role": []
+    },
+    {
+      "relation": "growth_gmail_connection_audit",
+      "anon": [],
+      "authenticated": [],
+      "service_role": []
+    },
+    {
+      "relation": "growth_hunter_contact_requests",
+      "anon": [],
+      "authenticated": ["SELECT"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_hunter_contacts",
+      "anon": [],
+      "authenticated": ["INSERT", "SELECT"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_milestones",
+      "anon": [],
+      "authenticated": ["INSERT", "SELECT", "UPDATE"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_notes",
+      "anon": [],
+      "authenticated": ["INSERT", "SELECT", "UPDATE"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_notification_preferences",
+      "anon": [],
+      "authenticated": ["INSERT", "SELECT", "UPDATE"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_notifications",
+      "anon": [],
+      "authenticated": ["INSERT", "SELECT", "UPDATE"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_onboarding_checklist",
+      "anon": [],
+      "authenticated": ["INSERT", "SELECT", "UPDATE"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_opportunities",
+      "anon": [],
+      "authenticated": ["INSERT", "SELECT", "UPDATE"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_project_tasks",
+      "anon": [],
+      "authenticated": ["INSERT", "SELECT", "UPDATE"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_projects",
+      "anon": [],
+      "authenticated": ["INSERT", "SELECT", "UPDATE"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_proposal_revisions",
+      "anon": [],
+      "authenticated": ["INSERT", "SELECT", "UPDATE"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_proposals",
+      "anon": [],
+      "authenticated": ["INSERT", "SELECT", "UPDATE"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_prospect_tags",
+      "anon": [],
+      "authenticated": ["INSERT", "SELECT", "UPDATE"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_prospects",
+      "anon": [],
+      "authenticated": ["INSERT", "SELECT", "UPDATE"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_retention_reviews",
+      "anon": [],
+      "authenticated": ["INSERT", "SELECT", "UPDATE"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_tags",
+      "anon": [],
+      "authenticated": ["INSERT", "SELECT", "UPDATE"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_task_assignments",
+      "anon": [],
+      "authenticated": ["INSERT", "SELECT"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_tasks",
+      "anon": [],
+      "authenticated": ["INSERT", "SELECT", "UPDATE"],
+      "service_role": []
+    },
+    {
+      "relation": "site_analytics_events",
+      "anon": [],
+      "authenticated": [],
+      "service_role": ["INSERT", "SELECT", "UPDATE"]
+    },
+    {
+      "relation": "site_analytics_sessions",
+      "anon": [],
+      "authenticated": [],
+      "service_role": ["INSERT", "SELECT", "UPDATE"]
+    }
+  ],
+  "truncatableByClientRole": 0,
+  "rlsDisabled": [],
+  "views": [
+    {
+      "view": "growth_campaign_attribution",
+      "securityInvoker": "on",
+      "anon": []
+    }
+  ]
+}

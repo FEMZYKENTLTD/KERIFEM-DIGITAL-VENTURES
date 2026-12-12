@@ -63,10 +63,33 @@ for migration in "$ROOT"/supabase/migrations/*.sql; do
     -c "insert into supabase_migrations.schema_migrations(version, name) values ('$version', '$(basename "$migration")') on conflict do nothing;" >/dev/null
 done
 
+if [ "${GROWTHOS_DB_DRILL:-0}" = 1 ]; then
+  echo "== reapply document identity migration on disposable schema"
+  "$PSQL" -v ON_ERROR_STOP=1 -q -d "$DB_SRC" -f "$ROOT/supabase/migrations/20261201000006_document_event_identity.sql"
+fi
+
 echo "== seeding synthetic data with tricky values"
 "$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -d "$DB_SRC" -f "$SEED" >/dev/null
+if [ "${GROWTHOS_DB_DRILL:-0}" = 1 ]; then
+  echo "== isolated database-backed GrowthOS lifecycle and RLS"
+  "$PSQL" -v ON_ERROR_STOP=1 -d "$DB_SRC" -f "$ROOT/scripts/growthos/postgres-lifecycle-check.sql"
+  "$PSQL" -v ON_ERROR_STOP=1 -d "$DB_SRC" -f "$ROOT/scripts/growthos/document-identity-check.sql"
+  "$PSQL" -v ON_ERROR_STOP=1 -d "$DB_SRC" -f "$ROOT/scripts/growthos/audit-integrity-check.sql"
+  "$PSQL" -v ON_ERROR_STOP=1 -d "$DB_SRC" -f "$ROOT/scripts/growthos/anon-privilege-check.sql"
+  "$PSQL" -v ON_ERROR_STOP=1 -d "$DB_SRC" -f "$ROOT/scripts/growthos/analytics-purge-check.sql"
+fi
 SOURCE_COUNT=$("$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -At -d "$DB_SRC" -c 'select count(*) from public.growth_prospects;')
 echo "seeded growth_prospects: $SOURCE_COUNT rows"
+
+if [ "${STORAGE_DRILL:-0}" = 1 ]; then
+  # This test must never contact an external Storage service.
+  for url in "${BACKUP_STORAGE_BASE_URL:-}" "${TEST_STORAGE_TARGET_URL:-}"; do
+    [[ "$url" =~ ^http://127\.0\.0\.1:[0-9]+$ ]] || { echo "unsafe mock storage URL"; exit 1; }
+  done
+  export BACKUP_STORAGE_SERVICE_KEY=synthetic-test-key
+  "$PSQL" -v ON_ERROR_STOP=1 -q -d "$DB_SRC" -c "select set_config('app.uid', 'c4bc43b2-d5bd-448e-bac8-02f87df9dcc8', false); insert into public.growth_documents (entity_type,entity_id,file_name,content_type,size_bytes,storage_path) select 'prospect',id,'brief.txt','text/plain',21,'synthetic/brief.txt' from public.growth_prospects order by id limit 1;"
+  echo "== synthetic document reference seeded"
+fi
 
 echo "== running encrypted backup (local destination)"
 BACKUP_KEY="$(openssl rand -hex 32)"
@@ -74,7 +97,9 @@ export BACKUP_ENCRYPTION_KEY="$BACKUP_KEY"
 export BACKUP_DATABASE_URL="$DB_URL_SRC"
 export BACKUP_LOCAL_DIR="$WORK/dest"
 export PGBIN PSQL_BIN="$PSQL" PG_DUMP_BIN="$PG_DUMP" PG_RESTORE_BIN="$PG_RESTORE" PSQL="$PSQL"
-BACKUP_OUTPUT="$(node "$ROOT/scripts/backup/backup.mjs" --destination local --no-storage 2>&1)" || { echo "$BACKUP_OUTPUT"; echo "BACKUP FAILED"; exit 1; }
+BACKUP_FLAGS=(--destination local)
+if [ "${STORAGE_DRILL:-0}" != 1 ]; then BACKUP_FLAGS+=(--no-storage); fi
+BACKUP_OUTPUT="$(node "$ROOT/scripts/backup/backup.mjs" "${BACKUP_FLAGS[@]}" 2>&1)" || { echo "$BACKUP_OUTPUT"; echo "BACKUP FAILED"; exit 1; }
 echo "$BACKUP_OUTPUT" | tail -25
 BACKUP_ID="$(printf '%s\n' "$BACKUP_OUTPUT" | grep -o 'kerifem-backup-[0-9TZ]*' | head -1)"
 ARTIFACT="$WORK/dest/${BACKUP_ID}.kern"
@@ -104,8 +129,69 @@ fi
 if grep -q 'growth_prospects' "$DUMP_LIST"; then echo "app tables present in dump — ok"; else echo "app tables MISSING from dump — FAIL"; exit 1; fi
 
 echo "== restoring into SECOND empty database (disposable)"
-restore_output="$(node "$ROOT/scripts/backup/restore.mjs" --artifact "$ARTIFACT" --target-url "$DB_URL_DST" --confirm disposable --skip-storage 2>&1)" || { echo "$restore_output"; echo "RESTORE FAILED"; exit 1; }
+RESTORE_FLAGS=(--artifact "$ARTIFACT" --target-url "$DB_URL_DST" --confirm disposable)
+if [ "${STORAGE_DRILL:-0}" = 1 ]; then
+  export BACKUP_STORAGE_BASE_URL="$TEST_STORAGE_TARGET_URL"
+else
+  RESTORE_FLAGS+=(--skip-storage)
+fi
+if [ "${STORAGE_FAILURE_DRILL:-0}" = 1 ]; then
+  [ "${STORAGE_DRILL:-0}" = 1 ] || { echo "failure drill requires mock storage"; exit 1; }
+  BEFORE_SHA=$(sha256sum "$ARTIFACT" | cut -d' ' -f1)
+  set +e
+  failed_output="$(node "$ROOT/scripts/backup/restore.mjs" "${RESTORE_FLAGS[@]}" 2>&1)"
+  failed_status=$?
+  set -e
+  [ "$failed_status" -ne 0 ] || { echo "unexpected storage failure success"; exit 1; }
+  [[ "$failed_output" == *"database restored via pg_restore"* ]] || { echo "database did not reach expected stage"; exit 1; }
+  [[ "$failed_output" == *"STORAGE RESTORE FAILED"* ]] || { echo "missing storage failure indication"; exit 1; }
+  [ "$(sha256sum "$ARTIFACT" | cut -d' ' -f1)" = "$BEFORE_SHA" ] || { echo "backup changed after failure"; exit 1; }
+  [ "$("$PSQL" -At -d "$DB_DST" -c 'select count(*) from public.growth_prospects')" = "$SOURCE_COUNT" ] || { echo "expected database partial state absent"; exit 1; }
+  echo "PASS: failed Storage returned nonzero after DB restoration; backup unchanged; partial target remains"
+  # Retry is explicitly destructive to this disposable target only.
+  RESTORE_FLAGS+=(--wipe-target)
+fi
+restore_output="$(node "$ROOT/scripts/backup/restore.mjs" "${RESTORE_FLAGS[@]}" 2>&1)" || { echo "$restore_output"; echo "RESTORE FAILED"; exit 1; }
 echo "$restore_output"
+
+if [ "${STORAGE_DRILL:-0}" = 1 ]; then
+  DOC_REF=$("$PSQL" -At -d "$DB_DST" -c "select storage_path from public.growth_documents where file_name='brief.txt';")
+  [ "$DOC_REF" = 'synthetic/brief.txt' ] || { echo "DOCUMENT REFERENCE MISMATCH"; exit 1; }
+  echo "restored document path: $DOC_REF"
+fi
+
+echo "== independent schema verification (not trusting restore.mjs's own report)"
+# restore.mjs prints "tables: source=34 target=34". That is the tool grading its own
+# homework. These counts come from psql against the restored database and are compared
+# to numbers queried from the SOURCE database, so a restore that dropped or duplicated
+# objects fails here even if restore.mjs reports success.
+indep() {
+  "$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -At -d "$1" -c "$2"
+}
+for probe in "tables|select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r'" \
+             "policies|select count(*) from pg_policies where schemaname='public'" \
+             "indexes|select count(*) from pg_indexes where schemaname='public'" \
+             "functions|select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public'"; do
+  label="${probe%%|*}"; sql="${probe#*|}"
+  src="$(indep "$DB_SRC" "$sql")"; dst="$(indep "$DB_DST" "$sql")"
+  [ "$src" = "$dst" ] && [ "$src" != "" ] || { echo "INDEPENDENT SCHEMA MISMATCH ($label): src=$src dst=$dst"; exit 1; }
+  echo "  $label: $src restored = $src source"
+done
+
+# Every public table present in the source must exist in the target by name, not just
+# by count -- a count alone would pass a restore that swapped one table for another.
+missing="$("$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -At -d "$DB_DST" -c "
+  select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace
+   where n.nspname='public' and c.relkind='r'
+     and c.relname not in (
+       select c2.relname from pg_class c2 join pg_namespace n2 on n2.oid=c2.relnamespace
+        where n2.nspname='public' and c2.relkind='r')")"
+src_tables="$("$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -At -d "$DB_SRC" -c \
+  "select string_agg(c.relname, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r'")"
+dst_tables="$("$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -At -d "$DB_DST" -c \
+  "select string_agg(c.relname, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r'")"
+[ "$src_tables" = "$dst_tables" ] || { echo "TABLE NAME SET MISMATCH"; echo "src: $src_tables"; echo "dst: $dst_tables"; exit 1; }
+echo "  table name sets identical"
 
 echo "== row-count verification"
 TARGET_COUNT=$("$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -At -d "$DB_DST" -c 'select count(*) from public.growth_prospects;')
@@ -132,7 +218,13 @@ echo "owner sees $OWNER_COUNT rows"
 echo "== RLS verification: anon role must see nothing"
 ANON_COUNT=$("$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -At -d "$DB_DST" \
   -c "set role anon" -c "select count(*) from public.growth_prospects;" 2>&1 | tail -n 1 || true)
-if [ "$ANON_COUNT" = "0" ]; then echo "anon sees 0 rows — ok"; else echo "anon check returned: $ANON_COUNT (permission denied is also PASS)"; fi
+if [ "$ANON_COUNT" = "0" ]; then
+  echo "anon sees 0 rows — ok"
+elif [[ "$ANON_COUNT" == *"permission denied for table growth_prospects"* ]]; then
+  echo "anon permission denied — ok"
+else
+  echo "ANON CHECK FAILED: $ANON_COUNT"; exit 1
+fi
 
 echo ""
 echo "=================================================="

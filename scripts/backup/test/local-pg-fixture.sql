@@ -13,6 +13,17 @@ begin
   end loop;
 end $$;
 
+-- Match production privilege shape for service_role.
+--
+-- Real Supabase `service_role` is a BYPASSRLS role, which is why the service key
+-- can read and write every table regardless of row-level security. A local
+-- fixture that omits BYPASSRLS makes service-role operations appear blocked by
+-- RLS, which is a FALSE finding: it hides the real question, namely whether the
+-- audit triggers (which run as definers and call auth.uid()/growth_is_owner())
+-- reject a caller with no JWT. Reproduce the flag so those two mechanisms stay
+-- distinguishable.
+alter role service_role bypassrls;
+
 create schema if not exists auth;
 create table if not exists auth.users (
   id uuid primary key default gen_random_uuid(),
@@ -69,3 +80,24 @@ alter table storage.buckets enable row level security;
 insert into auth.users (id, email, email_confirmed_at) values
   ('c4bc43b2-d5bd-448e-bac8-02f87df9dcc8', 'femzykenterprisesltd@gmail.com', now())
 on conflict (id) do nothing;
+
+-- ============================================================================
+-- Supabase-compatible DEFAULT PRIVILEGES.
+--
+-- Production Supabase grants wide privileges to anon/authenticated/
+-- service_role by default on new objects in `public`. Without reproducing that,
+-- a local test can "prove" that a role lacks privileges simply because the
+-- fixture never granted them — a false pass. Reproducing the defaults makes the
+-- hardening migrations exercise the real revoke path, and makes a missing
+-- revoke fail locally the same way it would in production.
+--
+-- Applied by the `postgres` role, which is what owns the migrations locally
+-- (in production these defaults come from Supabase's own bootstrap).
+-- ============================================================================
+alter default privileges in schema public
+  grant select, insert, update, delete, truncate, references, trigger on tables
+  to anon, authenticated, service_role;
+alter default privileges in schema public
+  grant usage, select, update on sequences to anon, authenticated, service_role;
+alter default privileges in schema public
+  grant execute on functions to anon, authenticated, service_role;

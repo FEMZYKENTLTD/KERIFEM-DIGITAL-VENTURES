@@ -1,0 +1,91 @@
+{
+  "measuredAt": "2026-12-07T01:35:54.082Z",
+  "base": "http://127.0.0.1:3200",
+  "results": [
+    {
+      "profile": "desktop",
+      "route": "/",
+      "loadMs": 227,
+      "lcpMs": 3096,
+      "lcpElement": "span",
+      "cls": 0,
+      "requests": 24,
+      "totalKB": 45,
+      "imageKB": 44,
+      "jsKB": 1,
+      "cssKB": 0,
+      "fullSizeGraphicsLoaded": 0
+    },
+    {
+      "profile": "desktop",
+      "route": "/portfolio",
+      "loadMs": 298,
+      "lcpMs": 1068,
+      "lcpElement": "h1",
+      "cls": 0,
+      "requests": 42,
+      "totalKB": 270,
+      "imageKB": 270,
+      "jsKB": 1,
+      "cssKB": 0,
+      "fullSizeGraphicsLoaded": 0
+    },
+    {
+      "profile": "desktop",
+      "route": "/contact",
+      "loadMs": 202,
+      "lcpMs": 1024,
+      "lcpElement": "h1",
+      "cls": 0,
+      "requests": 24,
+      "totalKB": 8,
+      "imageKB": 8,
+      "jsKB": 1,
+      "cssKB": 0,
+      "fullSizeGraphicsLoaded": 0
+    },
+    {
+      "profile": "mobile",
+      "route": "/",
+      "loadMs": 1560,
+      "lcpMs": 1984,
+      "lcpElement": "span",
+      "cls": 0,
+      "requests": 21,
+      "totalKB": 15,
+      "imageKB": 15,
+      "jsKB": 1,
+      "cssKB": 0,
+      "fullSizeGraphicsLoaded": 0
+    },
+    {
+      "profile": "mobile",
+      "route": "/portfolio",
+      "loadMs": 2047,
+      "lcpMs": 1048,
+      "lcpElement": "h1",
+      "cls": 0,
+      "requests": 29,
+      "totalKB": 112,
+      "imageKB": 112,
+      "jsKB": 1,
+      "cssKB": 0,
+      "fullSizeGraphicsLoaded": 0
+    },
+    {
+      "profile": "mobile",
+      "route": "/contact",
+      "loadMs": 1624,
+      "lcpMs": 728,
+      "lcpElement": "p",
+      "cls": 0,
+      "requests": 23,
+      "totalKB": 7,
+      "imageKB": 6,
+      "jsKB": 1,
+      "cssKB": 0,
+      "fullSizeGraphicsLoaded": 0
+    }
+  ],
+  "note": "The 2026-12-07 run also measured /services/creative-canvas. That slug is not a service page and answers 404, so its numbers described an error page; they have been removed rather than republished. perf-check now measures /services/design and aborts if any measured route is not HTTP 200. The next CI run rewrites this file."
+}

@@ -107,6 +107,13 @@ function applyEmbed(db, rows, sourceTable, embedKey, columnList) {
 }
 
 export function createMockSupabase() {
+  const fault = { auditReady: false, lifecycleReady: false, accessAudit: false };
+  // Rejects every request whose bearer token is not the owner token, so the
+  // server-side authorization path can be exercised (RLS is emulated by the
+  // adapter's owner check, not by row policies).
+  let requireOwnerToken = false;
+  const authRejected = (req) =>
+    requireOwnerToken && req.headers.authorization !== 'Bearer e2e-test-token';
   const tables = {
     enquiries: [],
     growth_prospects: [],
@@ -190,6 +197,95 @@ export function createMockSupabase() {
     return [...counts.values()].sort((a, b) => b.enquiries - a.enquiries);
   }
 
+  // Mirrors 20261201000007: the audit row is derived from the changed row and
+  // the session identity, never from a client-supplied actor.
+  function logLifecycle(table, row, previous) {
+    const actor = OWNER.id;
+    let subject = null;
+    let event = null;
+    const fromProject = () =>
+      tables.growth_projects.find((p) => p.id === row.project_id)?.prospect_id ?? null;
+    switch (table) {
+      case 'growth_contacts':
+        subject = row.prospect_id;
+        event = 'crm_contact_added';
+        break;
+      case 'growth_communications':
+        subject = row.prospect_id;
+        event = 'crm_communication';
+        break;
+      case 'growth_notes':
+        subject = row.prospect_id;
+        event = 'crm_note_added';
+        break;
+      case 'growth_opportunities':
+        subject = row.prospect_id;
+        if (!previous) event = 'crm_opportunity_created';
+        else if (previous.stage !== row.stage) event = 'crm_opportunity_stage';
+        break;
+      case 'growth_proposals':
+        subject = row.prospect_id;
+        if (!previous) event = 'crm_proposal_created';
+        else if (previous.status !== row.status) event = 'crm_proposal_status';
+        break;
+      case 'growth_projects':
+        subject = row.prospect_id;
+        if (!previous) event = 'crm_project_created';
+        else if (previous.status !== row.status) event = 'project_status';
+        break;
+      case 'growth_milestones':
+        subject = fromProject();
+        event = !previous
+          ? 'milestone_added'
+          : previous.status !== row.status
+            ? 'milestone_status'
+            : null;
+        break;
+      case 'growth_project_tasks':
+        subject = fromProject();
+        event = !previous
+          ? 'project_task_added'
+          : previous.status !== row.status
+            ? 'project_task_status'
+            : null;
+        break;
+      case 'growth_onboarding_checklist':
+        subject = fromProject();
+        if (!previous) event = 'onboarding_started';
+        else
+          event =
+            previous.items !== row.items || previous.status !== row.status
+              ? 'onboarding_updated'
+              : null;
+        break;
+      case 'growth_retention_reviews':
+        subject = fromProject();
+        event = 'retention_review';
+        break;
+      case 'growth_documents':
+        subject =
+          row.entity_type === 'prospect'
+            ? row.entity_id
+            : (tables.growth_projects.find((p) => p.id === row.entity_id)?.prospect_id ?? null);
+        if (!previous) event = 'document_uploaded';
+        else if (!previous.deleted_at && row.deleted_at) event = 'document_deleted';
+        else if (previous.deleted_at && !row.deleted_at) event = 'document_restored';
+        break;
+      case 'growth_tasks':
+        if (previous && previous.assignee !== row.assignee) {
+          subject = row.prospect_id;
+          event = 'task_assigned';
+        }
+        break;
+      default:
+        return;
+    }
+    if (subject && event)
+      insertRows('growth_activity', [
+        { prospect_id: subject, actor_id: actor, event, detail: `${table}:${row.id}` },
+      ]);
+  }
+
   function insertRows(table, rows) {
     const inserted = [];
     for (const input of rows) {
@@ -248,12 +344,27 @@ export function createMockSupabase() {
         row.updated_at = row.updated_at ?? nowIso();
       }
       tables[table].push(row);
+      logLifecycle(table, row, null);
+      if (table === 'growth_documents')
+        insertRows('growth_document_events', [
+          {
+            document_id: row.id,
+            event: 'uploaded',
+            actor: 'c4bc43b2-d5bd-448e-bac8-02f87df9dcc8',
+            detail: 'Document uploaded',
+          },
+        ]);
       inserted.push(row);
     }
     return inserted;
   }
 
   function handleRest(req, res, url) {
+    if (authRejected(req)) {
+      res.writeHead(401, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ message: 'JWT required', code: 'PGRST301' }));
+      return true;
+    }
     const table = decodeURIComponent(url.pathname.replace(/^\/rest\/v1\//, ''));
     if (!table || table.startsWith('rpc/')) return false;
 
@@ -363,7 +474,21 @@ export function createMockSupabase() {
       }
       if (req.method === 'PATCH') {
         const rows = query();
-        for (const row of rows) Object.assign(row, inputRows[0] ?? {}, { updated_at: nowIso() });
+        for (const row of rows) {
+          const wasDeleted = row.deleted_at;
+          const previous = { ...row };
+          Object.assign(row, inputRows[0] ?? {}, { updated_at: nowIso() });
+          if (viewName === 'growth_documents' && !wasDeleted && row.deleted_at)
+            insertRows('growth_document_events', [
+              {
+                document_id: row.id,
+                event: 'deleted',
+                actor: 'c4bc43b2-d5bd-448e-bac8-02f87df9dcc8',
+                detail: 'Document deleted',
+              },
+            ]);
+          logLifecycle(viewName, row, previous);
+        }
         if (prefer.includes('return=representation')) {
           const wantsObject = String(req.headers.accept ?? '').includes(
             'application/vnd.pgrst.object+json',
@@ -428,8 +553,59 @@ export function createMockSupabase() {
       );
     }
 
+    if (path.startsWith('/rest/v1/rpc/') && authRejected(req)) {
+      res.writeHead(401, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({ message: 'JWT required', code: 'PGRST301' }));
+    }
+    if (path.startsWith('/storage/v1/object/') && authRejected(req)) {
+      res.writeHead(401, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({ message: 'JWT required' }));
+    }
     if (path.startsWith('/rest/v1/rpc/')) {
       const fn = path.slice('/rest/v1/rpc/'.length);
+      if (fn === 'growth_lifecycle_audit_ready') {
+        if (fault.lifecycleReady) {
+          res.writeHead(503, { 'content-type': 'application/json' });
+          return res.end(JSON.stringify({ message: 'synthetic audit failure' }));
+        }
+        res.writeHead(200, { 'content-type': 'application/json' });
+        return res.end('true');
+      }
+      if (fn === 'growth_document_audit_ready') {
+        if (fault.auditReady) {
+          res.writeHead(503, { 'content-type': 'application/json' });
+          return res.end(JSON.stringify({ message: 'synthetic audit failure' }));
+        }
+        res.writeHead(200, { 'content-type': 'application/json' });
+        return res.end('true');
+      }
+      if (fn === 'growth_authorize_document_access') {
+        if (fault.accessAudit) {
+          res.writeHead(503, { 'content-type': 'application/json' });
+          return res.end(JSON.stringify({ message: 'synthetic audit failure' }));
+        }
+        let body = '';
+        req.on('data', (chunk) => (body += chunk));
+        req.on('end', () => {
+          const id = JSON.parse(body).p_document;
+          const doc = tables.growth_documents.find((row) => row.id === id && !row.deleted_at);
+          if (!doc) {
+            res.writeHead(404, { 'content-type': 'application/json' });
+            return res.end(JSON.stringify({ message: 'document not found' }));
+          }
+          insertRows('growth_document_events', [
+            {
+              document_id: id,
+              event: 'download_authorized',
+              actor: 'c4bc43b2-d5bd-448e-bac8-02f87df9dcc8',
+              detail: 'Short-lived document access authorized',
+            },
+          ]);
+          res.writeHead(200, { 'content-type': 'application/json' });
+          return res.end('null');
+        });
+        return;
+      }
       if (fn === 'enquiry_metrics') {
         const active = tables.enquiries.filter((r) => !r.deleted_at);
         const services = {};
@@ -514,8 +690,32 @@ export function createMockSupabase() {
     server,
     tables,
     storageObjects,
-    listen(port = 4191) {
-      return new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
+    fault,
+    setRequireOwnerToken(value) {
+      requireOwnerToken = Boolean(value);
+    },
+    /**
+     * Listen on a port and report which one was actually bound.
+     *
+     * Port 0 asks the OS for any free ephemeral port, and `server.address()` returns the
+     * real one. That is the deterministic way to avoid a collision: the kernel allocates
+     * atomically, so two concurrent runs cannot be handed the same port (the fixed-port
+     * scheme made that a certainty rather than a possibility on a shared CI runner).
+     */
+    listen(port = 0) {
+      return new Promise((resolve, reject) => {
+        const onError = (err) => reject(err);
+        server.once('error', onError);
+        server.listen(port, '127.0.0.1', () => {
+          server.removeListener('error', onError);
+          const address = server.address();
+          resolve({ port: address.port });
+        });
+      });
+    },
+    get port() {
+      const address = server.address();
+      return address && typeof address === 'object' ? address.port : null;
     },
     close() {
       return new Promise((resolve) => server.close(resolve));

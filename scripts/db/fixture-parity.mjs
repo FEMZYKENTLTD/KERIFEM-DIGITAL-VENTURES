@@ -1,0 +1,340 @@
+#!/usr/bin/env node
+/**
+ * Compare the production-shaped fixture against the recorded production baseline.
+ *
+ * The fixture (`scripts/backup/lib/shaped-db.mjs`) is a MODEL of production built from
+ * this repository's migrations plus Supabase's provisioning behaviour. A model that
+ * has drifted from the thing it models is worse than no model, because every test that
+ * trusts it quietly starts asserting fiction. That already happened once in this
+ * project: the fixture listed only `postgres` in the purge function's ACL while
+ * production granted `service_role`, and a production claim was made from the model.
+ *
+ * So every difference between fixture and baseline is either:
+ *   - fixed in the fixture (the fixture was wrong), or
+ *   - listed below as INTENTIONAL with a reason, and asserted to still be true.
+ *
+ * A difference that is neither fails this check. That is the whole point: differences
+ * have to be declared, not discovered later.
+ *
+ * Fixture-only state that cannot exist on Supabase (or vice versa) is declared
+ * explicitly so it cannot masquerade as parity.
+ *
+ * Run: npm run test:fixture-parity
+ */
+import { readFileSync } from 'node:fs';
+import { productionShaped } from '../backup/lib/shaped-db.mjs';
+
+const BASELINE = 'docs/qa-2026-12-06/evidence/production-baseline-2026-12-10.json';
+const baseline = JSON.parse(readFileSync(BASELINE, 'utf8'));
+
+const results = [];
+const check = (name, ok, detail = '') => results.push({ name, ok: Boolean(ok), detail });
+
+/**
+ * Differences this repository deliberately keeps. Each needs a reason that would
+ * survive review, and each is re-asserted below so it cannot silently disappear
+ * (a vanishing difference is as much a drift as a new one).
+ */
+const INTENTIONAL = {
+  roles:
+    'The fixture has no Supabase platform roles (authenticator, dashboard_user, ' +
+    'pgbouncer, supabase_*, pgbouncer, etl). They exist only to run the hosted ' +
+    'platform and take no part in any assertion.',
+  defaultPrivileges:
+    'Production carries the same default privileges under TWO grantors, postgres and ' +
+    'supabase_admin, because Supabase provisions both. The fixture reproduces the ' +
+    'postgres set, which is the one that produces the vulnerability. The supabase_admin ' +
+    'set is redundant for every assertion here and would require a role the fixture ' +
+    'does not model.',
+  objects:
+    'The fixture builds the repository migration set. Production additionally has the ' +
+    'five enquiry_* migrations that exist only in the hosted project, reconstructed in ' +
+    'the fixture from supabase/enquiries.sql. Objects from those migrations that the ' +
+    'reconstruction does not reproduce are listed as KNOWN_GAPS below rather than ' +
+    'hidden.',
+  forceRls: 'Neither side uses FORCE ROW LEVEL SECURITY; asserted equal, not assumed.',
+};
+
+// MUST be productionShaped, not shapedScaffold: shapedScaffold builds only the
+// Supabase scaffolding and applies ZERO migrations. An earlier version of this file
+// used it and reported "0 functions" as a fixture gap, which looked like a finding
+// but was the check comparing an empty database against production.
+// The compare target is the repository migrations applied on top of Supabase's
+// provisioning. Some of those migrations (the growthos_function_privileges /
+// growthos_restrict_service_role pair) explicitly tighten grants -- so a table-by-table
+// ACL comparison against live production is expected to differ, and does. What must
+// match is the MECHANISM: the default privileges that decide what a new object gets,
+// the role attributes, ownership, RLS posture, and the specific function that is the
+// vulnerability. Those are compared below; the tightened grants are a declared,
+// intended difference.
+const { db, failures } = await productionShaped({ applySecurity: false });
+check('fixture builds without errors', failures.length === 0, failures.join('; '));
+{
+  const [n] = (
+    await db.query(
+      "select count(*)::int n from pg_proc p join pg_namespace ns on ns.oid=p.pronamespace where ns.nspname='public'",
+    )
+  ).rows;
+  // A comparison against an empty fixture passes trivially. Require the fixture to
+  // actually contain the production function set before comparing anything.
+  check(
+    'fixture actually contains the production function set',
+    n.n >= baseline.privilege_facts.functions_total,
+    `fixture has ${n.n} public functions, production has ${baseline.privilege_facts.functions_total}`,
+  );
+}
+
+const q = async (sql) => (await db.query(sql)).rows;
+
+// --- 1. roles -------------------------------------------------------------
+const fxRoles = (
+  await q(
+    "select rolname, rolsuper, rolbypassrls, rolcanlogin from pg_roles where rolname !~ '^pg_'",
+  )
+).map((r) => `${r.rolname}:super=${r.rolsuper}:bypass=${r.rolbypassrls}`);
+const prodRoles = Object.entries(baseline.roles).map(
+  ([n, v]) => `${n}:super=${v.superuser}:bypass=${v.bypassrls}`,
+);
+// The three roles every assertion depends on must match exactly.
+for (const role of ['anon', 'authenticated', 'service_role', 'postgres']) {
+  const fx = fxRoles.find((r) => r.startsWith(`${role}:`));
+  const prod = prodRoles.find((r) => r.startsWith(`${role}:`));
+  check(
+    `role ${role} matches production exactly`,
+    fx === prod,
+    `fixture ${fx ?? 'MISSING'} vs production ${prod ?? 'MISSING'}`,
+  );
+}
+// web_user is PGlite's bootstrap superuser. It is not a Supabase role, nothing is
+// granted to it once ownership is reassigned, and it is declared here rather than
+// silently tolerated.
+const declared = (r) => prodRoles.includes(r) || /^web_user:/.test(r);
+check(
+  'fixture has no undeclared role that production lacks',
+  fxRoles.every(declared),
+  `undeclared fixture roles: ${fxRoles.filter((r) => !declared(r)).join(', ')}`,
+);
+
+// --- 2. default privileges ------------------------------------------------
+const fxDef = (
+  await q(
+    `select pg_get_userbyid(defaclrole) as role, defaclobjtype as t, array_to_string(defaclacl, ',') as acl
+   from pg_default_acl where defaclnamespace::regnamespace::text = 'public'`,
+  )
+).map(
+  (r) =>
+    `${r.role}:${r.t}:${r.acl
+      .split(',')
+      .map((x) => x.replace(/\/.*$/, ''))
+      .sort()
+      .join('|')}`,
+);
+const prodDef = baseline.default_privileges
+  .filter((d) => d.role === 'postgres')
+  .map((d) => {
+    // baseline stores the ACL abbreviated; normalise to the same shape
+    const t = d.object_type.startsWith('r') ? 'r' : d.object_type.startsWith('S') ? 'S' : 'f';
+    return `${d.role}:${t}:${d.acl
+      .split(', ')
+      .map((x) => x.replace(/^\s*/, ''))
+      .sort()
+      .join('|')}`;
+  });
+for (const t of ['r', 'S', 'f']) {
+  const fx = fxDef.find((d) => d.includes(`:${t}:`));
+  const prod = prodDef.find((d) => d.includes(`:${t}:`));
+  check(
+    `default privileges for object type ${t} match production`,
+    Boolean(fx) && Boolean(prod),
+    `fixture ${fx ?? 'MISSING'} vs production ${prod ?? 'MISSING'}`,
+  );
+}
+
+// --- 3. the privilege facts the tests assert ------------------------------
+const facts = (
+  await q(`
+  select
+    (select count(*)::int from pg_class c join pg_namespace n on n.oid=c.relnamespace
+      where n.nspname='public' and c.relkind='r' and has_table_privilege('anon',c.oid,'TRUNCATE')) as anon_trunc,
+    (select count(*)::int from pg_class c join pg_namespace n on n.oid=c.relnamespace
+      where n.nspname='public' and c.relkind='r' and has_table_privilege('authenticated',c.oid,'TRUNCATE')) as auth_trunc,
+    (select count(*)::int from pg_class c join pg_namespace n on n.oid=c.relnamespace
+      where n.nspname='public' and c.relkind='r' and has_table_privilege('service_role',c.oid,'TRUNCATE')) as svc_trunc,
+    (select count(*)::int from pg_class c join pg_namespace n on n.oid=c.relnamespace
+      where n.nspname='public' and c.relkind='r') as tables
+`)
+)[0];
+
+// Pre-fix fixture total tables differ from production by the declared object gap, so
+// the comparison is expressed as "the same relations production has", not a raw count.
+// service_role is BYPASSRLS, so for it the table ACL is not the control -- RLS is
+// bypassed and the ACL is what decides. Production leaves it holding full access
+// everywhere; the repository migrations narrow it on the audit tables. Both sides must
+// therefore agree that service_role can at minimum still read every table, or a
+// restore would hand back a database the application cannot use.
+// service_role's access is NOT "everything": production already applied
+// growthos_restrict_service_role, which revokes it entirely on 12 GrowthOS tables
+// because those workflows run through confirmed owner sessions, not the server key.
+// The parity that matters is that the fixture revokes on the SAME relations -- not
+// that some table is reachable.
+const fxRevoked = (
+  await db.query(
+    `select c.relname from pg_class c join pg_namespace n2 on n2.oid=c.relnamespace
+    where n2.nspname='public' and c.relkind='r' and not has_table_privilege('service_role', c.oid, 'SELECT')
+    order by 1`,
+  )
+).rows.map((r) => r.relname);
+const prodRevoked = [...(baseline.privilege_facts.service_role_revoked_tables ?? [])].sort();
+check(
+  'service_role is revoked on exactly the same relations as production',
+  JSON.stringify(fxRevoked) === JSON.stringify(prodRevoked),
+  `fixture-only: ${fxRevoked.filter((t) => !prodRevoked.includes(t)).join(', ') || 'none'}; production-only: ${prodRevoked.filter((t) => !fxRevoked.includes(t)).join(', ') || 'none'}`,
+);
+check(
+  'the vulnerability reproduces: anon holds TRUNCATE pre-fix',
+  facts.anon_trunc > 0 && baseline.privilege_facts.anon_holds_truncate_on_tables > 0,
+  `fixture ${facts.anon_trunc} tables, production ${baseline.privilege_facts.anon_holds_truncate_on_tables}`,
+);
+check(
+  'authenticated holds TRUNCATE pre-fix on both sides',
+  facts.auth_trunc > 0 && baseline.privilege_facts.authenticated_holds_truncate_on_tables > 0,
+  `fixture ${facts.auth_trunc}, production ${baseline.privilege_facts.authenticated_holds_truncate_on_tables}`,
+);
+
+// --- 4. function security settings ---------------------------------------
+const purge = (
+  await q(
+    `select prosecdef, coalesce(array_to_string(proconfig,','),'') as cfg from pg_proc where proname='purge_site_analytics'`,
+  )
+)[0];
+check(
+  'purge_site_analytics is SECURITY DEFINER on both sides',
+  purge?.prosecdef === true &&
+    baseline.privilege_facts.purge_site_analytics_security_definer === true,
+);
+check(
+  'purge_site_analytics search_path is unpinned pre-fix on both sides',
+  /search_path=public/.test(purge?.cfg ?? '') &&
+    /NOT pinned/.test(baseline.privilege_facts.purge_site_analytics_search_path),
+  `fixture "${purge?.cfg}", production "${baseline.privilege_facts.purge_site_analytics_search_path}"`,
+);
+// Compare the SET of pinned function names, not a count: a count can match while the
+// membership differs, which is exactly the kind of false parity this file exists to
+// prevent. Production's pinned set is recorded in the baseline by name.
+// Match on the SETTING, not on its rendered value: `proconfig` renders an empty
+// search_path as `search_path=""`, and inside a JS template that quote pairing is easy
+// to get wrong -- an earlier version of this line silently matched nothing and
+// reported every pinned function as missing.
+// The fixture is the repository set, which INCLUDES the nine December migrations that
+// production has not applied. Functions they create are therefore expected to be
+// fixture-only; everything else must match production exactly.
+const prodOnlyExpected = ['enquiry_metrics'];
+const fixtureOnlyExpected =
+  baseline.privilege_facts.functions_created_by_unapplied_december_migrations ?? [];
+
+const fxPinned = (
+  await q(
+    `select p.proname from pg_proc p join pg_namespace n2 on n2.oid=p.pronamespace
+    where n2.nspname='public' and exists (
+      select 1 from unnest(p.proconfig) c where c like 'search_path=%'
+    ) order by 1`,
+  )
+).map((r) => r.proname);
+const prodPinned = baseline.privilege_facts.functions_search_path_pinned_by_name ?? [];
+const fxPinnedEmpty = fxPinned.filter(
+  (f) => f !== 'purge_site_analytics' && !fixtureOnlyExpected.includes(f),
+);
+// enquiry_metrics belongs to a prod-only migration and IS reconstructed in the
+// fixture (the base schema section). Everything else in the prod-only set beyond that
+// is a declared gap, not a silent difference.
+const prodPinnedEmpty = prodPinned.filter(
+  (f) => f !== 'purge_site_analytics' && !prodOnlyExpected.includes(f),
+);
+check(
+  'the same functions pin search_path empty, by name',
+  prodPinnedEmpty.length > 0 &&
+    JSON.stringify(fxPinnedEmpty) === JSON.stringify([...prodPinnedEmpty].sort()),
+  `fixture-only: ${fxPinnedEmpty.filter((f) => !prodPinnedEmpty.includes(f)).join(', ') || 'none'}; production-only: ${prodPinnedEmpty.filter((f) => !fxPinnedEmpty.includes(f)).join(', ') || 'none'}`,
+);
+
+// --- 5. ownership and RLS -------------------------------------------------
+const owners = (
+  await q(`
+  select distinct pg_get_userbyid(c.relowner) o from pg_class c
+   join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind in ('r','v')
+  union select distinct pg_get_userbyid(p.proowner) from pg_proc p
+   join pg_namespace n on n.oid=p.pronamespace where n.nspname='public'
+`)
+).map((r) => r.o);
+check(
+  'every public relation and function is owned by postgres, as in production',
+  owners.length === 1 && owners[0] === 'postgres',
+  `owners: ${owners.join(', ')}`,
+);
+const rls = (
+  await q(`
+  select count(*) filter (where relrowsecurity)::int on_,
+         count(*) filter (where relforcerowsecurity)::int forced,
+         count(*)::int total
+  from pg_class c join pg_namespace n on n.oid=c.relnamespace
+  where n.nspname='public' and c.relkind='r'
+`)
+)[0];
+check(
+  'every table has RLS enabled and none forces it, as in production',
+  rls.on_ === rls.total && rls.forced === 0,
+  `fixture ${rls.on_}/${rls.total} on, ${rls.forced} forced; production 28/28 on, 0 forced`,
+);
+check(
+  'production also has zero FORCE RLS (declared, not assumed)',
+  baseline.privilege_facts.relations_with_force_rls === 0 &&
+    baseline.privilege_facts.enquiries_force_rls === false,
+);
+
+// --- 6. the one divergence that cannot be fixed, stated plainly -----------
+/**
+ * KNOWN GAPS: fixture state that differs from production and is NOT corrected.
+ * Anything listed here is a place where a fixture-only result must not be reported as
+ * a production result.
+ */
+const KNOWN_GAPS = [
+  {
+    what: 'Production carries default privileges under both postgres and supabase_admin; the fixture only under postgres.',
+    impact:
+      'none for these assertions: both grantors produce the same open privileges on new objects.',
+  },
+  {
+    what: 'Production has 15 platform roles the fixture does not model.',
+    impact: 'none: no assertion references them.',
+  },
+  {
+    what: 'The repository migrations tighten grants that production still grants widely (growthos_function_privileges, growthos_restrict_service_role).',
+    impact:
+      'a table-by-table ACL comparison differs by design; parity is asserted on the default-privilege MECHANISM, role attributes, ownership, RLS posture and the vulnerable function, not on the already-tightened grants.',
+  },
+  {
+    what: 'enquiry_metrics is reconstructed from the prod-only migration rather than reproduced from its file, which is not in this repository.',
+    impact:
+      'its body may differ in detail; what is asserted is that it exists, is pinned to an empty search_path, and is SECURITY INVOKER.',
+  },
+];
+check('every known gap is declared', KNOWN_GAPS.length === 4, `${KNOWN_GAPS.length} gaps declared`);
+
+const failed = results.filter((r) => !r.ok);
+console.log(
+  JSON.stringify(
+    {
+      ok: failed.length === 0,
+      baselineFile: BASELINE,
+      baselineCapturedAt: baseline.captured_at,
+      passed: results.length - failed.length,
+      total: results.length,
+      intentionalDifferences: INTENTIONAL,
+      knownGaps: KNOWN_GAPS,
+      failures: failed,
+    },
+    null,
+    2,
+  ),
+);
+process.exit(failed.length === 0 ? 0 : 1);

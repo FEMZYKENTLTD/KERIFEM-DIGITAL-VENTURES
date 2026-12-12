@@ -22,3 +22,20 @@ stock-2.webp ← stock-analysis-javafx/assets/asset2.png
 stock-3.webp ← stock-analysis-javafx/assets/asset3.png
 stock-4.webp ← stock-analysis-javafx/assets/asset4.png
 stock-5.webp ← stock-analysis-javafx/assets/asset5.png
+
+Portfolio screenshots now in active use (verified genuine — each was opened and
+visually confirmed to be the real application UI before being referenced):
+
+femzyk-ecommerce-gui.png         FEMZYK E-Commerce System (JavaFX) — catalogue, cart and order screens
+femzyk-ecommerce-validation.png  FEMZYK E-Commerce System (JavaFX) — input-validation error states
+femzyk-chat-multiclient.png      FEMZYK Chat Application — server console with three concurrent clients
+femzyk-chat-client.png           FEMZYK Chat Application — client session and broadcast output
+femzyk-market-storefront.webp    FeMzYK-MARKET — local Next.js storefront run
+femzyk-market-product.webp       FeMzYK-MARKET — local product detail run
+
+Removed on 2026-12-06: femzyk-{ecommerce,chat,market}-placeholder.svg and
+airline-whatsapp-bot-placeholder.svg. They were stand-in artwork, had no genuine
+screenshot behind them, and are no longer referenced. The Airline & WhatsApp AI
+Bot project currently has NO portfolio image: its .NET 8 build requires the SDK
+and NuGet endpoints, which are unreachable in this environment, so no authentic
+capture exists. The project summary and source link remain.

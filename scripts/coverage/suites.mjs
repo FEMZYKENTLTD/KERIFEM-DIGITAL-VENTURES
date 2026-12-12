@@ -1,0 +1,108 @@
+/**
+ * The suite list the coverage run executes, and the reason each entry is in it.
+ *
+ * Coverage is only meaningful if the tests that produce it are real. Every entry here
+ * runs actual source code from `lib/`, not a mock of it. Suites that need an external
+ * service (a live Supabase project, a Postgres binary, a running server, a browser) are
+ * listed in `excluded` with the reason, so nothing is silently dropped: the report says
+ * what was not measured and why.
+ *
+ * Run through `npm run test:coverage`, which wraps this in c8.
+ */
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+
+const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+
+/**
+ * Suites measured. All of these are self-contained: in-process PGlite for database
+ * work, no network, no external accounts.
+ */
+export const measured = [
+  ['test:assistant', 'guide intent, follow-up, language and search modules'],
+  ['test:dedupe', 'lead de-duplication'],
+  ['test:qualify', 'qualification and proposal building'],
+  ['test:analytics', 'analytics collection and reporting'],
+  ['test:admin-permissions', 'admin permission matrix (application layer)'],
+  ['test:free-analysis', 'free analysis pipeline'],
+  ['test:intelligence', 'growth-os intelligence'],
+  ['test:hunter', 'hunter adapter (mocked transport, real adapter)'],
+  ['test:website-research', 'website research extraction'],
+  ['test:osm-import', 'openstreetmap import'],
+  ['test:gmail-oauth', 'gmail oauth crypto'],
+  ['test:zod-resolver', 'contact form zod resolver'],
+  ['test:guide', 'public guide search'],
+  ['test:growthos', 'growth-os database behaviour (PGlite)'],
+  ['test:manager-db', 'manager RLS and rate limiting (PGlite)'],
+  ['test:hunter-contacts-db', 'hunter contacts persistence (PGlite)'],
+  ['test:fixture-parity', 'fixture vs schema parity'],
+  ['test:inventory-digest', 'inventory digest'],
+  ['test:permission-matrix', 'grant matrix'],
+  ['test:migrations', 'migration sequence replay'],
+  ['test:migration-atomicity', 'migration atomicity and drift'],
+  ['test:security-remediation', 'security remediation state'],
+  ['test:coverage-gate', 'coverage gate rejects forged summaries'],
+  ['test:backup', 'backup crypto, retention, manifest, storage, provenance'],
+  ['test:e2e', 'full workflow (in-process)'],
+  ['test:e2e-isolation', 'harness isolation: ports, timeouts, retry, cleanup'],
+  ['test:portfolio-links', 'portfolio data invariants'],
+  ['test:supabase-config', 'configuration selection (fail-closed)'],
+];
+
+/** Suites that produce no coverage, and why. Kept explicit so the gap is auditable. */
+export const excluded = [
+  ['test:backup:scenarios', 'spawns child processes whose coverage is not merged here'],
+  ['test:backup:logical', 'spawns child processes whose coverage is not merged here'],
+  ['test:mutation-guards', 'runs mutants inside a disposable copy; coverage of a copy is noise'],
+  // Both run against a real disposable cluster when PGBIN is set, which CI does and a
+  // local pgserver venv can. Without it they exit 42 as a documented environment skip --
+  // a skip, not a pass. Verified green with PGBIN on 2026-12-12: encrypted backup,
+  // restore into a second empty database, row counts, tricky values, RLS as anon and
+  // as authenticated.
+  ['test:backup:pg', 'real cluster: needs PGBIN (initdb/pg_dump); exit 42 without it'],
+  ['test:backup:full', 'real cluster: needs PGBIN; exit 42 without it, not a pass'],
+  ['test:integration', 'needs a deployed preview environment and credentials'],
+  ['test:smoke', 'needs a running production server'],
+  ['test:site', 'needs a running production server and drives HTTP, not modules'],
+  ['test:a11y', 'needs a browser engine'],
+  ['test:partial-failure', 'long-running analysis, not a pass/fail suite'],
+  // Fails only on the dangerous class (a migration that fails and does not roll back),
+  // which is empty. Not-re-runnable is accepted for forward-only migrations.
+  ['test:rerun-audit', 'per-migration re-run audit; dangerous class must be empty'],
+  ['test:migration-preflight', 'covered indirectly by test:mutation-guards'],
+  ['test:admin-authorization', 'exercised by test:e2e'],
+];
+
+const run = (script) =>
+  execFileSync('npm', ['run', '-s', script], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    timeout: 900_000,
+  });
+
+const failures = [];
+let passed = 0;
+
+for (const [script] of measured) {
+  const started = Date.now();
+  try {
+    run(script);
+    passed += 1;
+    process.stderr.write(`  PASS ${script} (${Date.now() - started}ms)\n`);
+  } catch (err) {
+    failures.push(script);
+    const detail = `${err.stdout ?? ''}${err.stderr ?? ''}`.trim().split('\n').slice(-3).join(' | ');
+    process.stderr.write(`  FAIL ${script}: ${detail}\n`);
+  }
+}
+
+process.stderr.write(
+  `\ncoverage suites: ${passed}/${measured.length} passed, ${failures.length} failed, ` +
+    `${excluded.length} excluded (documented above)\n`,
+);
+
+if (failures.length > 0) {
+  process.stderr.write(`failing: ${failures.join(', ')}\n`);
+  process.exit(1);
+}
