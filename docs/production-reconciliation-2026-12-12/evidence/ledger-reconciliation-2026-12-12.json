@@ -364,10 +364,7 @@
         "growth_notifications",
         "growth_notification_preferences"
       ],
-      "depends_on": [
-        "growth_tasks",
-        "growth_activity"
-      ],
+      "depends_on": ["growth_tasks", "growth_activity"],
       "depends_on_missing_in_production": [],
       "safe_order": "applyable-now"
     },
@@ -378,13 +375,8 @@
       "in_ledger_by_version": false,
       "in_ledger_by_name_version": null,
       "classification": "UNAPPLIED",
-      "creates": [
-        "growth_documents",
-        "growth_document_events"
-      ],
-      "depends_on": [
-        "growth_activity"
-      ],
+      "creates": ["growth_documents", "growth_document_events"],
+      "depends_on": ["growth_activity"],
       "depends_on_missing_in_production": [],
       "safe_order": "applyable-now"
     },
@@ -407,9 +399,7 @@
       "in_ledger_by_version": false,
       "in_ledger_by_name_version": null,
       "classification": "UNAPPLIED",
-      "creates": [
-        "growth_backup_runs"
-      ],
+      "creates": ["growth_backup_runs"],
       "depends_on": [],
       "depends_on_missing_in_production": [],
       "safe_order": "applyable-now"
@@ -426,12 +416,8 @@
         "growth_authorize_document_access",
         "growth_document_audit_ready"
       ],
-      "depends_on": [
-        "growth_document_events"
-      ],
-      "depends_on_missing_in_production": [
-        "growth_document_events"
-      ],
+      "depends_on": ["growth_document_events"],
+      "depends_on_missing_in_production": ["growth_document_events"],
       "safe_order": "blocked-on-missing-object"
     },
     {
@@ -446,9 +432,7 @@
         "growth_audit_task_assignment",
         "growth_lifecycle_audit_ready"
       ],
-      "depends_on": [
-        "growth_activity"
-      ],
+      "depends_on": ["growth_activity"],
       "depends_on_missing_in_production": [],
       "safe_order": "applyable-now"
     },
@@ -459,9 +443,7 @@
       "in_ledger_by_version": false,
       "in_ledger_by_name_version": null,
       "classification": "UNAPPLIED",
-      "creates": [
-        "purge_site_analytics"
-      ],
+      "creates": ["purge_site_analytics"],
       "depends_on": [],
       "depends_on_missing_in_production": [],
       "safe_order": "applyable-now"
