@@ -41,6 +41,7 @@ export const measured = [
   ['test:migrations', 'migration sequence replay'],
   ['test:migration-atomicity', 'migration atomicity and drift'],
   ['test:security-remediation', 'security remediation state'],
+  ['verify:package', 'package documents still match re-derived reality'],
   ['test:coverage-gate', 'coverage gate rejects forged summaries'],
   ['test:base-schema-parity', 'enquiries definition agrees across copies and with production'],
   ['test:production-fidelity', 'reproduces live production state; proves pending-migration ordering'],

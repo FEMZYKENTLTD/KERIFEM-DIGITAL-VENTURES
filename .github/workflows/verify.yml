@@ -87,6 +87,11 @@ jobs:
       # the one that prevents the next recurrence rather than the current one.
       - name: Security remediation (grants, search_path, default privileges)
         run: npm run test:security-remediation
+
+      # Re-derives the 2026-12-12 package's numeric claims from a rebuilt database and fails
+      # if a document has drifted from what the code actually does.
+      - name: Verification package (documents still match reality)
+        run: npm run verify:package
       # Proves migration 10 halves the default-privilege hole and cannot close it: the
       # supabase_admin-owned anon grants survive, because postgres cannot SET ROLE to it.
       - name: Default-privilege owners (the residual is real and quantified)

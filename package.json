@@ -59,7 +59,8 @@
     "test:supabase-config": "NODE_OPTIONS=--conditions=react-server tsx scripts/supabase-config-check.ts",
     "test:website-research": "tsx scripts/website-research-check.ts",
     "test:zod-resolver": "tsx scripts/zod-resolver-check.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "verify:package": "node scripts/db/package-verification.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "5.2.2",
