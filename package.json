@@ -60,7 +60,8 @@
     "test:website-research": "tsx scripts/website-research-check.ts",
     "test:zod-resolver": "tsx scripts/zod-resolver-check.ts",
     "typecheck": "tsc --noEmit",
-    "verify:package": "node scripts/db/package-verification.mjs"
+    "verify:package": "node scripts/db/package-verification.mjs",
+    "verify:ledger-sql": "node scripts/db/ledger-sql-equivalence.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "5.2.2",
