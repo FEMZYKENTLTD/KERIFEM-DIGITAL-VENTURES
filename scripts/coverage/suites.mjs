@@ -47,6 +47,7 @@ export const measured = [
   ['test:privilege-regression', 'no migration can reintroduce the anon exposure or an unpinned definer'],
   ['test:baseline-fidelity', 'the enquiries baseline matches captured production truth, by column NAME'],
   ['test:loose-sql-provenance', 'loose SQL stays provenance, never becomes authoritative'],
+  ['test:threat-model-facts', 'latent-vs-active severity claims still hold in the schema'],
   ['test:production-fidelity', 'reproduces live production state; proves pending-migration ordering'],
   ['test:default-privilege-owners', 'migration 10 halves the default-privilege hole; residual proven'],
   ['test:schema-inventory', 'objects outside the migration chain, ratcheted'],

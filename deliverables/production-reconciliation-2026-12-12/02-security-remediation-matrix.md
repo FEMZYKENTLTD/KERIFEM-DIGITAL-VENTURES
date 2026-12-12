@@ -376,3 +376,161 @@ as `anon` — none was found, and none should exist.
 | Live re-verification after execution | **UNVERIFIED** | Follows execution                                                  |
 
 Nothing in this document has been executed. No production object has been changed.
+
+---
+
+## 6. Threat model, corrected and independently re-verified
+
+Earlier drafts of this matrix folded several different findings into one "anon exposure"
+severity. They are **four separate things** with **four different severities**, and merging
+them overstated one of them. Re-verified read-only on 2026-12-13 against
+`enhvqlqsuulfjyvmqxxv`.
+
+### (a) Object-level `anon` privileges on 15 production tables
+
+**Class: CONFIRMED, but NOT reachable as DML or TRUNCATE through any path established here.
+Severity: MEDIUM-HIGH as hygiene, LOW as demonstrated exposure.**
+
+The grant is real. `anon=arwdDxtm` — including `TRUNCATE` and `DELETE` — on 15 tables.
+**VERIFIED LIVE.**
+
+What independent verification adds, and it changes the picture:
+
+| Check                               | Result                                                     | Class         |
+| ----------------------------------- | ---------------------------------------------------------- | ------------- |
+| RLS enabled on all 15 tables        | **yes, 15/15**                                             | VERIFIED LIVE |
+| Policies granting `anon` anything   | **0** — all 15 policies are `TO authenticated`             | VERIFIED LIVE |
+| `public` schema `CREATE` for `anon` | **absent** — `anon` has `USAGE` only                       | VERIFIED LIVE |
+| `anon` role attributes              | `NOLOGIN`, no `SUPERUSER`, no `CREATEROLE`, no `BYPASSRLS` | VERIFIED LIVE |
+| Route to PostgREST as `anon`        | connector runs as `postgres`                               | UNVERIFIED    |
+
+Consequences, stated precisely:
+
+- **TRUNCATE is not reachable via RLS-respecting paths.** TRUNCATE bypasses RLS, but it is a
+  DDL-class operation that PostgREST does not expose — there is no `/rest/v1` endpoint for it.
+  Reaching it requires a direct SQL connection, and `anon` is `NOLOGIN`.
+- **SELECT/INSERT/UPDATE/DELETE are blocked by RLS**, because the tables have RLS enabled and
+  **no policy admits `anon`**. A grant plus RLS with no matching policy denies the row
+  operation. This is the part previous drafts did not check, and it is the decisive one.
+- **`anon` cannot create objects** in `public`, so the privilege cannot be used to stage
+  anything.
+
+So the honest characterisation of (a): **a latent privilege-hygiene defect that would become a
+live vulnerability if any one of four independent things changed** — a policy added for `anon`,
+RLS disabled on a table, `CREATE` granted on `public`, or `anon` made able to connect. Each is
+unlikely; none is impossible; the grant is still wrong and should still be revoked. It is
+**not** an active vulnerability today on the evidence available, and it should not be
+described as one in an owner-facing summary.
+
+**Idempotent verification query** (read-only):
+
+```sql
+-- (a) tables where anon holds a destructive grant
+select c.relname,
+       c.relrowsecurity as rls_on,
+       (select count(*) from pg_policy p
+         where p.polrelid = c.oid and 'anon'::regrole::oid = any(p.polroles)) as anon_policies
+  from pg_class c join pg_namespace n on n.oid = c.relnamespace
+ where n.nspname = 'public' and c.relkind = 'r'
+   and c.relacl::text ~ 'anon=arwdDxtm'
+ order by 1;
+-- Expected after remediation 09: zero rows.
+-- Expected before: 15 rows, every one rls_on = true and anon_policies = 0.
+```
+
+### (b) Unapplied `postgres` default-privilege hardening — migration `10`
+
+**Class: CONFIRMED. Severity: MEDIUM. Fixable by migration.** **VERIFIED LIVE:** 6 of the 24
+`pg_default_acl` rows are owned by `postgres` with `anon` grants, covering `public` and
+`storage` for tables, functions and sequences. Migration `10` halves this. It is written,
+tested, and **unapplied**.
+
+Note that migration `10` is **not** the fix for (a) — (a) is object-level and needs `09`. They
+address different layers, which is the reason they are separate files.
+
+### (c) Residual `supabase_admin` default privileges
+
+**Class: CONFIRMED as state. Severity: LOW — latent hygiene. NOT a demonstrated vulnerability.**
+
+**VERIFIED LIVE:** `supabase_admin` owns **9** `pg_default_acl` rows, three of them in `public`
+(`f`, `r`, `S`), each granting `anon` `arwdDxtm` (tables), `X` (functions), `rwU` (sequences).
+`supabase_admin` is a superuser with **no members**.
+
+What this means: a table created **by `supabase_admin`** in `public` would be born with
+`anon` `TRUNCATE` already granted. That is a real recurrence path.
+
+What it does **not** mean, contrary to earlier framing: it is **not** an active `anon` TRUNCATE
+vulnerability. The reasoning is the same as (a) and compounds it:
+
+1. No object-creation route for `anon` or `authenticated` exists — neither can connect
+   directly, and `public` grants no `CREATE`.
+2. Even if such a table appeared, RLS would still need a policy admitting `anon` before any
+   row operation succeeded, and TRUNCATE is not reachable over PostgREST.
+3. The defaults fire only on objects created **by `supabase_admin`**, which in this project so
+   far means extension-owned objects in `extensions`, not the `public` schema.
+
+**The fix is not available to this project.** Per Supabase's own knowledge base (updated
+2026-11-04), `postgres` is neither a member nor able to become a member of `supabase_admin`;
+`SET ROLE` and `GRANT` both fail. Changing these defaults requires a SQL session **as**
+`supabase_admin`, and no supported mechanism for obtaining one was found. **BLOCKED —
+platform access.** Do not add a migration that pretends to fix it.
+
+### (d) Absence of a demonstrated `anon` exploitation route to future-object defaults
+
+**Class: CONFIRMED ABSENT on the evidence gathered. Severity: N/A — this is the finding, not
+a gap in the analysis.**
+
+This is recorded as its own item because it is what keeps (c) from being a vulnerability.
+Enumerated routes and their status:
+
+| Route to a `supabase_admin`-created object in `public`           | Status                                                |
+| ---------------------------------------------------------------- | ----------------------------------------------------- |
+| `anon`/`authenticated` connect directly to Postgres              | **RULED OUT** — neither is `LOGIN`                    |
+| `anon` creates the object itself                                 | **RULED OUT** — no `CREATE` on `public`               |
+| PostgREST endpoint that creates tables                           | **RULED OUT** — PostgREST is a row/function interface |
+| Trigger/RPC that creates a table in `public` as `supabase_admin` | **NOT FOUND** — no such function exists in `public`   |
+| Dashboard/extension install, performed by an operator            | **Operational, not an anonymous route**               |
+
+The one function `anon` _can_ execute is `purge_site_analytics(interval)` — see (e). It deletes
+rows; it does not create objects.
+
+### (e) The one genuinely reachable `anon` capability — restated as its own finding
+
+**Class: CONFIRMED REACHABLE. Severity: MEDIUM. Fixable by migration `08`.**
+
+This deserves to be separated from (a). Unlike the 15 tables, this one is **not** blocked by
+RLS, because it does not go through RLS at all:
+
+- `public.purge_site_analytics(older_than interval)` is `SECURITY DEFINER`. **VERIFIED LIVE.**
+- `anon` holds `EXECUTE`. **VERIFIED LIVE.**
+- It is the **only** `SECURITY DEFINER` function in `public` executable by `anon` — a live
+  query returned exactly one row. **VERIFIED LIVE.**
+- Its `search_path` is `public`, **not pinned**. **VERIFIED LIVE** (`proconfig = {search_path=public}`).
+- It runs as its owner, `postgres`, so it is not subject to the caller's RLS.
+
+An unauthenticated caller can therefore invoke a function that deletes analytics history, with
+the definer's rights, through a redirectable `search_path`. That is the most concrete exposure
+in this document and it is **more reachable than the TRUNCATE grants**, because a function
+`EXECUTE` needs no table grant, no policy, and no `LOGIN`.
+
+Migration `08` pins `search_path` and restricts `EXECUTE`. It is written and tested, and
+**unapplied**.
+
+### Summary table — the four severities, kept distinct
+
+| #   | Finding                                               | Reachable by `anon` today?                                     | Severity                            | Fix            | Status       |
+| --- | ----------------------------------------------------- | -------------------------------------------------------------- | ----------------------------------- | -------------- | ------------ |
+| a   | Object-level `arwdDxtm` on 15 tables                  | **No** — RLS on, zero `anon` policies, no `LOGIN`, no `CREATE` | MED-HIGH hygiene / LOW demonstrated | `09`           | Unapplied    |
+| b   | `postgres` default privileges in `public` + `storage` | Only via future object creation                                | MEDIUM                              | `10`           | Unapplied    |
+| c   | `supabase_admin` defaults, 3 rows in `public`         | **No** — no creation route                                     | LOW — latent                        | none available | BLOCKED      |
+| d   | anon route to (c)                                     | **No such route found**                                        | —                                   | —              | Not a defect |
+| e   | `anon` EXECUTE on unpinned `purge_site_analytics`     | **Yes**                                                        | MEDIUM                              | `08`           | Unapplied    |
+
+**What changed in this revision:** (c) is downgraded from an active vulnerability to a latent
+hygiene concern and (a) is downgraded from an active exposure to a latent one, because RLS with
+zero `anon` policies denies the row operations and `anon` cannot connect to issue TRUNCATE.
+(e) is promoted, because it is the one thing that actually is reachable without needing any of
+those preconditions. Priority order for remediation is therefore **`08` first**, then `09`,
+then `10`.
+
+Nothing in this section was executed. All of it is read-only verification.

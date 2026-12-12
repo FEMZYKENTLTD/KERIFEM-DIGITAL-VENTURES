@@ -103,6 +103,11 @@ jobs:
       # nobody classified, or if one starts declaring objects the chain does not establish.
       - name: Loose SQL provenance (provenance never becomes authority)
         run: npm run test:loose-sql-provenance
+      # §6 of the security matrix argues the anon grants are LATENT (RLS on, no anon policy,
+      # no CREATE on public). Any future migration can undo that silently. This rebuilds the
+      # schema and re-asserts the premises, with negative controls on a deliberately dirty DB.
+      - name: Threat model facts (latent/active severity claims still hold)
+        run: npm run test:threat-model-facts
       # Compares each production ledger entry's stored SQL with the repository migration.
       # Read-only: it reads an evidence file, never a database.
       - name: Migration ledger SQL equivalence

@@ -65,7 +65,8 @@
     "test:base-schema-single-source": "node scripts/db/base-schema-single-source.test.mjs",
     "test:privilege-regression": "node scripts/db/privilege-regression-guard.test.mjs",
     "test:baseline-fidelity": "node scripts/db/baseline-fidelity.test.mjs",
-    "test:loose-sql-provenance": "node scripts/db/loose-sql-provenance.test.mjs"
+    "test:loose-sql-provenance": "node scripts/db/loose-sql-provenance.test.mjs",
+    "test:threat-model-facts": "node scripts/db/threat-model-facts.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "5.2.2",
