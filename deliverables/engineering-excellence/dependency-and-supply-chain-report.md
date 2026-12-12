@@ -104,7 +104,7 @@ dependency change, and the guard against it is the committed lockfile plus `npm 
 | ----------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | Coverage                                                                            | **identical** — 89.62 / 83.57 / 79.53 / 89.62, 38 files |
 | `test:migration-preflight`                                                          | pass                                                    |
-| `test:migrations` (21 migrations, 35 tables, 79 indexes)                            | pass                                                    |
+| `test:migrations` (22 migrations, 34 tables, 79 indexes)                            | pass                                                    |
 | `test:e2e` (145 checks)                                                             | pass                                                    |
 | `test:growthos`, `test:manager-db`, `test:permission-matrix`, `test:fixture-parity` | pass                                                    |
 | `typecheck`, `lint`, `build`                                                        | pass                                                    |

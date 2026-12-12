@@ -69,7 +69,7 @@ report.
 database suites.
 
 **Result.** Coverage identical: 89.62 / 83.57 / 79.53 / 89.62. `pglite` still 0.4.2.
-Preflight, all 21 migrations, e2e, PGlite suites, permission matrix, fixture parity all pass.
+Preflight, all 22 migrations, e2e, PGlite suites, permission matrix, fixture parity all pass.
 
 **Outcome: holds.** The overrides moved patch versions of tooling and the vendored
 `postcss`; nothing behavioural changed.

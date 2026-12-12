@@ -30,6 +30,38 @@ recovery assurance.
 | Retention policy                                                     | asserted                               | `test:backup`                     |
 | Manifest and provenance                                              | asserted                               | `test:backup`                     |
 
+### Real-cluster restore, actually executed (corrected 2026-12-12)
+
+An earlier revision of this document implied the real-PostgreSQL integration test could not
+run in this environment because `initdb` was absent. That was true of the surface state and
+false as a conclusion: `pgserver` ships the real binaries, and with `PGBIN` pointed at them
+both `test:backup:pg` and `test:backup:full` run to completion. They were executed, not
+assumed, on 2026-12-12:
+
+```
+encrypted backup created + read-back verified
+restored into a SECOND empty database
+independent: tables 34=34, policies 34=34, indexes 82=82, functions 21=21
+table name sets identical
+row counts match: 4
+tricky values intact (unicode ₦2,500,000, embedded quotes, multiline notes)
+RLS: non-owner (authenticated) sees 0 rows; owner sees 4; anon sees 0
+```
+
+**The independent check is the substantive change.** The test previously trusted
+`restore.mjs`'s own summary line — `tables: source=34 target=34` — which is a tool
+reporting its own success. It now counts objects with `psql` directly against both
+databases and, critically, compares the **sorted table-name set**, not only the count.
+
+That distinction is not academic. Mutation test: renaming a single restored table
+(`growth_prospects` → `growth_prospects_MUTANT`) passes every count-based check, including
+`restore.mjs`'s own report, because the count is unchanged. Only the name-set comparison
+catches it — and it does, with `TABLE NAME SET MISMATCH` and exit 1. A restore that
+silently swapped one table for another would previously have been reported as a success.
+
+Without `PGBIN` these suites still exit 42. That is a **skip**, recorded as a skip, and is
+not counted as a pass anywhere in this report.
+
 ### The 12 failure scenarios
 
 The suite asserts behaviour on the _bad_ paths, which is where a restore silently does the

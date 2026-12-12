@@ -19,7 +19,7 @@ been rehearsed.
 | CI/CD                     | **READY**                | 53 steps, 0 skipped, 0 failed                                             |
 | Security — access control | **READY**                | every admin route verified 307; RLS + grants asserted per role            |
 | Security — dependencies   | **READY**                | 0 advisories; audit in CI; Dependabot                                     |
-| Database                  | **READY (forward-only)** | 21 migrations → 35 tables, 79 indexes, 0 failures                         |
+| Database                  | **READY (forward-only)** | 22 migrations → 34 tables, 79 indexes, 0 failures; all atomic             |
 | Configuration             | **READY**                | 47 variables documented; fail-closed selection                            |
 | Reproducibility           | **READY**                | fresh clone, no `.env`, full suite green                                  |
 | Frontend                  | **READY with caveats**   | 0 broken links/images, 0 axe violations, CLS 0                            |
@@ -46,7 +46,7 @@ target. Neither was available, and both are human decisions.
 Vercel supports rolling back to a previous deployment. The repository does not document:
 
 - what to do about migrations that have already run forward,
-- which of the 21 migrations are safe to have applied without their code,
+- which of the 22 migrations are safe to have applied without their code,
 - who authorises a rollback.
 
 A rollback that reverts code while leaving a forward migration applied can produce an
@@ -106,7 +106,7 @@ is as misleading as one that only lists successes:
 - **Access control is real and tested.** Not "there is an auth file" — every admin route was
   requested and observed redirecting, the data loaders refuse, and the database grants were
   asserted per role across four roles.
-- **The database is deterministic.** 21 migrations from zero produce exactly 35 tables and
+- **The database is deterministic.** 22 migrations from zero produce exactly 34 tables and
   79 indexes, repeatedly, in-process.
 - **The tests can fail.** 13 mutation guards prove it. This is rarer than it should be, and
   it is the difference between a suite and a ritual.

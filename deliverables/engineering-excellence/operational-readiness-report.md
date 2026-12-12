@@ -104,7 +104,7 @@ See `security-assessment.md` S-04. Platform configuration, not repository code.
 - **Fail-closed configuration.** The single most valuable operational property: it fails at
   startup rather than at 3 a.m.
 - **No silent failures in the pipeline.** Backup refuses 12 classes of bad input.
-- **Deterministic database.** 21 migrations reproduce the same 35 tables and 79 indexes.
+- **Deterministic database.** 22 migrations reproduce the same 34 tables and 79 indexes.
 - **Honest skips.** Suites that need external services skip with a documented reason and a
   distinct exit code, rather than reporting a false pass.
 - **A guard against the class of defect that just bit it.** `test:env-example` exists

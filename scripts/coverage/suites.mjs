@@ -66,7 +66,9 @@ export const excluded = [
   ['test:site', 'needs a running production server and drives HTTP, not modules'],
   ['test:a11y', 'needs a browser engine'],
   ['test:partial-failure', 'long-running analysis, not a pass/fail suite'],
-  ['test:rerun-audit', 'non-idempotent by documented design'],
+  // Fails only on the dangerous class (a migration that fails and does not roll back),
+  // which is empty. Not-re-runnable is accepted for forward-only migrations.
+  ['test:rerun-audit', 'per-migration re-run audit; dangerous class must be empty'],
   ['test:migration-preflight', 'covered indirectly by test:mutation-guards'],
   ['test:admin-authorization', 'exercised by test:e2e'],
 ];

@@ -112,6 +112,61 @@ from here. Recorded as requiring investigation rather than assumed safe or assum
 against the XSS class of defect. Not assessed in this pass; listed as an open
 recommendation rather than quietly omitted.
 
+### S-06 — The privilege _rule_ was never fixed, only its current output. **P1, FIXED.**
+
+Added 2026-12-12. This is the finding that decides whether the December hardening lasts.
+
+The release package (`deliverables/21-…`) states that migration `09` "also alters default
+privileges", for the correct reason: revoking on the objects that exist today does nothing
+about the objects created tomorrow. The SQL did not do it. `grep` across all 21 migrations
+found **no `alter default privileges` statement anywhere**. Production's `public` schema
+still grants tables `arwdDxtm` and functions `EXECUTE` to `anon` by default.
+
+So migration `09` closes the sixteen relations that were open on 2026-12-10. The
+seventeenth is born open on the day it is created. That is the difference between fixing an
+incident and fixing its cause.
+
+Fixed by `20261201000010_default_privilege_hardening.sql` (commit `528b35e`): revokes the
+`anon` table/sequence/function defaults and the `authenticated` table/function defaults,
+keeps `service_role` EXECUTE (the retention job is its only caller and losing it breaks
+pruning with no error until data grows), and keeps the `postgres` owner grant (SECURITY
+DEFINER functions owned by `postgres` reach tables through it).
+
+`npm run test:security-remediation` asserts the whole before/after against a
+production-shaped database — the check that matters is that a table created _after_ the
+migrations is not TRUNCATE-able by `anon`. Mutation-tested: removing that one revoke fails
+the suite.
+
+**Residual, and it is externally blocked.** Production carries default privileges under
+two owners, `postgres` and `supabase_admin`. `alter default privileges` applies to the
+current role, so this migration cannot reach `supabase_admin`'s. If objects continue to
+arrive destructive after it is applied, that is the remaining source. The detection query
+is recorded in the migration header:
+
+```sql
+select defaclrole::regrole, defaclnamespace::regnamespace, defaclobjtype, defaclacl
+  from pg_default_acl order by 1, 2, 3;
+```
+
+An `anon=` entry remaining under owner `supabase_admin` is the residual finding. It needs
+either a connection as that role or a platform-side change — neither is available here, and
+nothing in the repository can close it.
+
+### What is still unfixed in production, stated plainly
+
+Everything below is a property of the live database, not of the repository. None of it can
+be changed from here and none of it has been. Each is documented with exact remediation
+SQL, rollback and verification queries in `deliverables/21-production-security-release-package-2026-12-10.md`:
+
+| Live condition                                   | Effect                                                                                     | Status                                             |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| `anon` holds TRUNCATE on 15 tables               | an unauthenticated caller could truncate application tables                                | pending owner execution of `09` + `10`             |
+| 16 relations fully open to `anon`                | one is a `security_invoker` view and fails closed with 42501, so the effective count is 15 | pending                                            |
+| 0 of 28 tables have RLS **forced**               | the `postgres` owner bypasses every policy, by design in Supabase                          | by design; noted, not a defect                     |
+| `purge_site_analytics` callable by `anon`        | destructive function reachable without authentication                                      | pending `08`                                       |
+| `purge_site_analytics` pins `search_path=public` | schema-aware and therefore redirectable                                                    | pending `08`                                       |
+| Migration ledger mismatch on 9 of 17 versions    | applying pending migrations by normal tooling is unsafe until resolved                     | owner decision; ordering blocker, not a SQL defect |
+
 ## Threat-model notes
 
 | Threat                               | Current posture                                                                                              |

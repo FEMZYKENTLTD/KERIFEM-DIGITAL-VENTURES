@@ -8,7 +8,7 @@
 | Test/script LOC                          | 13,985              | `git ls-files 'scripts/*'`, excluding site/browser drivers   |
 | Test-to-source ratio                     | **1 : 2.04**        | Derived                                                      |
 | Test entry points in `package.json`      | 40                  | `npm run` script list                                        |
-| Suites that run with no external service | 24                  | Enumerated in `scripts/coverage/suites.mjs`                  |
+| Suites that run with no external service | 28                  | Enumerated in `scripts/coverage/suites.mjs`                  |
 | Mutation guards                          | 13                  | `npm run test:mutation-guards`                               |
 | CI steps exercising tests                | 53 total, 0 skipped | Run `48663091831`                                            |
 
@@ -28,7 +28,7 @@ difference. That was Aribase's single highest-impact finding and it was correct.
 ### Instrumentation
 
 `c8` (V8 native coverage) wraps a sequential runner (`scripts/coverage/suites.mjs`) that
-executes 24 self-contained suites in one process tree, so grandchild processes inherit
+executes 28 self-contained suites in one process tree, so grandchild processes inherit
 collection. `NODE_V8_COVERAGE` alone does **not** capture `tsx`-loaded modules — that was
 tried and produced `0/0`, which is why the wrapper exists.
 
@@ -71,6 +71,23 @@ Weakest measured: `lib/brevo.ts` 17.96%, `lib/growth/research/safe-https.ts` 27.
 **The gate was mutation-tested in both directions.** With the summary doctored to
 `statements: 1.0`, the gate exits 1. With an unwaived file at 10%, it exits 1 and names
 the file. Restored, it exits 0.
+
+### Adversarial checks added 2026-12-12
+
+Four suites now exist specifically to test the test infrastructure, on the principle that a
+gate nobody has tried to defeat is a gate nobody knows works:
+
+| Suite                       | What it proves                                                                                                                      |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `test:migration-atomicity`  | No migration can leave a partial schema; schema from zero still matches. Mutation-tested (unwrap one → fails).                      |
+| `test:security-remediation` | The hardening migrations change grant state exactly as documented, and a NEW table is not born anon-TRUNCATE-able. Mutation-tested. |
+| `test:coverage-gate`        | The coverage gate rejects six kinds of forged or drifted summary. Mutation-tested 5 ways against the gate itself.                   |
+| `test:e2e-isolation`        | Port collision is detected and recovered, not reported as "app did not start". Mutation-tested 5 ways.                              |
+
+Each of these was written because the thing it tests had previously been asserted in prose
+rather than executed. In two cases the assertion in the documentation turned out to be
+wrong (the default-privilege claim, the "7 lockfile entries" figure), which is the argument
+for the approach rather than an embarrassment about it.
 
 ### What is _not_ covered, and why
 

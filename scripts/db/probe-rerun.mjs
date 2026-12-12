@@ -36,22 +36,29 @@ const results = [];
 for (const file of files) {
   const db = await shapedScaffold();
   // apply every migration before it, then itself, then itself again
-  for (const f of files.slice(0, files.indexOf(file) + 1)) {
-    await db.exec(readFileSync(path.join(DIR, f), 'utf8'));
-  }
   try {
-    await db.exec(readFileSync(path.join(DIR, file), 'utf8'));
-    results.push({ file, rerunnable: true });
-  } catch (err) {
-    const multi = /current transaction is aborted/.test(err.message);
-    results.push({
-      file,
-      rerunnable: false,
-      code: err.code ?? null,
-      message: err.message.split('\n')[0],
-      cascadedFromEarlierError: multi,
-      inExplicitTransaction: /^begin;/m.test(readFileSync(path.join(DIR, file), 'utf8')),
-    });
+    for (const f of files.slice(0, files.indexOf(file) + 1)) {
+      await db.exec(readFileSync(path.join(DIR, f), 'utf8'));
+    }
+    try {
+      await db.exec(readFileSync(path.join(DIR, file), 'utf8'));
+      results.push({ file, rerunnable: true });
+    } catch (err) {
+      const multi = /current transaction is aborted/.test(err.message);
+      results.push({
+        file,
+        rerunnable: false,
+        code: err.code ?? null,
+        message: err.message.split('\n')[0],
+        cascadedFromEarlierError: multi,
+        inExplicitTransaction: /^begin;/m.test(readFileSync(path.join(DIR, file), 'utf8')),
+      });
+    }
+  } finally {
+    // Without this the PGlite worker keeps the event loop alive and the process is killed
+    // at the timeout -- exit 99 -- so the exit code carried no information at all and the
+    // audit could not be used as a gate. One handle per migration was being leaked.
+    await db.close();
   }
 }
 const bad = results.filter((r) => !r.rerunnable);
@@ -73,3 +80,9 @@ console.log(
     2,
   ),
 );
+
+// Diagnostic, not a gate: "not re-runnable" is accepted by design for forward-only
+// migrations. What must never be true is the dangerous class -- a migration that fails
+// AND leaves a half-built schema, so a retry cannot recover. That is a real defect, so it
+// exits nonzero and can be wired into CI without changing the meaning of the rest.
+process.exit(nonAtomic.length === 0 ? 0 : 1);

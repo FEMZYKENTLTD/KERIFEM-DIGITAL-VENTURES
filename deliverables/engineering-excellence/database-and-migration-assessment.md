@@ -5,26 +5,27 @@
 All figures from a full replay of the migration set against a disposable in-process
 database, starting from zero.
 
-| Fact                              | Value        | Command                       |
-| --------------------------------- | ------------ | ----------------------------- |
-| Migrations                        | **21**       | `npm run test:migrations`     |
-| Public tables created             | **35**       | same                          |
-| Indexes                           | **79**       | same                          |
-| Failures applying from zero       | **0**        | same                          |
-| Tables with RLS enabled           | 28           | same                          |
-| Policies                          | 23           | `git grep -c "create policy"` |
-| `SECURITY DEFINER` functions      | 20           | same                          |
-| …with pinned `search_path`        | **20 of 20** | same                          |
-| `anon` table grants in `public`   | **0**        | same                          |
-| `anon` DML on any public relation | **0 of 34**  | same                          |
-| Re-runnable migrations            | **11 of 21** | `npm run test:rerun-audit`    |
+| Fact                              | Value        | Command                            |
+| --------------------------------- | ------------ | ---------------------------------- |
+| Migrations                        | **21**       | `npm run test:migrations`          |
+| Public tables created             | **35**       | same                               |
+| Indexes                           | **79**       | same                               |
+| Failures applying from zero       | **0**        | same                               |
+| Tables with RLS enabled           | 28           | same                               |
+| Policies                          | 23           | `git grep -c "create policy"`      |
+| `SECURITY DEFINER` functions      | 20           | same                               |
+| …with pinned `search_path`        | **20 of 20** | same                               |
+| `anon` table grants in `public`   | **0**        | same                               |
+| `anon` DML on any public relation | **0 of 34**  | same                               |
+| Re-runnable migrations            | **12 of 22** | `npm run test:rerun-audit`         |
+| Non-atomic migrations             | **0 of 22**  | `npm run test:migration-atomicity` |
 
 ### Verified security invariants
 
 Replayed and asserted, from the run log:
 
 ```
-PASS all 21 migrations apply on a fresh database
+PASS all 22 migrations apply on a fresh database
 PASS anon cannot execute purge_site_analytics
 PASS authenticated cannot execute purge_site_analytics
 PASS service_role can still execute purge_site_analytics
@@ -39,7 +40,9 @@ assertion that cannot fail is a comment.
 
 ## Migration re-runnability — the honest picture
 
-11 of 21 migrations can be applied twice. 10 cannot:
+**Updated 2026-12-12 after remediation.** The dangerous class is now empty.
+
+12 of 22 migrations can be applied twice. 10 cannot, and all 10 fail cleanly:
 
 | Count | SQLSTATE | Meaning                        | Consequence                                    |
 | ----- | -------- | ------------------------------ | ---------------------------------------------- |
@@ -50,10 +53,37 @@ assertion that cannot fail is a comment.
 
 Split by transaction safety:
 
-- **8 non-atomic** — the statements are not wrapped in an explicit transaction, so a
-  partial application is possible if one fails midway.
-- **2 atomic but not repeatable** — wrapped in `begin/commit`, so they fail cleanly rather
-  than half-applying.
+- **0 non-atomic** — down from 8. A migration that fails part-way now rolls back instead
+  of leaving objects behind.
+- **10 atomic but not repeatable** — up from 2. This is the correct direction: these were
+  the 8 dangerous ones, and wrapping them moved them into the benign class. The audit's
+  "re-runnable" count rising from 11 to 12 reflects the one added migration
+  (`20261201000010_default_privilege_hardening`), not a change to the other ten.
+
+The distinction that matters, and that the earlier version of this document blurred: a
+migration that fails because it already ran is **normal**. A migration that fails _and
+leaves a half-built schema behind_ is the defect. Those were being reported as one
+category.
+
+### The partial-application defect, and its fix
+
+Measured, not assumed. An unwrapped migration fed through `exec` statement-by-statement
+and failed at statement 3 raised the public relation count from 1 to 2 — the debris is
+real and it is what makes a retry fail for a _different_ reason than the first attempt,
+which is the condition that turns a retry into a manual repair.
+
+All 10 previously-unwrapped migrations now carry `begin; ... commit;`. Verified
+behaviour-preserving: the schema fingerprint (relations, columns, indexes, policies,
+functions) is byte-identical before and after the change —
+`0bd2fe534accb48b5c9a40485f03ba0f8adc6c981c9fcecc060c4f7695f14994` — at 122 relations,
+304 columns, 79 indexes, 34 policies, 20 functions.
+
+`npm run test:migration-atomicity` now asserts five properties: no migration can leave a
+partially applied schema (the mutant that removes one wrapper fails it), a transaction
+rolls back completely, every migration is wrapped, no migration uses a statement that
+cannot run in a transaction, and the schema from zero still matches. The first of those
+replaces the earlier test that _demonstrated_ the hazard; once fixed, a demonstration that
+no longer reproduces is a liability, so it became a regression guard.
 
 ### Why this is not simply "fixed"
 
@@ -116,14 +146,16 @@ with a coverage predicate that a mutation guard mutates to prove it is load-bear
 
 ## Findings
 
-| ID   | Finding                                                     | Class  | Status                                                                                            |
-| ---- | ----------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------- |
-| D-01 | 10 of 21 migrations are not re-runnable                     | P2     | **ACCEPTED**, documented per migration                                                            |
-| D-02 | 8 migrations are not wrapped in an explicit transaction     | P3     | **OPEN — recommendation**                                                                         |
-| D-03 | Ownership post-condition was not asserted per relation      | P1     | **FIXED**                                                                                         |
-| D-04 | Grant capture missed non-table object types                 | P1     | **FIXED**                                                                                         |
-| D-05 | No production database has ever been restored from a backup | **P0** | **OPEN — externally blocked**, see `backup-and-recovery-report.md`                                |
-| D-06 | RLS policy _correctness_ is not proven, only conformance    | P3     | **OPEN** — the matrix proves the database matches the migrations, not that the policies are right |
+| ID   | Finding                                                                                     | Class  | Status                                                                                                 |
+| ---- | ------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------ |
+| D-01 | 10 of 22 migrations are not re-runnable (atomic, fail cleanly)                              | P2     | **ACCEPTED** — forward-only by design; all 10 now roll back cleanly                                    |
+| D-19 | 8 migrations could leave partial schema on failure                                          | P1     | **FIXED** — all wrapped in a transaction, `test:migration-atomicity` 5/5, schema fingerprint unchanged |
+| D-20 | No migration altered default privileges, so the next table would be world-destructive again | P1     | **FIXED** — `20261201000010_default_privilege_hardening`, mutation-tested                              |
+| D-02 | 8 migrations are not wrapped in an explicit transaction                                     | P3     | **OPEN — recommendation**                                                                              |
+| D-03 | Ownership post-condition was not asserted per relation                                      | P1     | **FIXED**                                                                                              |
+| D-04 | Grant capture missed non-table object types                                                 | P1     | **FIXED**                                                                                              |
+| D-05 | No production database has ever been restored from a backup                                 | **P0** | **OPEN — externally blocked**, see `backup-and-recovery-report.md`                                     |
+| D-06 | RLS policy _correctness_ is not proven, only conformance                                    | P3     | **OPEN** — the matrix proves the database matches the migrations, not that the policies are right      |
 
 ## What is not claimed
 

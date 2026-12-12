@@ -59,7 +59,7 @@ documentation.
 | Suites excluded from coverage (documented) | 13                                    | —               |
 | Mutation guards                            | 13                                    | 13 pass         |
 | E2E workflow checks                        | 145                                   | 0 failures      |
-| Migration replay                           | 21 migrations → 35 tables, 79 indexes | 0 failures      |
+| Migration replay                           | 22 migrations → 34 tables, 79 indexes | 0 failures      |
 | Permission matrix                          | 4 roles                               | pass            |
 | Backup failure scenarios                   | 12                                    | pass            |
 | Site audit                                 | 32 pages, 94 images, 40 links         | 0 problems      |

@@ -23,7 +23,7 @@ detected". This report is that test, performed rather than recommended.
 | `test:env-example`       | `npm run test:env-example`                       | rc 0                  |
 | `test:portfolio-links`   | `npm run test:portfolio-links`                   | rc 0                  |
 | `test:supabase-config`   | `npm run test:supabase-config`                   | rc 0                  |
-| `test:migrations`        | 21 migrations → 35 tables, 79 indexes            | rc 0                  |
+| `test:migrations`        | 22 migrations → 34 tables, 79 indexes            | rc 0                  |
 | `test:permission-matrix` | all roles                                        | rc 0                  |
 | `test:backup`            | crypto, retention, manifest, storage, provenance | rc 0                  |
 | `build`                  | `npm run build`                                  | rc 0                  |
@@ -93,7 +93,7 @@ left to surprise someone.
 
 | Property                                          | Result                               |
 | ------------------------------------------------- | ------------------------------------ |
-| Same 21 migrations from zero → same 35 tables     | yes                                  |
+| Same 22 migrations from zero → same 34 tables     | yes                                  |
 | Same index count (79)                             | yes                                  |
 | Same security state (anon grants 0, purge denied) | yes                                  |
 | Deterministic across repeated runs                | yes — run 3 times in this workstream |

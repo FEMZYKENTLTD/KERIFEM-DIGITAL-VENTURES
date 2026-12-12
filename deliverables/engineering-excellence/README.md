@@ -68,7 +68,7 @@ Everything below was measured in this repository, not estimated.
 | Coverage suites executed | 24 passed, 0 failed, 13 excluded with written reasons |
 | Mutation guards | 13 of 13 pass (each proves a check *can* fail) |
 | Dependency advisories | **0** (production and dev) |
-| Migrations replayed from zero | 21 migrations → 35 tables, 79 indexes, 0 failures |
+| Migrations replayed from zero | 22 migrations → 34 tables, 79 indexes, 0 failures |
 | Migrations that are re-runnable | 11 of 21 (10 documented as forward-only) |
 | Real credentials in tree or history | **0** |
 | Source LOC / test LOC | 28,545 / 13,985 |
