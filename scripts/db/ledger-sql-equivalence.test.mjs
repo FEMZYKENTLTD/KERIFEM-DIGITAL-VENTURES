@@ -38,6 +38,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { stripComments, normalise } from './sql-normalise.mjs';
 
 const repoRoot = new URL('../../', import.meta.url).pathname;
 const MIGDIR = path.join(repoRoot, 'supabase/migrations');
@@ -45,93 +46,6 @@ const CAPTURE = path.join(
   repoRoot,
   'docs/production-reconciliation-2026-12-12/evidence/production-ledger-sql-2026-12-12.json',
 );
-
-/** Strip `--` line comments and `/* *\/` block comments, respecting quoted strings. */
-export function stripComments(sql) {
-  let out = '';
-  let i = 0;
-  let inSingle = false;
-  let inDouble = false;
-  let inLine = false;
-  let inBlock = false;
-  while (i < sql.length) {
-    const c = sql[i];
-    const n = sql[i + 1];
-    if (inLine) {
-      if (c === '\n') {
-        inLine = false;
-        out += '\n';
-      }
-      i++;
-      continue;
-    }
-    if (inBlock) {
-      if (c === '*' && n === '/') {
-        inBlock = false;
-        i += 2;
-        continue;
-      }
-      i++;
-      continue;
-    }
-    if (inSingle) {
-      out += c;
-      if (c === "'") {
-        if (n === "'") {
-          out += n;
-          i += 2;
-          continue;
-        }
-        inSingle = false;
-      }
-      i++;
-      continue;
-    }
-    if (inDouble) {
-      out += c;
-      if (c === '"') inDouble = false;
-      i++;
-      continue;
-    }
-    if (c === "'") {
-      inSingle = true;
-      out += c;
-      i++;
-      continue;
-    }
-    if (c === '"') {
-      inDouble = true;
-      out += c;
-      i++;
-      continue;
-    }
-    if (c === '-' && n === '-') {
-      inLine = true;
-      i += 2;
-      continue;
-    }
-    if (c === '/' && n === '*') {
-      inBlock = true;
-      i += 2;
-      continue;
-    }
-    out += c;
-    i++;
-  }
-  return out;
-}
-
-/**
- * Normalise to comparable executable SQL: drop comments, collapse whitespace, remove the
- * transaction wrapper the CLI strips, drop trailing semicolons.
- */
-export function normalise(sql) {
-  let s = stripComments(sql).replace(/\s+/g, ' ').trim();
-  s = s.replace(/^begin\s*;/i, '').trim();
-  s = s.replace(/commit\s*;?$/i, '').trim();
-  s = s.replace(/;\s*$/, '').trim();
-  return s;
-}
 
 export const md5 = (s) => createHash('md5').update(s, 'utf8').digest('hex');
 
