@@ -48,6 +48,7 @@
     "test:portfolio-links": "node scripts/site/portfolio-links.mjs",
     "test:qualify": "tsx scripts/qualify-check.ts",
     "test:rerun-audit": "node scripts/db/probe-rerun.mjs",
+    "test:security-remediation": "node scripts/db/security-remediation.test.mjs",
     "test:site": "node scripts/site/audit.cjs",
     "test:smoke": "node scripts/smoke.mjs",
     "test:supabase-config": "NODE_OPTIONS=--conditions=react-server tsx scripts/supabase-config-check.ts",

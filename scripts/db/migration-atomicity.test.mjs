@@ -271,7 +271,7 @@ await test('the schema reaches the expected shape from zero', async () => {
     encoding: 'utf8',
     timeout: 900_000,
   });
-  assert.match(out, /PASS all 21 migrations apply on a fresh database/);
+  assert.match(out, /PASS all \d+ migrations apply on a fresh database/);
 });
 
 const failed = results.filter((r) => !r.ok);

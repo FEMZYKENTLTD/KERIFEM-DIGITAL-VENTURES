@@ -62,6 +62,11 @@ jobs:
       # Proves the property, not just the presence of BEGIN/COMMIT.
       - name: Migration atomicity (no partial application on failure)
         run: npm run test:migration-atomicity
+      # Asserts the hardening migrations actually change grant state as documented, and
+      # that a NEW table is not born world-destructive. The default-privilege check is
+      # the one that prevents the next recurrence rather than the current one.
+      - name: Security remediation (grants, search_path, default privileges)
+        run: npm run test:security-remediation
       # Release preflight for the two security migrations: builds the PRE-FIX
       # production-shaped database, proves it reproduces the live vulnerability,
       # applies both migrations, then checks the resulting state and behaviour.
