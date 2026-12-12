@@ -61,22 +61,23 @@ Everything below was measured in this repository, not estimated.
 
 | Metric | Value |
 | --- | --- |
-| Final commit | `30b6426` |
+| Final commit (this revalidation) | `85b1358` — earlier figures below were measured at `30b6426` and are annotated where they have moved |
 | CI run | `48674120085`, **success**, 53 steps, 0 skipped, 0 failed |
 | Coverage (statements) | **89.62%** over 38 files in `lib/` |
 | Coverage (branches / functions) | 83.57% / 79.53% |
 | Coverage suites executed | 24 passed, 0 failed, 13 excluded with written reasons |
 | Mutation guards | 13 of 13 pass (each proves a check *can* fail) |
 | Dependency advisories | **0** (production and dev) |
-| Migrations replayed from zero | 22 migrations → 34 tables, 79 indexes, 0 failures |
-| Migrations that are re-runnable | 11 of 21 (10 documented as forward-only) |
+| Migrations replayed from zero | 22 migrations → **35 tables**, 79 indexes, 0 failures (re-measured 2026-12-12; was 34 before migrations `09`/`10`) |
+| Migrations that are re-runnable | **12 of 22** (10 documented as forward-only) — re-measured 2026-12-12 |
 | Real credentials in tree or history | **0** |
 | Source LOC / test LOC | 28,545 / 13,985 |
 | God files (> 500 LOC) | 9 |
 
 ## What is not done, and why
 
-Two items remain open at the end of this work. Both are stated here rather than buried:
+Three items remain open at the end of this work. All are stated here rather than buried
+(the count said "Two" while listing three — corrected):
 
 1. **No production backup has ever been created and restored** (P0, externally blocked).
    No production database credential is available to this environment, and restoring one

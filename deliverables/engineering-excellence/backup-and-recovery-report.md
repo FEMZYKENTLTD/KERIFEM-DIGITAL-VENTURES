@@ -88,7 +88,11 @@ grants and data intact, and it refuses twelve classes of bad input.
 **What is not proven:** that a backup of the _actual production database_ works. The
 differences that matter are exactly the ones synthetic data cannot reproduce:
 
-- Real data volume (millions of rows vs. a fixture).
+- ~~Real data volume (millions of rows vs. a fixture).~~ **Corrected 2026-12-12:** this
+  overstates the gap. Production was measured read-only and holds **4 enquiries, 318
+  analytics-event rows, 0 rows in every GrowthOS table, 14 MB total**. Volume is not a
+  blocker here; the 14 MB dump is seconds of work. The remaining differences that synthetic
+  data genuinely cannot reproduce are schema drift and the real role set, below.
 - Real schema drift, if production has diverged from the migrations.
 - Real role set, if roles exist in production that the migrations do not create.
 - Real storage/destination configuration and credentials.
@@ -99,8 +103,15 @@ A restore drill against production is the only way to close this. It requires:
 2. Authorisation to restore into a non-production target.
 
 Neither was granted, and requesting them is a human decision about the production boundary,
-not an engineering step. **This is the single most important open item in the repository's
-operational readiness.**
+not an engineering step.
+
+**Scope check, added 2026-12-12.** Calling this "the single most important open item" is
+right about the _control gap_ and wrong about the _exposure_. With 4 customer enquiries in the
+database, the data genuinely at risk is small and recoverable by hand, and a complete dump is
+a 14 MB operation that takes seconds. The cost of closing this is authorisation, not effort or
+capacity — which is an argument for closing it now, while a mistake costs four rows rather
+than four thousand, rather than for treating it as a large piece of work to schedule later.
+See `deliverables/production-reconciliation-2026-12-12/04-backup-dr-plan.md`.
 
 ### Why the mechanism is nonetheless worth trusting
 
