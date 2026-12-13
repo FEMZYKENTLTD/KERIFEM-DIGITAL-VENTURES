@@ -38,6 +38,64 @@ const ident = (name) => `"${String(name).replace(/"/g, '""')}"`;
 /** Quote a value as a SQL string literal (for the rare case a name must be inside quotes). */
 const quoteLiteral = (value) => `'${String(value).replace(/'/g, "''")}'`;
 
+/**
+ * A database handle where every statement is protected by a SAVEPOINT.
+ *
+ * WHY THIS EXISTS
+ * ---------------
+ * `replayStructure` records a failing statement in `applied.skipped` and continues, so one bad
+ * constraint does not hide the other fifty results. Outside a transaction that works: each
+ * statement fails independently.
+ *
+ * Inside a transaction it does NOT. PostgreSQL aborts the entire transaction on the first error
+ * (25P02, "current transaction is aborted"), so every later statement fails for an unrelated
+ * reason and the `skipped` list becomes noise. The whole restore now runs in one transaction, so
+ * structure replay must not be able to poison it.
+ *
+ * Each statement is therefore wrapped: SAVEPOINT, run, RELEASE on success or ROLLBACK TO on
+ * failure. Errors still reach the caller's handler and are still recorded — nothing is
+ * swallowed — but the enclosing transaction survives so later steps can be attempted and
+ * reported honestly.
+ *
+ * Wrapping the handle once, rather than 20 individual call sites, keeps the reporting behaviour
+ * identical to before and gives one place to reason about.
+ */
+function savepointHandle(db) {
+  const wrap =
+    (fn) =>
+    async (sql, ...rest) => {
+      let open = false;
+      try {
+        await db.exec('savepoint replay_stmt');
+        open = true;
+      } catch {
+        // No transaction is open, so there is nothing to protect.
+        open = false;
+      }
+      try {
+        const out = await fn(sql, ...rest);
+        if (open) await db.exec('release savepoint replay_stmt');
+        return out;
+      } catch (err) {
+        if (open) {
+          try {
+            await db.exec('rollback to savepoint replay_stmt');
+            await db.exec('release savepoint replay_stmt');
+          } catch {
+            /* the enclosing transaction is already gone; the caller will see this failure */
+          }
+        }
+        throw err;
+      }
+    };
+  return {
+    exec: wrap(db.exec.bind(db)),
+    query: wrap(db.query.bind(db)),
+    // Pass through anything else the caller uses, so this stays a drop-in handle.
+    close: db.close ? db.close.bind(db) : undefined,
+  };
+}
+
 export async function replayStructure(db, dump, { log = () => {} } = {}) {
   const applied = {
     tables: 0,
@@ -65,7 +123,29 @@ export async function replayStructure(db, dump, { log = () => {} } = {}) {
   //    default nextval('x_id_seq'::regclass), which is resolved when the table is
   //    created, so creating tables before sequences fails on the most ordinary
   //    table shape there is.
+  //
+  //    EXCEPTION: a sequence owned by an IDENTITY column is deliberately NOT created
+  //    here. `create table ... generated always as identity` creates that sequence
+  //    itself, and if the name is already taken PostgreSQL silently picks the next free
+  //    name (`x_id_seq1`) -- a second, unrecorded sequence, while `setval` corrects the
+  //    one the application never reads. Creating the table first and renaming ITS
+  //    sequence is the only way to keep both the identity semantics (attidentity) and
+  //    the captured name. See step 3b.
+  const identityOwned = new Set(
+    (dump.tables ?? []).flatMap((t) =>
+      (t.columns ?? [])
+        .filter((c) => c.identity)
+        .map(
+          (c) =>
+            (dump.sequences ?? []).find(
+              (q) => q.owned_table === t.tableName && q.owned_column === c.name,
+            )?.name,
+        )
+        .filter(Boolean),
+    ),
+  );
   for (const seq of dump.sequences ?? []) {
+    if (identityOwned.has(seq.name)) continue;
     try {
       await db.exec(`create sequence if not exists ${ident(seq.schema)}.${ident(seq.name)};`);
       // Ownership is captured but was never applied, so a restored sequence belonged
@@ -123,55 +203,129 @@ export async function replayStructure(db, dump, { log = () => {} } = {}) {
     }
   }
 
-  // 3b. Bind identity/serial columns to the sequences the dump says own them.
+  // 3b. Reconcile an identity column's sequence with the captured one.
   //
   // WITHOUT THIS, SEQUENCE STATE IS RESTORED TO THE WRONG SEQUENCE.
-  // `generated always as identity` implicitly creates its own sequence, and PostgreSQL names
-  // it `<table>_<column>_seq`, or `<table>_<column>_seq1` if that name is taken. Because
-  // step 2 has already created the captured `items_id_seq`, the identity column silently
-  // gets `items_id_seq1` — a second, independent sequence that nobody recorded the state of.
-  // Restoring `items_id_seq.last_value = 900` then corrected a sequence the application never
-  // uses, and the next insert still collided. Verified: pg_get_serial_sequence() returned
-  // items_id_seq1 while the dump listed items_id_seq.
+  // `generated always as identity` creates its own sequence. If the captured name is
+  // already taken, PostgreSQL silently names the new one `<table>_<col>_seq1`; `setval`
+  // then corrects a sequence the application never reads, and the next insert collides.
+  // Verified with pg_get_serial_sequence().
   //
-  // Binding the captured sequence as the column's OWNED sequence removes the duplicate and
-  // makes the restored state authoritative. Only done where the dump records the pairing, so
-  // a sequence unrelated to a column is never touched.
+  // THE FIX MUST NOT CHANGE THE COLUMN'S CONTRACT.
+  // An earlier version of this step ran `drop identity` and `set default nextval(...)`.
+  // That produced working IDs and silently converted an identity column into an ordinary
+  // sequence-backed default: attidentity went from 'a' to '', and an explicit insert that
+  // PostgreSQL must REJECT for an ALWAYS identity became accepted. Valid IDs, changed
+  // contract. The structure comparison did not catch it because it compared only
+  // name/type/NOT NULL.
+  //
+  // The correct approach keeps the identity and reconciles the NAME:
+  //   * the identity is declared inline in CREATE TABLE (see columnClause), so
+  //     attidentity is reproduced by construction;
+  //   * pre-creating its sequence is skipped in step 2, so no name collision arises;
+  //   * if PostgreSQL still had to pick a different name, the sequence is RENAMEd to the
+  //     captured one -- `alter sequence ... rename` preserves the identity link, which
+  //     was verified by re-reading attidentity after the rename;
+  //   * the captured sequence parameters are applied;
+  //   * sequence ownership is asserted from pg_depend, not assumed.
   const ownedBy = (table, column) =>
     (dump.sequences ?? []).find(
       (q) => q.owned_table === table && q.owned_column === column && q.schema === 'public',
     );
+  const seqParams = (seq) => {
+    // Only the parameters the capture actually recorded. A missing value is left at the
+    // PostgreSQL default rather than guessed at.
+    const parts = [];
+    // These arrive as TEXT because they are bigint and a default BIGINT sequence carries
+    // max_value = 9223372036854775807. Number() would round that to ...776000 and the
+    // ALTER would fail as out of range. They are emitted as validated integer literals:
+    // the value is checked against /^-?\d+$/ before interpolation, so nothing from the
+    // dump can escape into the statement text.
+    const int = (v) => (/^-?\d+$/.test(String(v)) ? String(v) : null);
+    if (seq.increment_by !== null && seq.increment_by !== undefined && int(seq.increment_by))
+      parts.push(`increment by ${int(seq.increment_by)}`);
+    if (seq.min_value !== null && seq.min_value !== undefined && int(seq.min_value))
+      parts.push(`minvalue ${int(seq.min_value)}`);
+    if (seq.max_value !== null && seq.max_value !== undefined && int(seq.max_value))
+      parts.push(`maxvalue ${int(seq.max_value)}`);
+    if (seq.start_value !== null && seq.start_value !== undefined && int(seq.start_value))
+      parts.push(`start with ${int(seq.start_value)}`);
+    if (seq.cycle !== null && seq.cycle !== undefined) parts.push(seq.cycle ? 'cycle' : 'no cycle');
+    return parts.join(' ');
+  };
   for (const table of dump.tables ?? []) {
     for (const column of table.columns ?? []) {
       if (!column.identity) continue;
       const seq = ownedBy(table.tableName, column.name);
+      const tbl = `${ident(table.schemaName)}.${ident(table.tableName)}`;
+      const col = ident(column.name);
       if (!seq) {
         applied.skipped.push(
           `table ${table.tableName}: identity column ${column.name} has no captured sequence ` +
-            'ownership, so its implicit sequence will start at 1 and collide with restored rows',
+            'ownership, so its sequence name and state cannot be reconciled',
         );
         continue;
       }
-      const tbl = `${ident(table.schemaName)}.${ident(table.tableName)}`;
-      const col = ident(column.name);
-      const sq = `${ident(seq.schema)}.${ident(seq.name)}`;
       try {
-        // Identity columns carry an implicit sequence that cannot be re-pointed, so the
-        // identity property is dropped, the column is given an explicit default of the
-        // captured sequence, and that sequence is made owned by the column.
-        await db.exec(`alter table ${tbl} alter column ${col} drop identity if exists;`);
-        // This is the one place a name has to go INSIDE a literal (`nextval('...')`) rather
-        // than in an identifier position, so it needs literal quoting, not `ident`.
-        // Concatenating the raw name would let a quote or a dot change which sequence the
-        // default points at.
-        await db.exec(
-          `alter table ${tbl} alter column ${col} set default nextval(${quoteLiteral(`${seq.schema}.${seq.name}`)}::regclass);`,
-        );
-        await db.exec(`alter sequence ${sq} owned by ${tbl}.${col};`);
-        try {
-          await db.exec(`alter table ${tbl} alter column ${col} set not null;`);
-        } catch {
-          // already not null
+        const actual = (
+          await db.query(`select pg_get_serial_sequence($1, $2) as q`, [
+            `${table.schemaName}.${table.tableName}`,
+            column.name,
+          ])
+        ).rows[0]?.q;
+        if (!actual) {
+          applied.skipped.push(
+            `table ${table.tableName}.${column.name}: identity column has no sequence after ` +
+              'CREATE TABLE, so no identity semantics were reproduced',
+          );
+          continue;
+        }
+        const actualName = String(actual).split('.').pop();
+        if (actualName !== seq.name) {
+          await db.exec(
+            `alter sequence ${ident(table.schemaName)}.${ident(actualName)} rename to ${ident(seq.name)};`,
+          );
+        }
+        const params = seqParams(seq);
+        if (params) {
+          await db.exec(`alter sequence ${ident(seq.schema)}.${ident(seq.name)} ${params};`);
+        }
+        // NOT `owned by`: PostgreSQL refuses this for an identity sequence ("cannot
+        // change ownership of identity sequence") because the identity link already
+        // establishes it internally. Step 2 skips creating the sequence precisely so this
+        // step never has to re-create the relationship. Ownership is ASSERTED below.
+        //
+        // Assert the identity property survived, rather than trusting that it did.
+        const attidentity = (
+          await db.query(
+            `select a.attidentity from pg_attribute a
+              where a.attrelid = $1::regclass and a.attname = $2`,
+            [`${table.schemaName}.${table.tableName}`, column.name],
+          )
+        ).rows[0]?.attidentity;
+        if (attidentity !== column.identity) {
+          applied.skipped.push(
+            `table ${table.tableName}.${column.name}: identity semantics not reproduced ` +
+              `(expected attidentity='${column.identity}', got '${attidentity ?? ''}')`,
+          );
+        }
+        // Ownership is read back from the catalogue rather than assumed from the statements
+        // above. deptype 'i' = internal (identity), 'a' = auto (serial / `owned by`).
+        const dependency = (
+          await db.query(
+            `select d.deptype, d.refobjid::regclass::text as owner_table
+               from pg_depend d
+              where d.classid = 'pg_class'::regclass and d.objid = $1::regclass
+                and d.refclassid = 'pg_class'::regclass and d.deptype in ('a','i')
+              limit 1`,
+            [`${seq.schema}.${seq.name}`],
+          )
+        ).rows[0];
+        if (!dependency) {
+          applied.skipped.push(
+            `sequence ${seq.name}: not owned by a column after replay, so DROP TABLE would ` +
+              'leave it behind',
+          );
         }
       } catch (err) {
         applied.skipped.push(
@@ -361,14 +515,35 @@ export async function replayStructure(db, dump, { log = () => {} } = {}) {
   // restore report a grantee that exists on no Supabase project -- and would make the
   // privilege comparison fail against a manifest the restore itself produced.
   const CLIENT_ROLES = ['public', 'anon', 'authenticated', 'service_role', 'web_user'];
-  for (const table of dump.tables ?? []) {
+  /**
+   * A failed pre-grant REVOKE must be recorded, not discarded.
+   *
+   * These blocks were bare `catch {}` with a comment saying the relation "has nothing to
+   * revoke". That reasoning covers exactly one case: the object does not exist because it
+   * failed to be created. Any OTHER failure — a role in the list that does not exist on the
+   * target, an insufficient privilege, a syntax difference between object kinds — leaves the
+   * default ACL in place. The restore then re-grants on top of it and produces a database whose
+   * privileges are a SUPERSET of the backup's, silently. That is a privilege regression caused
+   * by a restore, which is the one thing this function exists to prevent.
+   *
+   * A missing role is genuinely benign and is listed as such; everything else is reported.
+   */
+  const resetAcl = async (sql, what) => {
     try {
-      await db.exec(
-        `revoke all on ${ident(table.schemaName)}.${ident(table.tableName)} from ${CLIENT_ROLES.join(', ')};`,
-      );
-    } catch {
-      // A relation that could not be created has nothing to revoke.
+      await db.exec(sql);
+    } catch (err) {
+      const message = String(err.message || err);
+      // 42704 = undefined_object (role does not exist). Nothing can be revoked from a role that
+      // is absent, and the fixture legitimately has fewer roles than production.
+      if (/does not exist/.test(message) && /role/i.test(message)) return;
+      applied.skipped.push(`acl reset ${what}: ${message.split('\n')[0]}`);
     }
+  };
+  for (const table of dump.tables ?? []) {
+    await resetAcl(
+      `revoke all on ${ident(table.schemaName)}.${ident(table.tableName)} from ${CLIENT_ROLES.join(', ')};`,
+      `table ${table.tableName}`,
+    );
   }
   for (const seq of dump.sequences ?? []) {
     // Clear EVERY grantee the capture recorded, not just the client roles: a target
@@ -382,33 +557,24 @@ export async function replayStructure(db, dump, { log = () => {} } = {}) {
     const grantees = [...new Set([...CLIENT_ROLES, ...seqGrantees])].filter(
       (g) => String(g).toLowerCase() !== 'public',
     );
-    try {
-      await db.exec(
-        `revoke all on sequence ${ident('public')}.${ident(seq.name)} from ${grantees.join(', ')};`,
-      );
-    } catch {
-      // as above
-    }
+    await resetAcl(
+      `revoke all on sequence ${ident('public')}.${ident(seq.name)} from ${grantees.join(', ')};`,
+      `sequence ${seq.name}`,
+    );
   }
   for (const view of dump.views ?? []) {
     // Views create with a default ACL too, so they need the same reset; otherwise
     // a view the backup recorded as service_role-only comes back with ALL.
-    try {
-      await db.exec(
-        `revoke all on ${ident(view.schema)}.${ident(view.name)} from ${CLIENT_ROLES.join(', ')};`,
-      );
-    } catch {
-      // view that could not be created has no ACL to reset
-    }
+    await resetAcl(
+      `revoke all on ${ident(view.schema)}.${ident(view.name)} from ${CLIENT_ROLES.join(', ')};`,
+      `view ${view.name}`,
+    );
   }
   for (const fn of dump.functions ?? []) {
-    try {
-      await db.exec(
-        `revoke all on function ${ident('public')}.${ident(fn.name)}(${String(fn.signature ?? '').replace(/^[^(]*\(|\)$/g, '')}) from ${CLIENT_ROLES.join(', ')};`,
-      );
-    } catch {
-      // signature form varies; grants are still applied below
-    }
+    await resetAcl(
+      `revoke all on function ${ident('public')}.${ident(fn.name)}(${String(fn.signature ?? '').replace(/^[^(]*\(|\)$/g, '')}) from ${CLIENT_ROLES.join(', ')};`,
+      `function ${fn.name}`,
+    );
   }
   for (const grant of dump.grants ?? []) {
     if (!grant.privileges) continue;
@@ -608,16 +774,98 @@ export async function restoreSequenceState(db, dump, { log = () => {}, counts = 
  * failure in the second of two tables left the first table's rows committed and the target
  * indistinguishable from a good restore.
  */
-export async function replayData(db, data, { log = () => {} } = {}) {
+/**
+ * Restore a whole dump as ONE unit: structure, rows, sequence state.
+ *
+ * WHY A SINGLE TRANSACTION
+ * ------------------------
+ * `replayData` is atomic on its own, but the steps AROUND it were not. If structure replay
+ * succeeded, rows committed, and sequence restoration then failed, the target held a complete
+ * copy of the data with unusable sequence state -- and the caller saw an exception, not a
+ * database. Interrupting after the data commit left the same shape. That is the "partially
+ * committed" outcome a restore must never produce.
+ *
+ * PostgreSQL DDL is transactional, so all three steps run in one transaction: any failure
+ * rolls back tables, rows and sequence state together, and the target is left as it was.
+ *
+ * WHAT THIS DOES NOT COVER
+ * ------------------------
+ * Auth records. `auth.users` is not part of this dump, so a restore does not reproduce
+ * credentials and cannot. Nothing here should be read as recovering authentication.
+ *
+ * The transaction is opened explicitly rather than relying on nesting: `replayData` detects
+ * that it is already inside one and joins it instead of issuing its own BEGIN.
+ */
+export async function replayRestore(db, { structure, data, log = () => {} } = {}) {
+  const result = { structure: null, counts: {}, sequences: null };
+  await db.exec('begin');
+  try {
+    // Savepoint-protected: a failing structure statement must be recorded, not allowed to
+    // abort the transaction and make every later step fail for an unrelated reason.
+    result.structure = await replayStructure(savepointHandle(db), structure, { log });
+    result.counts = await replayData(db, data, { log, joinExisting: true });
+    // Fatal by contract: an unknown sequence state makes the restore incomplete, so it must
+    // not be reported as success. restoreSequenceState records problems rather than throwing,
+    // so this is where they are enforced.
+    result.sequences = await restoreSequenceState(db, structure, {
+      log,
+      counts: result.counts,
+    });
+    // Structure replay records failures instead of throwing, so a restore that lost tables,
+    // constraints or triggers would otherwise COMMIT and be reported as a success. Those
+    // records are only useful if they are enforced, so they are enforced here.
+    const structureProblems = result.structure?.skipped ?? [];
+    if (structureProblems.length) {
+      const err = new Error(
+        `structure replay left ${structureProblems.length} statement(s) unapplied: ` +
+          `${structureProblems.slice(0, 3).join('; ')}` +
+          `${structureProblems.length > 3 ? ` (+${structureProblems.length - 3} more)` : ''}. ` +
+          'A restore that silently lost objects is not a restore.',
+      );
+      err.code = 'STRUCTURE_RESTORE_INCOMPLETE';
+      err.skipped = structureProblems;
+      throw err;
+    }
+    if (result.sequences.problems.length) {
+      const err = new Error(
+        `sequence state could not be fully restored: ${result.sequences.problems.join('; ')}. ` +
+          'A restore with incomplete sequence state would hand out ids that already exist.',
+      );
+      err.code = 'SEQUENCE_RESTORE_INCOMPLETE';
+      throw err;
+    }
+    await db.exec('commit');
+  } catch (err) {
+    try {
+      await db.exec('rollback');
+    } catch (rollbackErr) {
+      const e = new Error(
+        `restore failed (${String(err.message || err).split('\n')[0]}) AND rollback failed ` +
+          `(${String(rollbackErr.message || rollbackErr).split('\n')[0]}). The target may ` +
+          'contain partially restored structure or data and its state is UNKNOWN.',
+      );
+      e.code = 'ROLLBACK_FAILED';
+      e.cause = err;
+      throw e;
+    }
+    throw err;
+  }
+  return result;
+}
+
+export async function replayData(db, data, { log = () => {}, joinExisting = false } = {}) {
   const counts = {};
   let disabled;
-  await db.exec('begin');
+  // `joinExisting` is for replayRestore, which owns the transaction. Issuing a nested BEGIN
+  // would make this function's COMMIT close the outer transaction early -- so the outer
+  // caller would commit half a restore and still report a rollback for the rest.
+  if (!joinExisting) await db.exec('begin');
   try {
     disabled = await disableUserTriggers(db);
     await replayRows(db, data, counts, log);
     // Fatal: throws TRIGGER_RESTORE_FAILED, which aborts the transaction below.
     await restoreUserTriggers(db, disabled, log);
-    await db.exec('commit');
+    if (!joinExisting) await db.exec('commit');
   } catch (err) {
     try {
       await db.exec('rollback');
@@ -636,6 +884,9 @@ export async function replayData(db, data, { log = () => {} } = {}) {
     }
     throw err;
   }
+  // A JOINED call must not swallow the caller's ability to roll back: if it fails, the error
+  // propagates and replayRestore rolls the whole thing back. If it succeeds, the caller
+  // commits. Nothing here claims a transaction it does not own.
   return counts;
 }
 

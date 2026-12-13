@@ -119,16 +119,39 @@ const CASES = [
   {
     id: 'B1b',
     claim: 'identity columns are bound to the captured sequence, not a duplicate implicit one',
-    pattern: 'B1',
-    find: '      if (!column.identity) continue;',
-    replace: '      if (column.identity) continue; // MUTANT',
+    // Must include `identity` too: the tests that observe the reconciliation are named
+    // `identity: ...`, and a pattern of 'B1' alone silently excluded them -- the mutant
+    // survived a harness run that looked green for that reason.
+    pattern: 'B1|identity',
+    // Skip the whole reconciliation step. Note this is NOT the same as B1c: skipping the
+    // step leaves the identity intact but named x_id_seq1 with no captured state; B1c
+    // degrades the column itself.
+    find: '        const actual = (',
+    replace: '        if (1) continue; // MUTANT\n        const actual = (',
+  },
+  {
+    id: 'B1c-identity-contract',
+    claim: 'identity columns keep attidentity; the fix does not degrade them to a nextval default',
+    pattern: 'identity|B1',
+    // The ORIGINAL B1b fix: drop identity and substitute default nextval(...). It produced
+    // correct ids and a different contract, and passed every structure check because the
+    // comparison ignored attidentity. Re-introducing it must be detected.
+    find: "        const actualName = String(actual).split('.').pop();",
+    replace:
+      '        await db.exec(`alter table ${tbl} alter column ${col} drop identity if exists;`);\n' +
+      '        await db.exec(`alter table ${tbl} alter column ${col} set default nextval(${quoteLiteral(`${seq.schema}.${seq.name}`)}::regclass);`);\n' +
+      "        const actualName = String(actual).split('.').pop();",
   },
   {
     id: 'B2',
     claim: 'a failed replay is atomic: no partial rows are left committed',
     pattern: 'B2',
-    find: "await db.exec('begin');",
-    replace: '// MUTANT: no begin',
+    // Must match replayData's guard, not replayRestore's bare BEGIN. The first version of
+    // this mutant matched the wrong one, so it disabled the whole-restore transaction while
+    // replayData's own atomicity was left intact -- and the harness reported a survivor that
+    // was really a mis-targeted mutant.
+    find: "if (!joinExisting) await db.exec('begin');",
+    replace: "if (false) await db.exec('begin'); // MUTANT",
   },
   {
     id: 'B3',

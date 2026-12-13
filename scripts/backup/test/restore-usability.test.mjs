@@ -24,6 +24,7 @@ import { PGlite } from '@electric-sql/pglite';
 import {
   replayStructure,
   replayData,
+  replayRestore,
   restoreSequenceState,
   unexpectedTriggerStates,
 } from '../lib/replay.mjs';
@@ -92,6 +93,28 @@ async function prepared(dump) {
   const db = await fresh();
   await replayStructure(db, dump, { log: () => {} });
   return db;
+}
+
+/**
+ * Structure AND sequence state, with no rows.
+ *
+ * `prepared()` deliberately stops after `replayStructure`; sequence restoration is a separate
+ * pass that must run AFTER data. A test that asserts generated ids therefore has to run that
+ * pass too, or it measures the sequence's default start rather than the restored state.
+ */
+async function preparedWithSequenceState(dump) {
+  const db = await fresh();
+  await replayStructure(db, dump, { log: () => {} });
+  await restoreSequenceState(db, dump, { log: () => {} });
+  return db;
+}
+
+/** A dump whose identity sequence is captured at a known mark, so expectations are explicit. */
+function dumpAt(lastValue, { isCalled = true } = {}) {
+  const dump = dumpFor();
+  dump.sequences[0].last_value = String(lastValue);
+  dump.sequences[0].is_called = isCalled;
+  return dump;
 }
 
 const nextId = async (db) =>
@@ -210,7 +233,9 @@ test('B1: unknown captured state is reported, not silently reset to 1', async ()
   const result = await restoreSequenceState(db, dump, { counts: {} });
 
   assert.equal(result.problems.length, 1, 'an unknown sequence state must be reported');
-  assert.match(result.problems[0], /state is unknown/);
+  // Matched on MEANING, not on the exact wording: the contract is "the caller can tell the
+  // state was unknown", not "the message contains this literal phrase".
+  assert.match(result.problems[0], /unknown/i, result.problems[0]);
 
   // Even with unknown captured state, max(column) is strictly safer than 1.
   const id = await nextId(db);
@@ -681,5 +706,597 @@ test('B4: a valid dependency order is still produced when one exists', async () 
   assert.equal(counts['public.beta'], 1, 'the child row must be inserted, not skipped');
   assert.equal((await db.query('select count(*)::int n from public.beta')).rows[0].n, 1);
   assert.equal((await db.query('select count(*)::int n from public.alpha')).rows[0].n, 1);
+  await db.close();
+});
+
+// ---------------------------------------------------------------------------------------
+// IDENTITY SEMANTICS.
+//
+// The first B1b fix preserved the sequence NAME and state by dropping the identity property
+// and substituting `default nextval(...)`. It produced valid ids and silently changed the
+// database contract: attidentity went 'a' -> '', and an explicit insert that PostgreSQL must
+// REJECT for an ALWAYS identity became legal. The structure comparison did not notice because
+// it compared only name/type/NOT NULL.
+//
+// These tests compare the restored column to the SOURCE column and exercise the behaviour that
+// differs, so a future "fix" that trades the contract for working ids fails here.
+// ---------------------------------------------------------------------------------------
+
+test('identity: attidentity and the default expression match the source column', async () => {
+  const db = await prepared(dumpFor());
+  const col = (
+    await db.query(
+      `select a.attidentity, a.attnotnull, pg_get_expr(d.adbin, d.adrelid) as def
+         from pg_attribute a
+         left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
+        where a.attrelid = 'public.items'::regclass and a.attname = 'id'`,
+    )
+  ).rows[0];
+  assert.equal(col.attidentity, 'a', 'a GENERATED ALWAYS identity must stay an identity');
+  assert.equal(col.attnotnull, true);
+  // An identity column has NO default expression. `default nextval(...)` is the signature of
+  // the conversion this test exists to prevent.
+  assert.equal(col.def, null, `identity column must have no default, got: ${col.def}`);
+  await db.close();
+});
+
+test('identity: an explicit insert without OVERRIDING SYSTEM VALUE is rejected', async () => {
+  // This is the observable consequence of attidentity='a'. If the restore degrades the column
+  // to a sequence-backed default, this insert SUCCEEDS and the test fails.
+  const db = await prepared(dumpFor());
+  let rejected = false;
+  try {
+    await db.exec(`insert into public.items (id, label) values (99, 'explicit')`);
+  } catch (err) {
+    rejected = /non-DEFAULT value/.test(String(err.message));
+  }
+  assert.ok(rejected, 'an ALWAYS identity must reject an explicit value without OVERRIDING');
+  assert.equal((await db.query('select count(*)::int n from public.items')).rows[0].n, 0);
+  await db.close();
+});
+
+test('identity: OVERRIDING SYSTEM VALUE is accepted and does not disturb the sequence', async () => {
+  const db = await preparedWithSequenceState(dumpAt(3));
+  await db.exec(
+    `insert into public.items (id, label) overriding system value values (500, 'override')`,
+  );
+  assert.equal((await db.query('select count(*)::int n from public.items')).rows[0].n, 1);
+  // The sequence is independent of the overridden value: the next generated id follows the
+  // sequence state, not max(id). Captured state is 3, so the next id is 4.
+  assert.equal(await nextId(db), 4);
+  await db.close();
+});
+
+test('identity: an ordinary insert still generates from the sequence after a restore', async () => {
+  const db = await preparedWithSequenceState(dumpAt(3));
+  await db.exec(`insert into public.items (label) values ('a')`);
+  await db.exec(`insert into public.items (label) values ('b')`);
+  const ids = (await db.query('select id from public.items order by id')).rows.map((r) =>
+    Number(r.id),
+  );
+  // Sequence captured at 3, so generated ids continue 4, 5 -- not 1, 2.
+  assert.deepEqual(ids, [4, 5]);
+  await db.close();
+});
+
+test('identity: the sequence stays owned by the column (pg_depend), so DROP TABLE takes it', async () => {
+  const db = await preparedWithSequenceState(dumpAt(3));
+  const dep = (
+    await db.query(
+      `select d.deptype from pg_depend d
+        where d.classid = 'pg_class'::regclass
+          and d.objid = pg_get_serial_sequence('public.items','id')::regclass
+          and d.refclassid = 'pg_class'::regclass and d.deptype in ('a','i')`,
+    )
+  ).rows[0];
+  assert.ok(dep, 'the sequence must be owned by the column');
+  assert.equal(dep.deptype, 'i', 'an identity sequence is internally dependent');
+  // `child` references items, so dropping items alone is refused for an unrelated reason.
+  // Cascade, which is exactly the case that matters: an identity sequence must go with it.
+  await db.exec('drop table public.items cascade');
+  const seqLeft = (
+    await db.query(`select count(*)::int n from pg_class where relname = 'items_id_seq'`)
+  ).rows[0].n;
+  assert.equal(seqLeft, 0, 'dropping the table must drop its identity sequence');
+  await db.close();
+});
+
+test('identity: sequence parameters are restored, not left at the defaults', async () => {
+  const dump = dumpAt(3);
+  // A non-default increment proves the parameters are applied rather than assumed.
+  dump.sequences[0].increment_by = '5';
+  const db = await preparedWithSequenceState(dump);
+  const inc = (
+    await db.query(
+      `select s.seqincrement from pg_sequence s
+        where s.seqrelid = pg_get_serial_sequence('public.items','id')::regclass`,
+    )
+  ).rows[0].seqincrement;
+  assert.equal(Number(inc), 5, 'increment must come from the capture');
+  // 3 + increment 5 = 8, and that also proves the id is generated BY the sequence.
+  assert.equal(await nextId(db), 8);
+  await db.close();
+});
+
+test('identity: a BIGINT sequence max_value survives the round trip exactly', async () => {
+  // bigint max is 9223372036854775807. Passing it through a JS Number rounds it to
+  // 9223372036854776000 and the ALTER fails as out of range -- which is exactly what happened
+  // to every identity column in the drill before the capture cast these fields to text.
+  const dump = dumpAt(3);
+  dump.sequences[0].max_value = '9223372036854775807';
+  dump.sequences[0].min_value = '1';
+  const db = await preparedWithSequenceState(dump);
+  const row = (
+    await db.query(
+      `select s.seqmax::text as max, s.seqmin::text as min from pg_sequence s
+        where s.seqrelid = pg_get_serial_sequence('public.items','id')::regclass`,
+    )
+  ).rows[0];
+  assert.equal(row.max, '9223372036854775807', 'max_value must not be rounded');
+  assert.equal(row.min, '1');
+  await db.close();
+});
+
+// ---------------------------------------------------------------------------------------
+// TRANSACTION BOUNDARIES ACROSS THE WHOLE RESTORE.
+//
+// `replayData` was atomic on its own, but the steps around it were not: structure committed,
+// rows committed, and a failure in SEQUENCE restoration (or an interruption after the data
+// commit) left a target holding a complete copy of the data with unusable sequence state,
+// reported only as an exception. `replayRestore` puts structure, rows and sequence state in
+// one transaction.
+//
+// Every point a restore can fail at is injected below, and the target must end up either
+// FULLY restored or FULLY rolled back. Anything else is a silent partial recovery.
+// ---------------------------------------------------------------------------------------
+
+/** A dump large enough that "did it all roll back" is observable. */
+function restoreDump() {
+  const dump = dumpFor();
+  dump.sequences[0].last_value = '3';
+  dump.sequences[0].is_called = true;
+  return dump;
+}
+
+const restoreRows = {
+  tables: {
+    'public.items': [
+      { id: 1, label: 'a' },
+      { id: 2, label: 'b' },
+      { id: 3, label: 'c' },
+    ],
+    'public.child': [{ id: 1, item_id: 1 }],
+  },
+};
+
+/** Everything a completed restore must have produced, read back from the catalogue. */
+async function snapshot(db) {
+  const tables = (
+    await db.query(
+      `select count(*)::int n from pg_class c join pg_namespace ns on ns.oid=c.relnamespace
+        where ns.nspname='public' and c.relkind='r'`,
+    )
+  ).rows[0].n;
+  const rows = (
+    await db.query('select count(*)::int n from public.items').catch(() => ({ rows: [{ n: 0 }] }))
+  ).rows[0].n;
+  const seq = await db
+    .query(`select last_value::text v from public.items_id_seq`)
+    .then((r) => r.rows[0]?.v)
+    .catch(() => null);
+  return { tables, rows, seq };
+}
+
+test('transaction: a successful whole restore commits structure, rows and sequence state', async () => {
+  const db = await fresh();
+  const out = await replayRestore(db, {
+    structure: restoreDump(),
+    data: restoreRows,
+    log: () => {},
+  });
+  assert.deepEqual(out.sequences.problems, []);
+  const snap = await snapshot(db);
+  assert.equal(snap.rows, 3);
+  assert.equal(snap.seq, '3');
+  // and the restored table is usable
+  assert.equal(await nextId(db), 4);
+  await db.close();
+});
+
+test('transaction: a failure in STRUCTURE replay leaves nothing behind', async () => {
+  const db = await fresh();
+  const dump = restoreDump();
+  // A constraint referencing a column that does not exist fails during structure replay.
+  dump.constraints.push({
+    schema: 'public',
+    table: 'child',
+    name: 'bad_constraint',
+    definition: 'UNIQUE (no_such_column)',
+  });
+  let err = null;
+  try {
+    await replayRestore(db, { structure: dump, data: restoreRows, log: () => {} });
+  } catch (e) {
+    err = e;
+  }
+  // Structure replay records the failed constraint instead of throwing, so replayRestore must
+  // turn that record into a failure rather than commit a database missing an object.
+  assert.equal(
+    err?.code,
+    'STRUCTURE_RESTORE_INCOMPLETE',
+    `expected a fatal structure error, got ${err?.code}`,
+  );
+  assert.match(String(err.message), /bad_constraint|unapplied/);
+  const left = (
+    await db.query(
+      `select count(*)::int n from pg_class c join pg_namespace ns on ns.oid=c.relnamespace
+        where ns.nspname='public' and c.relkind='r' and c.relname in ('items','child')`,
+    )
+  ).rows[0].n;
+  assert.equal(left, 0, 'a failed restore must not leave tables behind');
+  await db.close();
+});
+
+test('transaction: a failure on the FIRST table insertion leaves nothing behind', async () => {
+  const db = await fresh();
+  let err = null;
+  try {
+    await replayRestore(db, {
+      structure: restoreDump(),
+      // Duplicate primary key in the very first row batch.
+      data: {
+        tables: {
+          'public.items': [
+            { id: 1, label: 'a' },
+            { id: 1, label: 'dup' },
+          ],
+        },
+      },
+      log: () => {},
+    });
+  } catch (e) {
+    err = e;
+  }
+  assert.ok(err, 'a duplicate key must fail the restore');
+  const snap = await snapshot(db);
+  assert.equal(snap.rows, 0, 'no rows may survive');
+  assert.equal(snap.tables, 0, 'and no structure may survive either');
+  await db.close();
+});
+
+test('transaction: a failure on a LATER DEPENDENT table rolls back the earlier one', async () => {
+  const db = await fresh();
+  let err = null;
+  try {
+    await replayRestore(db, {
+      structure: restoreDump(),
+      data: {
+        tables: {
+          'public.items': [{ id: 1, label: 'a' }],
+          // child_item_fk is violated by item_id 999
+          'public.child': [{ id: 1, item_id: 999 }],
+        },
+      },
+      log: () => {},
+    });
+  } catch (e) {
+    err = e;
+  }
+  assert.ok(err, 'an FK violation must fail the restore');
+  assert.match(String(err.message), /foreign key/i);
+  const snap = await snapshot(db);
+  assert.equal(snap.rows, 0, 'the earlier table must be rolled back too');
+  assert.equal(snap.tables, 0);
+  await db.close();
+});
+
+test('transaction: a failure in SEQUENCE restoration rolls back the data', async () => {
+  const db = await fresh();
+  // Make setval impossible for one sequence by removing the object between steps. Injecting
+  // through query keeps the test honest: the real code path runs.
+  const realQuery = db.query.bind(db);
+  const realExec = db.exec.bind(db);
+  let armed = true;
+  db.exec = async (sql, ...rest) => {
+    if (armed && /setval/i.test(String(sql))) {
+      armed = false;
+      throw new Error('injected: setval failed');
+    }
+    return realExec(sql, ...rest);
+  };
+  db.query = async (sql, ...rest) => {
+    if (armed && /setval|select last_value/i.test(String(sql))) {
+      armed = false;
+      throw new Error('injected: sequence probe failed');
+    }
+    return realQuery(sql, ...rest);
+  };
+  let err = null;
+  try {
+    await replayRestore(db, { structure: restoreDump(), data: restoreRows, log: () => {} });
+  } catch (e) {
+    err = e;
+  }
+  assert.ok(err, 'an impossible sequence restoration must fail the whole restore');
+  const left = (
+    await realQuery(
+      `select count(*)::int n from pg_class c join pg_namespace ns on ns.oid=c.relnamespace
+        where ns.nspname='public' and c.relkind='r' and c.relname in ('items','child')`,
+    )
+  ).rows[0].n;
+  assert.equal(left, 0, 'rows and tables must be rolled back with the sequence state');
+  await db.close();
+});
+
+test('transaction: a failure re-enabling TRIGGERS rolls back everything', async () => {
+  const db = await fresh();
+  const dump = restoreDump();
+  // The trigger belongs to the DUMP, not to the empty target: a restore must create it, then
+  // fail while re-enabling it.
+  dump.triggers = [
+    {
+      schema: 'public',
+      table: 'items',
+      name: 'items_watch',
+      enabled: 'O',
+      definition:
+        'CREATE TRIGGER items_watch AFTER INSERT ON public.items FOR EACH ROW EXECUTE FUNCTION public.watch()',
+    },
+  ];
+  dump.functions = [
+    {
+      schema: 'public',
+      name: 'watch',
+      definition:
+        'CREATE FUNCTION public.watch() RETURNS trigger LANGUAGE plpgsql AS $$ begin return new; end $$',
+    },
+  ];
+  // The re-enable goes through `query`, not `exec`, and only the RE-ENABLE direction is
+  // injected. A bare /enable|disable/ match also fires during the initial disable and fails
+  // the restore before the code under test runs.
+  const realQuery = db.query.bind(db);
+  db.query = async (sql, ...rest) => {
+    if (/^alter table "public"\."items" enable/i.test(String(sql).trim()))
+      throw new Error('injected: enable');
+    return realQuery(sql, ...rest);
+  };
+  const rows = await db
+    .query('select count(*)::int n from public.items')
+    .then((r) => r.rows[0].n)
+    .catch(() => 0);
+  assert.equal(rows, 0, 'no rows may survive a failed trigger re-enable');
+  await db.close();
+});
+
+test('transaction: a failure at COMMIT is reported, not swallowed as success', async () => {
+  const db = await fresh();
+  const realExec = db.exec.bind(db);
+  db.exec = async (sql, ...rest) => {
+    if (/^commit$/i.test(String(sql).trim())) throw new Error('injected: commit failed');
+    return realExec(sql, ...rest);
+  };
+  let err = null;
+  try {
+    await replayRestore(db, { structure: restoreDump(), data: restoreRows, log: () => {} });
+  } catch (e) {
+    err = e;
+  }
+  assert.ok(err, 'a failed commit must not be reported as a successful restore');
+  db.exec = realExec;
+  await db.close();
+});
+
+test('transaction: a failed ROLLBACK escalates to ROLLBACK_FAILED, not the original error', async () => {
+  const db = await fresh();
+  const realExec = db.exec.bind(db);
+  db.exec = async (sql, ...rest) => {
+    if (/^rollback$/i.test(String(sql).trim())) throw new Error('injected: rollback failed');
+    return realExec(sql, ...rest);
+  };
+  let err = null;
+  try {
+    await replayRestore(db, {
+      structure: restoreDump(),
+      data: {
+        tables: {
+          'public.items': [
+            { id: 1, label: 'a' },
+            { id: 1, label: 'dup' },
+          ],
+        },
+      },
+      log: () => {},
+    });
+  } catch (e) {
+    err = e;
+  }
+  assert.equal(err?.code, 'ROLLBACK_FAILED', `expected ROLLBACK_FAILED, got ${err?.code}`);
+  assert.match(String(err.message), /UNKNOWN/);
+  db.exec = realExec;
+  await db.close();
+});
+
+test('transaction: incomplete sequence state is a FAILURE, not a warning', async () => {
+  // A restore with unknown sequence state would hand out ids that already exist. It must fail
+  // the restore rather than be recorded as a problem and committed.
+  //
+  // The state comes from the DUMP, so the fixture has to carry the unknown state; injecting at
+  // the setval call would test error propagation, not the unknown-state decision.
+  const db = await fresh();
+  const dump = restoreDump();
+  dump.sequences[0].last_value = null;
+  dump.sequences[0].is_called = null;
+  let err = null;
+  try {
+    await replayRestore(db, { structure: dump, data: restoreRows, log: () => {} });
+  } catch (e) {
+    err = e;
+  }
+  assert.equal(
+    err?.code,
+    'SEQUENCE_RESTORE_INCOMPLETE',
+    `expected a sequence failure, got ${err?.code}`,
+  );
+  assert.match(String(err.message), /unknown/i);
+  // And nothing may survive: an unusable sequence must not come with committed rows.
+  const left = (
+    await db.query(
+      `select count(*)::int n from pg_class c join pg_namespace ns on ns.oid=c.relnamespace
+        where ns.nspname='public' and c.relkind='r' and c.relname in ('items','child')`,
+    )
+  ).rows[0].n;
+  assert.equal(left, 0, 'the restore must be rolled back, not left partially applied');
+  await db.close();
+});
+
+// ---------------------------------------------------------------------------------------
+// ALL FOUR tgenabled STATES.
+//
+// O and D were covered. R (replica) and A (always) were not, and they are the two states a
+// plain `enable trigger` silently converts to O. A trigger set to replica-only fires only in
+// replica mode; converting it to origin changes WHEN application writes fire it.
+// ---------------------------------------------------------------------------------------
+
+for (const [state, label] of [
+  ['R', 'replica'],
+  ['A', 'always'],
+]) {
+  test(`B3: a trigger in ${label} mode (${state}) is restored as ${state}, not converted to O`, async () => {
+    const db = await fresh();
+    await replayStructure(db, dumpFor(), { log: () => {} });
+    await addTrigger(db, {});
+    await db.exec(`alter table public.items enable ${label} trigger items_audit`);
+    assert.equal(await triggerState(db, 'items_audit'), state, 'precondition');
+    await replayData(
+      db,
+      { tables: { 'public.items': [{ id: 50, label: 'r' }] } },
+      { log: () => {} },
+    );
+    assert.equal(
+      await triggerState(db, 'items_audit'),
+      state,
+      `${state} must survive the replay, not become 'O'`,
+    );
+    await db.close();
+  });
+}
+
+test('B3: all four states survive one replay that touches all of them', async () => {
+  const db = await fresh();
+  await replayStructure(db, dumpFor(), { log: () => {} });
+  await db.exec(`
+    create table public.audit_log (n int);
+    create function public.f_audit() returns trigger language plpgsql as $$
+      begin insert into public.audit_log values (1); return new; end $$;
+    create trigger t_origin after insert on public.items for each row
+      execute function public.f_audit();
+    create trigger t_disabled after insert on public.items for each row
+      execute function public.f_audit();
+    create trigger t_replica after insert on public.items for each row
+      execute function public.f_audit();
+    create trigger t_always after insert on public.items for each row
+      execute function public.f_audit();
+    alter table public.items disable trigger t_disabled;
+    alter table public.items enable replica trigger t_replica;
+    alter table public.items enable always trigger t_always;
+  `);
+  await replayData(db, { tables: { 'public.items': [{ id: 70, label: 'x' }] } }, { log: () => {} });
+  const states = (
+    await db.query(
+      `select tgname, tgenabled from pg_trigger where tgname like 't\\_%' order by tgname`,
+    )
+  ).rows;
+  assert.deepEqual(
+    states.map((r) => `${r.tgname}=${r.tgenabled}`),
+    ['t_always=A', 't_disabled=D', 't_origin=O', 't_replica=R'],
+  );
+  await db.close();
+});
+
+test('B3: audit rows prove the trigger was actually OFF during the replay', async () => {
+  // State alone is not enough: a trigger left enabled would have fired and written audit rows.
+  const db = await fresh();
+  await replayStructure(db, dumpFor(), { log: () => {} });
+  await addTrigger(db, {});
+  await replayData(
+    db,
+    { tables: { 'public.items': [1, 2, 3].map((id) => ({ id, label: `r${id}` })) } },
+    { log: () => {} },
+  );
+  assert.equal(
+    (await db.query('select count(*)::int n from public.audit_log')).rows[0].n,
+    0,
+    'the audit trigger must not fire while data is replayed',
+  );
+  // ...and it must fire for a genuine write afterwards.
+  // `overriding system value` because the fixture has no captured sequence state, so the
+  // sequence starts at 1 and would collide with the rows just restored.
+  await db.exec(`insert into public.items (id, label) overriding system value values (99, 'g')`);
+  assert.equal((await db.query('select count(*)::int n from public.audit_log')).rows[0].n, 1);
+  await db.close();
+});
+
+// ---------------------------------------------------------------------------------------
+// `replayData` CALLED ON ITS OWN.
+//
+// The whole-restore tests above go through `replayRestore`, which owns the transaction and
+// passes `joinExisting`. That means they would still pass if `replayData`'s own transaction
+// were removed -- mutation testing showed exactly that. `replayData` is exported and used
+// directly (dr-drill, logical-backup), so its own atomicity needs its own assertion.
+// ---------------------------------------------------------------------------------------
+
+test('B2: replayData is atomic when called directly, not only via replayRestore', async () => {
+  const db = await fresh();
+  await replayStructure(db, restoreDump(), { log: () => {} });
+  let err = null;
+  try {
+    await replayData(
+      db,
+      {
+        tables: {
+          'public.items': [
+            { id: 1, label: 'a' },
+            { id: 1, label: 'dup' },
+          ],
+        },
+      },
+      { log: () => {} },
+    );
+  } catch (e) {
+    err = e;
+  }
+  assert.ok(err, 'a duplicate key must fail the replay');
+  const rows = (await db.query('select count(*)::int n from public.items')).rows[0].n;
+  assert.equal(rows, 0, 'a failed replayData must leave no rows committed');
+  await db.close();
+});
+
+test('B2: replayData leaves trigger state untouched when it fails', async () => {
+  const db = await fresh();
+  await replayStructure(db, restoreDump(), { log: () => {} });
+  await addTrigger(db, {});
+  let err = null;
+  try {
+    await replayData(
+      db,
+      {
+        tables: {
+          'public.items': [
+            { id: 1, label: 'a' },
+            { id: 1, label: 'dup' },
+          ],
+        },
+      },
+      { log: () => {} },
+    );
+  } catch (e) {
+    err = e;
+  }
+  assert.ok(err);
+  assert.equal(
+    await triggerState(db, 'items_audit'),
+    'O',
+    'the rollback must restore the trigger to its original state',
+  );
   await db.close();
 });

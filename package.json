@@ -73,7 +73,9 @@
     "test:logical-completeness": "node scripts/backup/test/logical-completeness.test.mjs",
     "test:ledger-integrity": "node --test scripts/db/ledger-integrity.test.mjs",
     "test:restore-usability": "node --test scripts/backup/test/restore-usability.test.mjs",
-    "test:mutation-b1-b4": "node evidence/remediation-2026-12-06/mutation-harness.mjs"
+    "test:mutation-b1-b4": "node evidence/remediation-2026-12-06/mutation-harness.mjs",
+    "test:restore-real-pg": "node evidence/remediation-2026-12-06/real-postgres-verify.mjs",
+    "test:fixture-parity-mutation": "node evidence/remediation-2026-12-06/fixture-parity-mutation.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "5.2.2",

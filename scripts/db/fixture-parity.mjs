@@ -244,12 +244,17 @@ const prodPinned = baseline.privilege_facts.functions_search_path_pinned_by_name
 const fxPinnedEmpty = fxPinned.filter(
   (f) => f !== 'purge_site_analytics' && !fixtureOnlyExpected.includes(f),
 );
-// enquiry_metrics belongs to a prod-only migration and IS reconstructed in the
-// fixture (the base schema section). Everything else in the prod-only set beyond that
-// is a declared gap, not a silent difference.
-const prodPinnedEmpty = prodPinned.filter(
-  (f) => f !== 'purge_site_analytics' && !prodOnlyExpected.includes(f),
-);
+// Production IS compared on enquiry_metrics.
+//
+// This used to strip `prodOnlyExpected` (= ['enquiry_metrics']) from the PRODUCTION side while
+// leaving it on the fixture side. Both sides have it pinned to an empty search_path, so the
+// only effect was to report it as "fixture-only" and fail the check -- a false negative that
+// asserted nothing. `prodOnlyExpected` means "production has it and the repository migrations
+// do not create it"; it never meant "skip comparing it". The fixture reconstructs it from
+// supabase/enquiry-metrics.sql, which is exactly the reconstruction this check exists to
+// verify, so excluding it disabled the verification of its own declared gap.
+const prodPinnedEmpty = prodPinned.filter((f) => f !== 'purge_site_analytics');
+void prodOnlyExpected;
 check(
   'the same functions pin search_path empty, by name',
   prodPinnedEmpty.length > 0 &&

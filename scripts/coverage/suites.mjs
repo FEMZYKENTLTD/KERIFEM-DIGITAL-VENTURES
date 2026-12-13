@@ -54,6 +54,7 @@ export const measured = [
   ['test:dr-drill', 'restore drill: completeness plus row fidelity, against an independent manifest'],
   ['test:restore-usability', 'a restore is USABLE: sequences, atomicity, trigger state, FK ordering'],
   ['test:mutation-b1-b4', 'every B1-B4 fix has a suite that FAILS when the fix is reverted'],
+  ['test:fixture-parity-mutation', 'closing the red parity suite did not hollow out its check'],
   ['test:production-fidelity', 'reproduces live production state; proves pending-migration ordering'],
   ['test:default-privilege-owners', 'migration 10 halves the default-privilege hole; residual proven'],
   ['test:schema-inventory', 'objects outside the migration chain, ratcheted'],
@@ -77,6 +78,10 @@ export const excluded = [
   // as authenticated.
   ['test:backup:pg', 'real cluster: needs PGBIN (initdb/pg_dump); exit 42 without it'],
   ['test:backup:full', 'real cluster: needs PGBIN; exit 42 without it, not a pass'],
+  [
+    'test:restore-real-pg',
+    'real PostgreSQL: needs PG_BIN (initdb/postgres) and a pg driver; exit 42 without them. Run explicitly in a CI job that provisions them.',
+  ],
   ['test:integration', 'needs a deployed preview environment and credentials'],
   ['test:smoke', 'needs a running production server'],
   ['test:site', 'needs a running production server and drives HTTP, not modules'],

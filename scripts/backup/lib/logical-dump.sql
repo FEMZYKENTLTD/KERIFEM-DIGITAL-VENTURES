@@ -87,10 +87,14 @@ select json_build_object(
       -- only in the sequence relation itself, which requires dynamic SQL per sequence, so it
       -- is captured in a second pass — see `sequence_state` below and export-runner.mjs,
       -- which merges the two by sequence name.
-      'increment_by', s.increment_by,
-      'start_value', s.start_value,
-      'min_value', s.min_value,
-      'max_value', s.max_value,
+      -- Cast to text on purpose. These are bigint, and a default BIGINT sequence has
+      -- max_value = 9223372036854775807. Round-tripping that through a JavaScript Number
+      -- yields 9223372036854776000, which is out of range for bigint -- applying it back
+      -- failed every identity column in the drill with "value ... is out of range".
+      'increment_by', s.increment_by::text,
+      'start_value', s.start_value::text,
+      'min_value', s.min_value::text,
+      'max_value', s.max_value::text,
       'cycle', s.cycle,
       -- The column this sequence backs, when it is owned by one. Used to raise the
       -- high-water mark to max(column) if the exported rows ever exceed it.

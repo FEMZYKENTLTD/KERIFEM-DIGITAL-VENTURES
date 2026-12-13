@@ -97,12 +97,22 @@ export function compareRestore(dump, restored) {
       : `${dumpTables.size} tables`,
   );
 
+  // IDENTITY IS PART OF THE CONTRACT, so it is compared, not assumed.
+  //
+  // This comparison used to be `${name}:${type}:${notNull}` only. A restore that converted
+  // every `generated always as identity` column into an ordinary `nextval` default -- losing
+  // attidentity and making an explicit insert legal where PostgreSQL must reject it --
+  // therefore passed the structure check with no complaint. It produced valid IDs and a
+  // different database contract. attidentity and the generated-column flag are now part of
+  // the compared key.
   const columnDiffs = [];
+  const keyOf = (c) => `${c.name}:${c.type}:${c.notNull}`;
+  const signature = (c) => `${keyOf(c)}:id=${c.identity ?? ''}:gen=${c.generated ?? ''}`;
   for (const [key, table] of dumpTables) {
     const got = restoredTables.get(key);
     if (!got) continue;
-    const want = (table.columns ?? []).map((c) => `${c.name}:${c.type}:${c.notNull}`).sort();
-    const have = (got.columns ?? []).map((c) => `${c.name}:${c.type}:${c.notNull}`).sort();
+    const want = (table.columns ?? []).map(signature).sort();
+    const have = (got.columns ?? []).map(signature).sort();
     if (want.join('|') !== have.join('|')) {
       const lost = want.filter((c) => !have.includes(c));
       const gained = have.filter((c) => !want.includes(c));
@@ -112,7 +122,7 @@ export function compareRestore(dump, restored) {
     }
   }
   check(
-    'column names, types and NOT NULL match',
+    'column names, types, NOT NULL, identity and generated flags match',
     columnDiffs.length === 0,
     columnDiffs.length
       ? columnDiffs.join('; ')
