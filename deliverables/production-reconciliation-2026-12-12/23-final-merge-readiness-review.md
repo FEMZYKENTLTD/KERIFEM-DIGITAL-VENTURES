@@ -8,6 +8,17 @@
 
 ---
 
+> **Erratum (added during the approval-gate review, `39df235`):** the header and §2 state
+> "100 commits, +40183 / −1046, 404 files". Those figures were wrong in two ways.
+> `gh pr view` caps its commit list at **100** (the REST API returns 100 per page), so
+> "100 commits" was a pagination artefact, not a count — the true range is **158 commits**.
+> The additions/files figures were also taken before this document itself was committed.
+> Correct for `39df235`: **158 commits, +40528 / −1046, 405 files**, confirmed by
+> `git diff 89ae1e5..39df235` and `gh api repos/…/pulls/37`. The conclusions in this document
+> do not depend on those figures; the numbers are corrected here rather than silently edited.
+
+---
+
 ## 1. Executive recommendation
 
 **READY FOR MERGE WITH DOCUMENTED NON-BLOCKING RISKS.**
@@ -320,15 +331,24 @@ the four C1 tables.
 
 None performed. Each requires explicit owner approval:
 
-| ID      | Action                                                                  | Why it is separate                         |
-| ------- | ----------------------------------------------------------------------- | ------------------------------------------ |
-| **D7**  | Ratify Path A as canonical; Path B as verification instrument           | governance, no code change                 |
-| **D1**  | Approve Design B (`actor_kind`) and its migration                       | schema change on production                |
-| **D5**  | Create a disposable Supabase project; run the real backup→restore drill | first production-touching operation        |
-| **D5a** | Take a production backup                                                | production read + storage                  |
-| **D6**  | Apply the ten unapplied migrations                                      | production DDL                             |
-| —       | Re-grant any `service_role` privilege on the C1 tables                  | **deliberately revoked — do not restore**  |
-| —       | Merge PR #37 / un-draft it                                              | merge is blocked until explicitly approved |
+| ID     | Action                                                        | Why it is separate                        |
+| ------ | ------------------------------------------------------------- | ----------------------------------------- |
+| **D1** | Apply the C1 migration (Design B)                             | production DDL + role provisioning        |
+| **D2** | Provision `growth_maintenance` credentials                    | credential change                         |
+| **D3** | Disposable Supabase project: real backup→restore drill        | creates and destroys a project            |
+| **D4** | Rotate the legacy `service_role` key                          | credential change                         |
+| **D5** | Take the first off-site production backup                     | production read + write to a destination  |
+| **D6** | Merge PR #37 and end DRAFT                                    | your decision, not a recommendation       |
+| **D7** | Ratify Path A as canonical, Path B as verification instrument | governance only, no code change           |
+| **D8** | Apply the ten unapplied migrations                            | production DDL                            |
+| —      | Re-grant any `service_role` privilege on the C1 tables        | **deliberately revoked — do not restore** |
+
+The identifiers above are the canonical registry (D1–D5 as defined in
+`20-final-approval-package.md` Bucket 7; D6–D8 added here). **This table supersedes the
+D-numbering used in `15-final-approval-recommendation.md` and `21-verification-phase-3-approval.md`,
+which reuse D6–D9 for different decisions** — see `24-final-approval-report.md` §9. An earlier
+revision of this document used D5/D5a/D6 in a way that collided with the canonical registry; that
+was corrected here rather than left to be misread as an authorisation.
 
 ---
 
