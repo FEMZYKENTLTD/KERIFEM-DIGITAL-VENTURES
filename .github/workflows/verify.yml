@@ -548,19 +548,13 @@ jobs:
           echo "--- preinstalled PostgreSQL trees:"
           ls -d /usr/lib/postgresql/*/bin 2>/dev/null || echo "(none)"
           PGBIN=""
-          # Prefer the matrix major specifically; only fall back to any complete tree if the
-          # requested major is genuinely absent (and say so, because that changes what is proven).
+          # Use ONLY the requested major. Never fall back to a different one: the runner image
+          # currently preinstalls 18, and falling back would mean a leg labelled "16" or "17"
+          # actually tested 18 — a green that proves nothing about the version it names. If the
+          # major is genuinely unavailable the step fails below, loudly.
           for d in $(ls -d "/usr/lib/postgresql/$PG_MAJOR/bin" 2>/dev/null); do
             if have_all "$d"; then PGBIN="$d"; echo "using preinstalled $PG_MAJOR: $d"; break; fi
           done
-          if [ -z "$PGBIN" ]; then
-            for d in $(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -rV); do
-              if have_all "$d"; then
-                echo "::warning::requested PostgreSQL $PG_MAJOR not found; using $d — this leg does NOT verify major $PG_MAJOR"
-                PGBIN="$d"; break
-              fi
-            done
-          fi
           if [ -z "$PGBIN" ]; then
             echo "no complete tree for major $PG_MAJOR; trying apt (non-fatal, retried)"
             # Major 17+ is not in the runner image's default apt sources; the PGDG repository is
@@ -584,7 +578,7 @@ jobs:
             done
           fi
           if [ -z "$PGBIN" ]; then
-            echo "::error::No complete PostgreSQL installation found (need: $NEED). Gate A cannot run."
+            echo "::error::No complete PostgreSQL $PG_MAJOR installation found (need: $NEED). This leg cannot verify major $PG_MAJOR, so it fails rather than testing a different version."
             exit 1
           fi
           echo "PGBIN=$PGBIN" >> "$GITHUB_ENV"
