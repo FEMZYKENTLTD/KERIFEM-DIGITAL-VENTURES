@@ -282,10 +282,15 @@ test('the drill FAILS if sequence ownership is not applied on restore', () => {
     () => run('scripts/backup/test/logical-scenarios.test.mjs'),
   );
   assert.equal(code, 1, 'dropping sequence ownership must fail the scenarios suite');
+  // Assert the SPECIFIC check that caught it, not a generic word. Owners are reported by
+  // verify-restore.mjs as check 'every sequence keeps its owner'; the old pattern
+  // /privileges match the manifest|sequence/ matched neither the check name nor the failure
+  // detail, so this guard could not pass even when the mutation was correctly caught. (It also
+  // failed in CI on b7a20d1, which skipped every later step including the pg_dump drill.)
   assert.match(
     out,
-    /privileges match the manifest|sequence/,
-    `expected a sequence failure: ${out.slice(-300)}`,
+    /every sequence keeps its owner/,
+    `expected a sequence-ownership failure: ${out.slice(-400)}`,
   );
 });
 

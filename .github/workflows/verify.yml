@@ -479,21 +479,35 @@ jobs:
           GROWTHOS_DB_DRILL=1 PGBIN="$PGBIN" npm run test:backup:pg
           PGBIN="$PGBIN" npm run test:backup:full
 
-      # GATE A — real pg_dump / pg_restore, fail-closed.
-      #
-      # This step is the one that proves the archive path works with the actual PostgreSQL client
-      # binaries. It is deliberately NOT wrapped in `|| true`, `continue-on-error`, or an `if:` that
-      # could skip it: `pg-dump-restore-gate.sh` exits 42 when a binary is missing and exits non-zero
-      # when any restore check fails, and both of those FAIL this job. A skipped gate would mean the
-      # backup path is unverified, so skipping is treated as failure.
-      - name: Gate A — pg_dump/pg_restore round-trip (fails if binaries are missing)
-        timeout-minutes: 20
+  # GATE A — real pg_dump / pg_restore, in its own job.
+  #
+  # Deliberately a SEPARATE job with no `needs:` and no `if:`. As a step inside `quality` the first
+  # CI run placed it after ~74 other steps, so an unrelated earlier failure (a mutation-guard
+  # regex) skipped it and the run still reported on the job as a whole. A skipped gate means the
+  # archive path is unverified, so it must run and fail on its own merits.
+  gate-a:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Compatible server AND client binaries. pg_dump/pg_restore come from the same package.
+      - name: Install PostgreSQL 16 server and client
         run: |
-          PGBIN="$(dirname "$(ls -d /usr/lib/postgresql/*/bin/initdb | head -1)")"
-          echo "PGBIN=$PGBIN"
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 postgresql-client-16
+          PGBIN="$(dirname "$(ls -d /usr/lib/postgresql/16/bin/initdb)")"
+          echo "PGBIN=$PGBIN" >> "$GITHUB_ENV"
+          "$PGBIN/postgres" --version
           "$PGBIN/pg_dump" --version
           "$PGBIN/pg_restore" --version
           "$PGBIN/psql" --version
+      - name: Gate A — pg_dump/pg_restore round-trip
+        run: |
           set +e
           PGBIN="$PGBIN" bash scripts/backup/test/pg-dump-restore-gate.sh 2>&1 | tee gate-a.log
           status=${PIPESTATUS[0]}
@@ -507,3 +521,10 @@ jobs:
             exit "$status"
           fi
           echo "Gate A passed: real pg_dump/pg_restore round-trip verified."
+      - name: Upload Gate A evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-a-evidence
+          path: gate-a.log
+          retention-days: 30
