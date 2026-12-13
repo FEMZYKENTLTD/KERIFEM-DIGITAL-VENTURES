@@ -108,6 +108,12 @@ jobs:
       # schema and re-asserts the premises, with negative controls on a deliberately dirty DB.
       - name: Threat model facts (latent/active severity claims still hold)
         run: npm run test:threat-model-facts
+      # Reproduces the purge_site_analytics vulnerability, applies migration 08, and proves
+      # both that the hole closes and that the legitimate 13-month retention job still works.
+      # Also pins the honest scope: search_path=public is NOT a demonstrated hijack here,
+      # because pg_catalog wins for now() and the table reference is schema-qualified.
+      - name: Purge hardening (exploit closed, maintenance preserved)
+        run: npm run test:purge-hardening
       # Compares each production ledger entry's stored SQL with the repository migration.
       # Read-only: it reads an evidence file, never a database.
       - name: Migration ledger SQL equivalence
