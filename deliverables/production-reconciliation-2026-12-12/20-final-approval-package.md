@@ -136,7 +136,20 @@ _enforcement_.
 
 ## Bucket 6 — Merge approval requirements
 
-### CI evidence: run `49073401686` on `38113b1` — **fully green**
+### CI evidence: run `49077461296` on `4d1b2f3` — **fully green**
+
+| Job       | Result      | Failed steps | Skipped steps |
+| --------- | ----------- | ------------ | ------------- |
+| `gate-a`  | **success** | 0            | **0**         |
+| `quality` | **success** | 0            | **0**         |
+
+Run duration ~26 minutes. That near-miss matters: the preceding run `49075224537` was **cancelled**
+because `quality` hit its 25-minute cap — the mutation guards, now genuinely executing the PGlite
+scenarios, pushed the job from failing fast to ~21+ minutes. The cap was raised to 45 in `4d1b2f3`.
+Without that change the green state would have been intermittent for a reason unrelated to any
+defect.
+
+Earlier confirmation, same shape: run `49073401686` on `38113b1` — also green, 0 failed, 0 skipped.
 
 | Job       | Result      | Failed steps | Skipped steps |
 | --------- | ----------- | ------------ | ------------- |
@@ -204,9 +217,11 @@ None of these were performed, and none is requested piecemeal:
 - `0abb38c` — "Gate A runs as its own job; fix a mutation guard that could never pass"
 - `ba010bf` — "Gate A: locate a complete PostgreSQL tree before reaching for apt"
 - `38113b1` — "Mutation guards: link node_modules into the sandbox so the mutants really run"
+- `9538d18` — "Record CI evidence: run 49073401686 green, zero skipped steps"
+- `4d1b2f3` — "CI: raise the quality job timeout, it is now at the boundary"
 
-**Gate A + Gate B range: `b7a20d1..38113b1`. Verified green in CI: run `49073401686`.**
-Full workstream range from the accepted baseline: **`94c5256..38113b1`**.
+**Gate A + Gate B range: `b7a20d1..4d1b2f3`. Verified green in CI: run `49077461296`.**
+Full workstream range from the accepted baseline: **`94c5256..4d1b2f3`**.
 
 ## Owner decision summary
 
