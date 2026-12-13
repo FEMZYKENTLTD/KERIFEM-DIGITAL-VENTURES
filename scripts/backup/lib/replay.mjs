@@ -35,6 +35,9 @@ const columnClause = (column) => {
 /** Quote an identifier only as far as PostgreSQL requires. */
 const ident = (name) => `"${String(name).replace(/"/g, '""')}"`;
 
+/** Quote a value as a SQL string literal (for the rare case a name must be inside quotes). */
+const quoteLiteral = (value) => `'${String(value).replace(/'/g, "''")}'`;
+
 export async function replayStructure(db, dump, { log = () => {} } = {}) {
   const applied = {
     tables: 0,
@@ -117,6 +120,64 @@ export async function replayStructure(db, dump, { log = () => {} } = {}) {
       applied.tables += 1;
     } catch (err) {
       applied.skipped.push(`table ${table.tableName}: ${err.message.split('\n')[0]}`);
+    }
+  }
+
+  // 3b. Bind identity/serial columns to the sequences the dump says own them.
+  //
+  // WITHOUT THIS, SEQUENCE STATE IS RESTORED TO THE WRONG SEQUENCE.
+  // `generated always as identity` implicitly creates its own sequence, and PostgreSQL names
+  // it `<table>_<column>_seq`, or `<table>_<column>_seq1` if that name is taken. Because
+  // step 2 has already created the captured `items_id_seq`, the identity column silently
+  // gets `items_id_seq1` — a second, independent sequence that nobody recorded the state of.
+  // Restoring `items_id_seq.last_value = 900` then corrected a sequence the application never
+  // uses, and the next insert still collided. Verified: pg_get_serial_sequence() returned
+  // items_id_seq1 while the dump listed items_id_seq.
+  //
+  // Binding the captured sequence as the column's OWNED sequence removes the duplicate and
+  // makes the restored state authoritative. Only done where the dump records the pairing, so
+  // a sequence unrelated to a column is never touched.
+  const ownedBy = (table, column) =>
+    (dump.sequences ?? []).find(
+      (q) => q.owned_table === table && q.owned_column === column && q.schema === 'public',
+    );
+  for (const table of dump.tables ?? []) {
+    for (const column of table.columns ?? []) {
+      if (!column.identity) continue;
+      const seq = ownedBy(table.tableName, column.name);
+      if (!seq) {
+        applied.skipped.push(
+          `table ${table.tableName}: identity column ${column.name} has no captured sequence ` +
+            'ownership, so its implicit sequence will start at 1 and collide with restored rows',
+        );
+        continue;
+      }
+      const tbl = `${ident(table.schemaName)}.${ident(table.tableName)}`;
+      const col = ident(column.name);
+      const sq = `${ident(seq.schema)}.${ident(seq.name)}`;
+      try {
+        // Identity columns carry an implicit sequence that cannot be re-pointed, so the
+        // identity property is dropped, the column is given an explicit default of the
+        // captured sequence, and that sequence is made owned by the column.
+        await db.exec(`alter table ${tbl} alter column ${col} drop identity if exists;`);
+        // This is the one place a name has to go INSIDE a literal (`nextval('...')`) rather
+        // than in an identifier position, so it needs literal quoting, not `ident`.
+        // Concatenating the raw name would let a quote or a dot change which sequence the
+        // default points at.
+        await db.exec(
+          `alter table ${tbl} alter column ${col} set default nextval(${quoteLiteral(`${seq.schema}.${seq.name}`)}::regclass);`,
+        );
+        await db.exec(`alter sequence ${sq} owned by ${tbl}.${col};`);
+        try {
+          await db.exec(`alter table ${tbl} alter column ${col} set not null;`);
+        } catch {
+          // already not null
+        }
+      } catch (err) {
+        applied.skipped.push(
+          `table ${table.tableName}.${column.name} -> sequence ${seq.name}: ${err.message.split('\n')[0]}`,
+        );
+      }
     }
   }
 
@@ -416,13 +477,164 @@ export async function replayStructure(db, dump, { log = () => {} } = {}) {
  * Only USER triggers are touched (`pg_trigger.tgisinternal = false`). Foreign-key constraint
  * triggers are internal and MUST stay enabled, or the restore would accept orphans.
  */
+/**
+ * Restore sequence state after the rows are in place.
+ *
+ * WHY THIS EXISTS
+ * ---------------
+ * `replayStructure` re-creates each sequence with `create sequence if not exists`, which
+ * starts at 1. The rows then arrive with their original explicit ids (identity values are
+ * preserved deliberately, so foreign keys are not rewired). The result was a database whose
+ * rows occupy 1..N and whose sequence also starts at 1: the first application insert failed
+ * with a duplicate primary key. The database looked restored and could not accept a write.
+ *
+ * WHY IT RUNS AFTER THE ROWS
+ * --------------------------
+ * Because the correct target value depends on the rows: if the exported rows reach further
+ * than the exported sequence state — which happens when rows were inserted with explicit ids
+ * that never advanced the sequence — then `max(column)` is the true high-water mark and the
+ * captured `last_value` is stale. Restoring the smaller of the two would reintroduce the bug
+ * we are fixing. So: restore the captured state, then raise it to `max(column)` if needed.
+ *
+ * WHY `is_called` MATTERS
+ * -----------------------
+ * A never-used sequence has `last_value = 1, is_called = false`, and its first `nextval()`
+ * returns 1. `setval(seq, 1)` (is_called defaults to true) would make the first `nextval()`
+ * return 2 and silently skip id 1. `setval(seq, 1, false)` reproduces the unevaluated state.
+ *
+ * UNKNOWN STATE IS AN ERROR, NOT A DEFAULT
+ * ----------------------------------------
+ * Reading `last_value` needs SELECT on the sequence. If the capture could not read it, the
+ * value is NULL. Treating that as "start at 1" is exactly the silent corruption this function
+ * exists to prevent, so it is reported. The restore still raises the mark to max(column)
+ * where it can, because that is strictly safer than 1.
+ */
+export async function restoreSequenceState(db, dump, { log = () => {}, counts = {} } = {}) {
+  const restored = [];
+  const problems = [];
+  for (const seq of dump.sequences ?? []) {
+    const qualified = `${ident(seq.schema)}.${ident(seq.name)}`;
+    try {
+      // What do the restored rows actually require? Only computable when the sequence is
+      // owned by a column of a table that the dump also describes.
+      let maxRow = null;
+      if (seq.owned_table && seq.owned_column) {
+        const r = await db.query(
+          `select max(${ident(seq.owned_column)})::text as m from ${ident(seq.schema)}.${ident(seq.owned_table)}`,
+        );
+        const raw = r.rows?.[0]?.m;
+        if (raw !== null && raw !== undefined) maxRow = raw;
+      }
+
+      const hasState =
+        seq.last_value !== null && seq.last_value !== undefined && seq.last_value !== '';
+      if (!hasState) {
+        problems.push(
+          `sequence ${seq.name}: captured state is unknown (last_value not readable); ` +
+            `not resetting to 1 because that would collide with restored rows`,
+        );
+        // Best effort and strictly monotonic: only ever move forward.
+        if (maxRow !== null) {
+          await db.query(`select setval('${seq.schema}.${seq.name}', ${BigInt(maxRow)}, true)`);
+          restored.push(`${seq.name}->${maxRow} (from rows)`);
+        }
+        continue;
+      }
+
+      let last = BigInt(seq.last_value);
+      let isCalled = seq.is_called;
+      if (isCalled === null || isCalled === undefined) isCalled = true;
+
+      // The captured state, faithfully.
+      await db.query(`select setval('${seq.schema}.${seq.name}', $1, $2)`, [
+        String(last),
+        Boolean(isCalled),
+      ]);
+      let source = 'captured';
+
+      // Then the rows, if they got further.
+      if (maxRow !== null) {
+        const m = BigInt(maxRow);
+        if (m > last) {
+          await db.query(`select setval('${seq.schema}.${seq.name}', $1, true)`, [String(m)]);
+          last = m;
+          isCalled = true;
+          source = 'raised to max(column)';
+        }
+      }
+
+      counts[`seq:${seq.name}`] = String(last);
+      restored.push(`${seq.name}=${last}${isCalled ? '' : ' (uncalled)'} [${source}]`);
+    } catch (err) {
+      problems.push(`sequence ${seq.name}: ${String(err.message || err).split('\n')[0]}`);
+    }
+  }
+  if (restored.length) log(`restoreSequenceState: ${restored.join('; ')}`);
+  return { restored, problems };
+}
+
+/**
+ * Replay table data. ATOMIC, and the transaction is opened here rather than assumed.
+ *
+ * WHAT RUNS INSIDE THE TRANSACTION
+ * --------------------------------
+ *   BEGIN
+ *     disable the `public` user triggers (recorded, see disableUserTriggers)
+ *     order tables by dependency
+ *     insert every row of every table
+ *     restore trigger state  -> a failure here aborts the transaction
+ *   COMMIT
+ *
+ * Everything that changes data is inside it, and trigger state is changed inside it too.
+ * That matters: `ALTER TABLE ... DISABLE TRIGGER` is transactional in PostgreSQL, so a
+ * rollback restores the triggers automatically. Doing the trigger work outside the
+ * transaction would leave a failed restore with triggers suspended.
+ *
+ * Why the ordering/trigger statements are inside and not before: they are DDL, and DDL
+ * participates in the same transaction, so there is no reason to leave them outside and a
+ * strong reason to keep them in.
+ *
+ * WHAT DOES NOT RUN INSIDE IT
+ * ---------------------------
+ * `restoreSequenceState` runs AFTER commit, deliberately. It reads `max(column)` from the
+ * restored rows, so it can only run once they are durable; and if it fails, the data restore
+ * is still valid — the failure is surfaced as a sequence-state problem, not silently ignored.
+ * See the caller (`restore.mjs`) for how that is treated as a failed restore.
+ *
+ * THE PREVIOUS VERSION
+ * --------------------
+ * Claimed in two comments to run "inside one transaction, which is also what makes a failed
+ * restore leave nothing behind". There was no BEGIN anywhere in this file. Injecting a
+ * failure in the second of two tables left the first table's rows committed and the target
+ * indistinguishable from a good restore.
+ */
 export async function replayData(db, data, { log = () => {} } = {}) {
   const counts = {};
-  const disabled = await disableUserTriggers(db);
+  let disabled;
+  await db.exec('begin');
   try {
+    disabled = await disableUserTriggers(db);
     await replayRows(db, data, counts, log);
-  } finally {
-    await enableUserTriggers(db, disabled, log);
+    // Fatal: throws TRIGGER_RESTORE_FAILED, which aborts the transaction below.
+    await restoreUserTriggers(db, disabled, log);
+    await db.exec('commit');
+  } catch (err) {
+    try {
+      await db.exec('rollback');
+    } catch (rollbackErr) {
+      // A rollback that itself fails means the target may hold partially written data AND we
+      // cannot say so from the original error. Escalate: the caller must not be told the
+      // failure was cleanly contained.
+      const e = new Error(
+        `replay failed (${String(err.message || err).split('\n')[0]}) AND rollback failed ` +
+          `(${String(rollbackErr.message || rollbackErr).split('\n')[0]}). The target may ` +
+          'contain partially restored data and its state is UNKNOWN.',
+      );
+      e.code = 'ROLLBACK_FAILED';
+      e.cause = err;
+      throw e;
+    }
+    throw err;
   }
   return counts;
 }
@@ -430,28 +642,44 @@ export async function replayData(db, data, { log = () => {} } = {}) {
 /**
  * Order tables so a referenced row is inserted before the row referencing it.
  *
- * WHY THIS IS NEEDED, AND WHY IT IS NOT ENOUGH ON ITS OWN
- * ------------------------------------------------------
+ * THE ACTUAL PROBLEM
+ * ------------------
  * The export iterates tables in catalog order, which is effectively alphabetical. Foreign
  * keys in `public` do not respect that order: `growth_activity` sorts before
- * `growth_prospects` but references it, so an alphabetical restore fails immediately with
+ * `growth_prospects` but references it, so an alphabetical restore fails with
  * `violates foreign key constraint "growth_activity_prospect_id_fkey"`.
  *
- * `public` also contains a genuine CYCLE:
+ * THE ACTUAL GRAPH — NO CYCLE
+ * ---------------------------
+ * An earlier version of this comment claimed a "genuine CYCLE":
  *
- *   growth_projects.opportunity_id  -> growth_opportunities      (deferrable)
- *   growth_opportunities.proposal_id -> growth_proposals
- *   growth_proposals.project_id      -> growth_projects
+ *     growth_projects.opportunity_id   -> growth_opportunities  (deferrable)
+ *     growth_opportunities.proposal_id -> growth_proposals
+ *     growth_proposals.project_id      -> growth_projects
  *
- * A cycle cannot be ordered. The migrations make these particular constraints
- * `deferrable initially deferred`, which is exactly what that is for: insert everything
- * inside one transaction and let the checks run at COMMIT. So this sorts by dependency AND
- * runs the whole replay in a single transaction, which is also what makes a failed restore
- * leave nothing behind.
+ * Every part of that was wrong. `growth_opportunities.proposal_id` and
+ * `growth_proposals.project_id` do not exist. The real edges are:
  *
- * Tables not mentioned by any FK are emitted last-but-one in stable name order so the sort is
- * deterministic; determinism matters because a restore that varies between runs cannot be
- * diffed.
+ *     growth_projects.opportunity_id    -> growth_opportunities
+ *     growth_projects.proposal_id       -> growth_proposals
+ *     growth_proposals.opportunity_id   -> growth_opportunities
+ *
+ * `growth_opportunities` is a ROOT: both other tables point at it and it points back at
+ * nothing. The graph is acyclic, all three constraints are `condeferrable = false`, and the
+ * cycle branch below could never fire — which is why the drill never logged one.
+ *
+ * Consequently there is no constraint deferral anywhere in the restore path, and none is
+ * needed. The invented cycle is removed rather than left as decoration.
+ *
+ * IF A REAL CYCLE APPEARS
+ * -----------------------
+ * It is reported as an ERROR. The previous code fell back to inserting the tables in name
+ * order and logging that correctness "depends on the constraints being deferrable" — a claim
+ * nothing verified, and false for every FK in this schema. A restore that cannot determine a
+ * safe order must fail loudly, not gamble.
+ *
+ * Determinism: tables with no outstanding dependencies are emitted in name order, so the same
+ * backup always restores in the same order and two restores can be diffed.
  */
 async function orderTablesByDependency(db, qualifiedNames) {
   // `qualified` is a single `schema.table` string per entry — NOT a comma-joined list.
@@ -487,54 +715,138 @@ async function orderTablesByDependency(db, qualifiedNames) {
       .filter((t) => [...parents.get(t)].every((p) => !remaining.has(p)))
       .sort();
     if (ready.length === 0) {
-      // A cycle among the remaining tables. Emit them in name order — correctness then
-      // depends on the constraints being deferrable, which the migrations ensure for the
-      // one cycle that exists. Recording it keeps the behaviour visible.
-      const cycled = [...remaining].sort();
-      ordered.push({ table: null, cycle: cycled });
-      for (const t of cycled) ordered.push({ table: t });
-      break;
+      // A real cycle. There is none in this schema (verified against pg_constraint), so this
+      // means the schema changed and the restore no longer knows a safe order. Fail rather
+      // than insert in name order and hope a deferral covers it.
+      const err = new Error(
+        `foreign-key cycle cannot be ordered: ${[...remaining].sort().join(', ')}. ` +
+          'No constraint in this schema is deferrable, so replaying these tables in any ' +
+          'order may violate a foreign key.',
+      );
+      err.code = 'FK_CYCLE';
+      err.cycle = [...remaining].sort();
+      throw err;
     }
     for (const t of ready) {
       ordered.push({ table: t });
       remaining.delete(t);
     }
   }
-  return {
-    order: ordered.filter((o) => o.table).map((o) => o.table),
-    cycle: ordered.find((o) => o.cycle)?.cycle ?? [],
-  };
+  return { order: ordered.filter((o) => o.table).map((o) => o.table) };
 }
 
-/** Disable every non-internal trigger on a `public` table; returns what was disabled. */
+/**
+ * Suspend the `public` user triggers that a data replay must not re-fire, recording each
+ * trigger's ORIGINAL enable state so it can be restored exactly.
+ *
+ * `tgenabled` is a four-state flag, not a boolean:
+ *   O = origin (fires for normal DML)
+ *   D = disabled
+ *   R = replica (fires only in replica mode)
+ *   A = always
+ *
+ * The previous implementation recorded nothing and re-enabled everything with plain
+ * `enable trigger`, which turns ANY of those four states into O. A trigger that an operator
+ * had deliberately left disabled (or set to replica-only) would come back enabled — a silent
+ * change to database security state, caused by a restore.
+ *
+ * Returning the captured `tgenabled` and using `enable replica` / `enable always` / `enable`
+ * restores the state rather than approximating it.
+ */
 async function disableUserTriggers(db) {
   const triggers = (
     await db.query(
-      `select t.relname as tbl, trg.tgname
+      `select t.relname as tbl, trg.tgname, trg.tgenabled
          from pg_trigger trg
          join pg_class t on t.oid = trg.tgrelid
          join pg_namespace n on n.oid = t.relnamespace
-        where n.nspname = 'public' and not trg.tgisinternal`,
+        where n.nspname = 'public' and not trg.tgisinternal
+        order by t.relname, trg.tgname`,
     )
   ).rows;
-  for (const { tbl, tgname } of triggers) {
-    await db.query(`alter table public.${ident(tbl)} disable trigger ${ident(tgname)}`);
+  const disabled = [];
+  for (const trg of triggers) {
+    // Already-disabled triggers are recorded but not touched: `disable trigger x` on a
+    // disabled trigger is harmless, but leaving it alone means we never claim to have
+    // changed something we did not.
+    if (trg.tgenabled === 'D') {
+      disabled.push({ ...trg, changed: false });
+      continue;
+    }
+    await db.query(`alter table public.${ident(trg.tbl)} disable trigger ${ident(trg.tgname)}`);
+    disabled.push({ ...trg, changed: true });
   }
-  return triggers;
+  return disabled;
 }
 
-/** Re-enable exactly what was disabled. Never "enable all": that could turn on a trigger the
- *  operator had deliberately switched off. */
-async function enableUserTriggers(db, triggers, log) {
-  for (const { tbl, tgname } of triggers) {
+/** Map a captured `tgenabled` back to the ALTER TRIGGER form that reproduces it. */
+function enableClause(tgenabled) {
+  switch (tgenabled) {
+    case 'R':
+      return 'enable replica trigger';
+    case 'A':
+      return 'enable always trigger';
+    case 'D':
+      return 'disable trigger';
+    case 'O':
+    default:
+      return 'enable trigger';
+  }
+}
+
+/**
+ * Restore every suspended trigger to its ORIGINAL state, and FAIL if that cannot be done.
+ *
+ * The previous implementation logged a warning and continued, so a restore could exit
+ * successfully with a trigger left in state 'D'. A restore that silently leaves the target
+ * with triggers disabled has produced a database that is not the one that was backed up, and
+ * the caller has no way to know. Warnings in a log are not a failure signal.
+ */
+async function restoreUserTriggers(db, triggers, log) {
+  const failures = [];
+  for (const trg of triggers) {
+    if (!trg.changed) continue;
     try {
-      await db.query(`alter table public.${ident(tbl)} enable trigger ${ident(tgname)}`);
+      await db.query(
+        `alter table public.${ident(trg.tbl)} ${enableClause(trg.tgenabled)} ${ident(trg.tgname)}`,
+      );
     } catch (err) {
-      // Not fatal to the data, but the restore is no longer in the state it started in, and
-      // that must be visible rather than swallowed.
-      log?.(`WARNING: could not re-enable trigger ${tbl}.${tgname}: ${err.message.split('\n')[0]}`);
+      failures.push(
+        `${trg.tbl}.${trg.tgname} (expected ${trg.tgenabled}): ${String(err.message || err).split('\n')[0]}`,
+      );
     }
   }
+  if (failures.length) {
+    const err = new Error(
+      `trigger state could not be restored: ${failures.join('; ')}. ` +
+        'The target database is NOT in the state that was backed up.',
+    );
+    err.code = 'TRIGGER_RESTORE_FAILED';
+    err.failures = failures;
+    throw err;
+  }
+  log?.(`triggers restored to original state: ${triggers.filter((t) => t.changed).length}`);
+}
+
+/**
+ * Every trigger the target still has in a non-origin state after a restore. Used to assert a
+ * successful restore did not leave anything unexpectedly disabled. A trigger that was
+ * disabled BEFORE the restore is expected to still be disabled, and is excluded by comparing
+ * against the captured set.
+ */
+export async function unexpectedTriggerStates(db, captured = []) {
+  const before = new Map(captured.map((t) => [`${t.tbl}.${t.tgname}`, t.tgenabled]));
+  const now = (
+    await db.query(
+      `select t.relname as tbl, trg.tgname, trg.tgenabled
+         from pg_trigger trg
+         join pg_class t on t.oid = trg.tgrelid
+         join pg_namespace n on n.oid = t.relnamespace
+        where n.nspname = 'public' and not trg.tgisinternal
+        order by t.relname, trg.tgname`,
+    )
+  ).rows;
+  return now.filter((t) => before.get(`${t.tbl}.${t.tgname}`) !== t.tgenabled);
 }
 
 async function replayRows(db, data, counts, log) {
@@ -542,13 +854,9 @@ async function replayRows(db, data, counts, log) {
   const qualified = entries
     .filter(([, rows]) => Array.isArray(rows) && rows.length > 0)
     .map(([q]) => q);
-  const { order, cycle } = await orderTablesByDependency(db, qualified);
+  // Throws FK_CYCLE if the graph cannot be ordered. No fallback, no deferral assumed.
+  const { order } = await orderTablesByDependency(db, qualified);
   log(`replayData: dependency order applied over ${qualified.length} non-empty tables`);
-  if (cycle.length) {
-    // Not an error: the constraints involved are deferrable. But it must be visible, because
-    // an operator reading a restore log needs to know ordering could not fully determine it.
-    log(`replayData: FK cycle detected (${cycle.join(', ')}); relying on deferred constraints`);
-  }
   // Any non-empty table the ordering did not return (e.g. one the catalog no longer has) is
   // still attempted, in name order, so nothing is silently skipped.
   const orderedKeys = [...order.map((t) => `public.${t}`)];

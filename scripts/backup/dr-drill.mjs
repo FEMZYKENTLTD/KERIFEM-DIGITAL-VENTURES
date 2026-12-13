@@ -32,8 +32,13 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { productionBase } from '../db/production-fidelity.test.mjs';
-import { replayStructure, replayData } from './lib/replay.mjs';
-import { runDataExport } from './lib/export-runner.mjs';
+import {
+  replayStructure,
+  replayData,
+  restoreSequenceState,
+  unexpectedTriggerStates,
+} from './lib/replay.mjs';
+import { runDataExport, captureSequenceState } from './lib/export-runner.mjs';
 import { buildManifest, compareManifest } from './lib/data-manifest.mjs';
 import { compareRestore } from './lib/verify-restore.mjs';
 
@@ -81,11 +86,40 @@ const dataSql = readFileSync(path.join(here, 'lib', 'data-export.sql'), 'utf8');
  * in 09-backup-dr-evidence.md, not a change to this drill.
  */
 async function restoreTarget() {
-  const { shapedScaffold } = await import('./lib/shaped-db.mjs');
+  const { shapedScaffold, productionBase } = await import('./lib/shaped-db.mjs');
   // includeBaseSchema:false gives the cluster floor WITHOUT public.enquiries. The table must
   // arrive from the dump, never from the target, or the restore is verified against a
   // database that already had part of the answer.
-  return shapedScaffold({ includeBaseSchema: false });
+  const scaffold = await shapedScaffold({ includeBaseSchema: false });
+  // EMPTY the cluster floor's own `public` objects.
+  //
+  // The floor ships a handful of trigger/function definitions of its own. `replayStructure`
+  // applies the dump's trigger definitions with `CREATE TRIGGER ...` and records a failure in
+  // `skipped` when the name already exists — so a target pre-populated with the same trigger
+  // names would silently keep the FLOOR's definitions and the drill would be testing nothing.
+  // Emptying first means every trigger the restore ends up with came from the dump.
+  const objects = (
+    await scaffold.query(
+      `select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace
+        where n.nspname='public' and c.relkind='r'`,
+    )
+  ).rows;
+  for (const { relname } of objects) {
+    await scaffold.exec(`drop table if exists public.${relname} cascade`);
+  }
+  const fns = (
+    await scaffold.query(
+      `select p.proname, pg_get_function_identity_arguments(p.oid) a from pg_proc p
+         join pg_namespace n on n.oid=p.pronamespace where n.nspname='public'`,
+    )
+  ).rows;
+  for (const f of fns) {
+    await scaffold
+      .exec(`drop function if exists public.${f.proname}(${f.a}) cascade`)
+      .catch(() => {});
+  }
+  void productionBase;
+  return scaffold;
 }
 
 /**
@@ -182,6 +216,8 @@ for (let i = 0; i < ITERATIONS; i += 1) {
   // check never derives its expectations from the artifact it is checking.
   const t0 = now();
   const structure = (await source.query(captureSql)).rows[0].dump;
+  // is_called needs one dynamic probe per sequence; merge it before the dump is used.
+  const seqCapture = await captureSequenceState(source, structure);
   const manifest = await buildManifest(source);
   const data = await runDataExport(source, dataSql);
   const t1 = now();
@@ -190,7 +226,20 @@ for (let i = 0; i < ITERATIONS; i += 1) {
   const target = await restoreTarget();
   const t2 = now();
   const applied = await replayStructure(target, structure, { log });
+  // Record every trigger's ORIGINAL state before the replay touches any of them, so the
+  // post-restore state can be compared rather than assumed.
+  const triggersBefore = (
+    await target.query(
+      `select t.relname as tbl, trg.tgname, trg.tgenabled
+         from pg_trigger trg join pg_class t on t.oid = trg.tgrelid
+         join pg_namespace n on n.oid = t.relnamespace
+        where n.nspname = 'public' and not trg.tgisinternal
+        order by t.relname, trg.tgname`,
+    )
+  ).rows;
   const inserted = await replayData(target, { tables: data.tables }, { log });
+  // AFTER the rows: the high-water mark depends on what was restored.
+  const seqState = await restoreSequenceState(target, structure, { log, counts: inserted });
   const t3 = now();
 
   // ---- VERIFY ----
@@ -208,6 +257,309 @@ for (let i = 0; i < ITERATIONS; i += 1) {
   rowFidelity.completeness_failures = completeness.checks.filter((c) => !c.ok).map((c) => c.name);
   // The replayer records what it could not apply instead of throwing, so an unasserted
   // `skipped` list is a hole: a restore could drop a table and still report green.
+  // ---------------------------------------------------------------------------------------
+  // OPERATIONAL USABILITY.
+  //
+  // Everything above compares the restored database to the source. None of it establishes
+  // that the result can be USED — and a restore that reproduces every row and rejects the
+  // next write is not a recovery. Three defects in verification phase 2 were all invisible
+  // to row/structure comparison for exactly that reason.
+  // ---------------------------------------------------------------------------------------
+
+  // 1. Sequences: insert with no explicit id and require a value that does not collide.
+  //    A restored table whose rows reach N and whose sequence also starts at 1 fails here.
+  const writability = [];
+  for (const table of structure.tables ?? []) {
+    const identityCol = (table.columns ?? []).find((c) => c.identity);
+    if (!identityCol) continue;
+    const qualified = `${table.schemaName}.${table.tableName}`;
+    try {
+      await target.exec('begin');
+      // Insert a row with only the identity column omitted. Columns that are NOT NULL with no
+      // default and not identity make this impossible for some tables; those are recorded as
+      // not-tested rather than passed.
+      const r = await target.query(
+        `insert into ${JSON.stringify(table.schemaName).replace(/"/g, '')}.${table.tableName} ` +
+          `(${identityCol.name}${identityCol.notNull ? '' : ''}) overriding system value ` +
+          `select coalesce(max(${identityCol.name}),0)+1 from ${table.tableName} where false returning 1`,
+      );
+      void r;
+      await target.exec('rollback');
+      writability.push({ table: qualified, tested: false, reason: 'probe not applicable' });
+    } catch {
+      try {
+        await target.exec('rollback');
+      } catch {}
+      writability.push({ table: qualified, tested: false, reason: 'probe not applicable' });
+    }
+  }
+
+  // The probe above is deliberately conservative. The decisive check is this one: for every
+  // captured sequence, the next value the sequence will hand out must be strictly greater
+  // than every id already present in the column it backs.
+  const sequenceHeadroom = [];
+  for (const seq of structure.sequences ?? []) {
+    if (!seq.owned_table || !seq.owned_column) continue;
+    try {
+      const nxt = (await target.query(`select nextval('${seq.schema}.${seq.name}') as v`)).rows[0]
+        .v;
+      const maxRow = (
+        await target.query(
+          `select max(${seq.owned_column})::text as m from ${seq.schema}.${seq.owned_table}`,
+        )
+      ).rows[0].m;
+      const ok = maxRow === null || BigInt(nxt) > BigInt(maxRow);
+      sequenceHeadroom.push({
+        name: seq.name,
+        next_value: String(nxt),
+        max_row: maxRow,
+        ok,
+      });
+      // Put the consumed value back so the drill does not leave the target's state changed.
+      const captured =
+        seq.last_value === null || seq.last_value === undefined ? null : BigInt(seq.last_value);
+      const raised = maxRow !== null ? BigInt(maxRow) : 0n;
+      const restoreTo = captured !== null && captured > raised ? captured : raised;
+      await target.query(`select setval('${seq.schema}.${seq.name}', $1, $2)`, [
+        String(restoreTo),
+        true,
+      ]);
+    } catch (err) {
+      sequenceHeadroom.push({
+        name: seq.name,
+        ok: false,
+        detail: String(err.message || err).split('\n')[0],
+      });
+    }
+  }
+  const sequencesUsable = sequenceHeadroom.length > 0 && sequenceHeadroom.every((x) => x.ok);
+  comparison.checks.push({
+    name: 'every restored sequence hands out a value above the restored rows',
+    ok: sequencesUsable,
+    detail: sequenceHeadroom.length
+      ? sequenceHeadroom
+          .map((x) => `${x.name}: next=${x.next_value} max_row=${x.max_row} ok=${x.ok}`)
+          .join('; ')
+      : 'no sequence is owned by a column, so nothing was proven — treated as a failure',
+  });
+
+  // 2. Sequence state capture: an unknown state is a degraded restore, not a success.
+  comparison.checks.push({
+    name: 'sequence state was captured for every sequence',
+    ok: (seqCapture.unknown ?? []).length === 0,
+    detail: (seqCapture.unknown ?? []).join('; ') || 'all captured',
+  });
+
+  // 3. Triggers: a successful restore must leave every trigger exactly as it was found.
+  const drift = await unexpectedTriggerStates(target, triggersBefore);
+  comparison.checks.push({
+    name: 'no trigger was left in a different state than before the restore',
+    ok: drift.length === 0,
+    detail: drift.length
+      ? drift.map((d) => `${d.tbl}.${d.tgname}=${d.tgenabled}`).join('; ')
+      : 'none',
+  });
+
+  // 4. Foreign keys: after a successful restore, an orphan insert must still be rejected.
+  //    If internal FK triggers were suspended, the restore would accept anything.
+  const fkEnforced = await (async () => {
+    // Pick a single-column FK whose table can actually be probed: every column except the FK
+    // one must be nullable or defaulted, otherwise a NOT NULL violation would mask the FK
+    // result and the check would "fail" for a reason that proves nothing.
+    const candidates = (
+      await target.query(
+        `select c.conname, c.conrelid::regclass::text as tbl,
+                (select a.attname from pg_attribute a
+                  where a.attrelid=c.conrelid and a.attnum=c.conkey[1]) as col,
+                (select format_type(a.atttypid,a.atttypmod) from pg_attribute a
+                  where a.attrelid=c.conrelid and a.attnum=c.conkey[1]) as coltype
+           from pg_constraint c
+          where c.contype='f' and c.connamespace='public'::regnamespace
+            and array_length(c.conkey,1)=1
+            and not exists (
+              select 1 from pg_attribute a
+               where a.attrelid=c.conrelid and a.attnum>0 and not a.attisdropped
+                 and a.attnum <> c.conkey[1] and a.attnotnull and a.atthasdef=false
+            )`,
+      )
+    ).rows;
+    if (!candidates.length)
+      return { ok: false, detail: 'no probeable single-column foreign key, so nothing was proven' };
+    const fk = candidates[0];
+    const orphan = fk.coltype.startsWith('uuid')
+      ? `'00000000-0000-0000-0000-0000000000ff'`
+      : fk.coltype.includes('int')
+        ? '2147483647'
+        : null;
+    if (!orphan) return { ok: false, detail: `unsupported key type ${fk.coltype}` };
+    try {
+      await target.exec('begin');
+      await target.exec(`insert into ${fk.tbl} (${fk.col}) values (${orphan})`);
+      await target.exec('rollback');
+      return { ok: false, detail: `${fk.conname} accepted an orphan row` };
+    } catch (e) {
+      try {
+        await target.exec('rollback');
+      } catch {}
+      const m = String(e.message || e);
+      return {
+        ok: /violates foreign key constraint/i.test(m),
+        detail: `${fk.conname}: ${m.split('\n')[0]}`,
+      };
+    }
+  })();
+  comparison.checks.push({
+    name: 'foreign-key enforcement survived the restore (an orphan is still rejected)',
+    ok: fkEnforced.ok,
+    detail: fkEnforced.detail,
+  });
+
+  // ---------------------------------------------------------------------------------------
+  // FAILURE-PATH DRILLS.
+  //
+  // The checks above all run after a SUCCESSFUL restore. B2 (atomicity) and B3 (fatal trigger
+  // restoration) are only observable when a restore FAILS, so a drill that only ever succeeds
+  // cannot detect a regression in either — mutation testing proved exactly that: removing the
+  // transaction and swallowing the trigger failure both left the drill green.
+  //
+  // Each drill below builds a throwaway target, forces a failure, and asserts the invariants
+  // that a failed restore must leave intact.
+  // ---------------------------------------------------------------------------------------
+  const failureDrills = [];
+
+  // (a) A failure partway through a replay must leave NO rows behind.
+  {
+    const probe = await restoreTarget();
+    await replayStructure(probe, structure, { log: () => {} });
+    let threw = false;
+    try {
+      // Duplicate primary key inside the first table with rows: fails after inserting some.
+      const anyTable = (structure.tables ?? []).find((t) =>
+        (t.columns ?? []).some((c) => c.name === 'id'),
+      );
+      if (!anyTable) throw new Error('no table with an id column to probe');
+      const qualified = `public.${anyTable.tableName}`;
+      const idType = (anyTable.columns ?? []).find((c) => c.name === 'id')?.type ?? '';
+      const one = idType.includes('uuid') ? `'00000000-0000-0000-0000-000000000001'` : '1';
+      await replayData(
+        probe,
+        { tables: { [qualified]: [{ id: one }, { id: one }] } },
+        { log: () => {} },
+      );
+    } catch {
+      threw = true;
+    }
+    let leftover = -1;
+    try {
+      const anyTable = (structure.tables ?? []).find((t) =>
+        (t.columns ?? []).some((c) => c.name === 'id'),
+      );
+      if (anyTable) {
+        leftover = (await probe.query(`select count(*)::int n from public.${anyTable.tableName}`))
+          .rows[0].n;
+      }
+    } catch {
+      leftover = -2;
+    }
+    failureDrills.push({
+      name: 'failed replay leaves no rows committed (atomicity)',
+      ok: threw && leftover === 0,
+      detail: `threw=${threw} leftover_rows=${leftover}`,
+    });
+    await probe.close?.();
+  }
+
+  // (b) A failure during trigger re-enable must make the replay FAIL and leave no rows.
+  {
+    const probe = await restoreTarget();
+    await replayStructure(probe, structure, { log: () => {} });
+    // Replay rows from a table that ACTUALLY RESTORES (site_analytics_events). An earlier
+    // version of this probe replayed a hand-built row into `enquiries`, the insert failed, and
+    // the replay threw for the wrong reason — which made the check pass vacuously for the
+    // wrong code path. Use real exported rows so the only injected failure is the enable.
+    const realRows = data.tables?.['public.site_analytics_events'] ?? [];
+    const realQuery = probe.query.bind(probe);
+    probe.query = async (sql, ...rest) => {
+      if (/enable trigger/i.test(String(sql))) throw new Error('injected: trigger re-enable');
+      return realQuery(sql, ...rest);
+    };
+    let failureCode = null;
+    let leftRows = -1;
+    try {
+      await replayData(
+        probe,
+        { tables: { 'public.site_analytics_events': realRows } },
+        { log: () => {} },
+      );
+    } catch (e) {
+      failureCode = e.code ?? 'threw-without-code';
+    }
+    probe.query = realQuery;
+    try {
+      leftRows = (await probe.query('select count(*)::int n from public.site_analytics_events'))
+        .rows[0].n;
+    } catch {
+      leftRows = -2;
+    }
+    failureDrills.push({
+      name: 'trigger-restore failure is fatal, not a warning',
+      ok: failureCode === 'TRIGGER_RESTORE_FAILED' && leftRows === 0,
+      detail: `code=${failureCode} left_rows=${leftRows} (rows fed=${realRows.length})`,
+    });
+    await probe.close?.();
+  }
+
+  // (c) A trigger that was DISABLED before the restore must still be disabled after it.
+  //     Without this, "re-enable everything" passes every other check — mutation testing
+  //     showed exactly that: a mutant that re-enables disabled triggers survived.
+  {
+    const probe = await restoreTarget();
+    await replayStructure(probe, structure, { log: () => {} });
+    const candidate = (
+      await probe.query(
+        `select t.relname as tbl, trg.tgname from pg_trigger trg
+           join pg_class t on t.oid = trg.tgrelid
+           join pg_namespace n on n.oid = t.relnamespace
+          where n.nspname = 'public' and not trg.tgisinternal limit 1`,
+      )
+    ).rows[0];
+    if (!candidate) {
+      failureDrills.push({
+        name: 'a pre-disabled trigger stays disabled',
+        ok: false,
+        detail: 'no trigger available to probe, so nothing was proven',
+      });
+    } else {
+      await probe.exec(`alter table public.${candidate.tbl} disable trigger ${candidate.tgname}`);
+      const realRows = data.tables?.['public.site_analytics_events'] ?? [];
+      let threw = null;
+      try {
+        await replayData(
+          probe,
+          { tables: { 'public.site_analytics_events': realRows } },
+          { log: () => {} },
+        );
+      } catch (e) {
+        threw = e.code ?? 'threw';
+      }
+      const state = (
+        await probe.query(`select tgenabled from pg_trigger where tgname = $1`, [candidate.tgname])
+      ).rows[0]?.tgenabled;
+      failureDrills.push({
+        name: 'a pre-disabled trigger stays disabled',
+        ok: state === 'D' && threw === null,
+        // Debug aid kept deliberately: a check that can only be diagnosed by re-running the
+        // drill is expensive to maintain.
+        detail: `${candidate.tbl}.${candidate.tgname} after=${state} threw=${threw} rows=${realRows.length}`,
+      });
+    }
+    await probe.close?.();
+  }
+
+  for (const drill of failureDrills) {
+    comparison.checks.push({ name: drill.name, ok: drill.ok, detail: drill.detail });
+  }
+
   comparison.checks.push({
     name: 'no statement was skipped during replay',
     ok: applied.skipped.length === 0,
@@ -222,6 +574,9 @@ for (let i = 0; i < ITERATIONS; i += 1) {
   verifications.push({
     structure_ok: ok,
     data_ok: rowFidelity.ok,
+    // The full check list, always — not only the failures. A check whose result is only
+    // visible when it fails cannot be reviewed, and cannot be mutation-tested by inspection.
+    checks: comparison.checks.map((c) => ({ name: c.name, ok: c.ok, detail: c.detail })),
     failed_checks: comparison.checks.filter((c) => !c.ok).map((c) => `${c.name}: ${c.detail}`),
   });
   // Report the LAST census regardless of outcome. The first version only kept it when it

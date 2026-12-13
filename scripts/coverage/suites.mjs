@@ -52,6 +52,8 @@ export const measured = [
   ['test:anon-grant-guard', 'no migration may grant to anon or PUBLIC (closes the §3.1 gap)'],
   ['test:logical-completeness', 'the logical export covers every table, verified against the catalog'],
   ['test:dr-drill', 'restore drill: completeness plus row fidelity, against an independent manifest'],
+  ['test:restore-usability', 'a restore is USABLE: sequences, atomicity, trigger state, FK ordering'],
+  ['test:mutation-b1-b4', 'every B1-B4 fix has a suite that FAILS when the fix is reverted'],
   ['test:production-fidelity', 'reproduces live production state; proves pending-migration ordering'],
   ['test:default-privilege-owners', 'migration 10 halves the default-privilege hole; residual proven'],
   ['test:schema-inventory', 'objects outside the migration chain, ratcheted'],

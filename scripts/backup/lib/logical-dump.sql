@@ -60,10 +60,71 @@ select json_build_object(
     ) t
   ), '[]'::json),
 
+  -- Sequence state, not just sequence existence.
+  --
+  -- The previous capture recorded schema/name/owner only. `create sequence if not
+  -- exists` then produced a sequence starting at 1, so a restored table whose rows
+  -- occupy ids 1..N would hand id 1 to the next application insert and fail with a
+  -- primary-key duplicate. The header of this file claimed "sequences (with
+  -- last_value)" the whole time; the claim was false and nothing tested it.
+  --
+  -- `last_value` and `is_called` are both required:
+  --   last_value  the high-water mark
+  --   is_called   false until nextval() has been called once. A fresh sequence has
+  --               last_value = 1, is_called = false, and its FIRST nextval() returns
+  --               1 — not 2. Restoring only last_value would skip an id.
+  -- `setval(name, 1, false)` restores that unevaluated state exactly.
+  --
+  -- Reading last_value requires SELECT on the sequence; where that is denied the
+  -- columns come back NULL and the restore treats the state as unknown rather than
+  -- silently starting at 1 (see replay.mjs restoreSequenceState).
   'sequences', coalesce((
     select json_agg(json_build_object(
       'schema', n.nspname, 'name', c.relname,
-      'owned_by', pg_get_userbyid(c.relowner)
+      'owned_by', pg_get_userbyid(c.relowner),
+      'last_value', s.last_value,
+      -- `is_called` is NOT in pg_sequences (verified: 11 columns, no such column). It exists
+      -- only in the sequence relation itself, which requires dynamic SQL per sequence, so it
+      -- is captured in a second pass — see `sequence_state` below and export-runner.mjs,
+      -- which merges the two by sequence name.
+      'increment_by', s.increment_by,
+      'start_value', s.start_value,
+      'min_value', s.min_value,
+      'max_value', s.max_value,
+      'cycle', s.cycle,
+      -- The column this sequence backs, when it is owned by one. Used to raise the
+      -- high-water mark to max(column) if the exported rows ever exceed it.
+      'owned_table', coalesce((
+        select dc.relname from pg_depend d
+          join pg_class dc on dc.oid = d.refobjid
+          join pg_attribute a on a.attrelid = d.refobjid and a.attnum = d.refobjsubid
+         where d.objid = c.oid and d.classid = 'pg_class'::regclass
+           and d.refclassid = 'pg_class'::regclass and d.deptype in ('a','i')
+         limit 1
+      ), null),
+      'owned_column', coalesce((
+        select a.attname from pg_depend d
+          join pg_attribute a on a.attrelid = d.refobjid and a.attnum = d.refobjsubid
+         where d.objid = c.oid and d.classid = 'pg_class'::regclass
+           and d.refclassid = 'pg_class'::regclass and d.deptype in ('a','i')
+         limit 1
+      ), null)
+    ) order by c.relname)
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    left join pg_sequences s on s.schemaname = n.nspname and s.sequencename = c.relname
+    where n.nspname = 'public' and c.relkind = 'S'
+  ), '[]'::json),
+
+  -- Second pass for sequence state: `is_called` needs `select * from <seq>`, which cannot be
+  -- done from a single catalog query. Each row here is a ready-to-run statement plus the
+  -- sequence it describes, so the runner can execute it and merge the answer back into
+  -- `sequences`. `last_value` is also re-read here because pg_sequences reports NULL to
+  -- unprivileged readers, and the sequence relation itself gives a precise answer.
+  'sequence_state', coalesce((
+    select json_agg(json_build_object(
+      'name', c.relname,
+      'probe_sql', format('select last_value, is_called from %I.%I', n.nspname, c.relname)
     ) order by c.relname)
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'public' and c.relkind = 'S'

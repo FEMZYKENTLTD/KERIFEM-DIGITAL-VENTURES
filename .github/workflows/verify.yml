@@ -170,6 +170,16 @@ jobs:
       # incomplete restore - each asserted to be *detected*, not just handled.
       - name: Backup failure scenarios
         run: npm run test:backup:scenarios
+      # A restore must be USABLE, not merely complete. Sequences, atomicity, trigger
+      # state and FK ordering are each asserted by performing an operation against the
+      # restored database. The previous board was green while three of these were live
+      # defects, which is why this is a separate, named gate.
+      - name: Restore usability
+        run: npm run test:restore-usability
+      # ...and prove the gate above is load bearing: revert each fix and require the
+      # usability suite to go red. A survivor fails this step.
+      - name: Mutation tests for the restore fixes
+        run: npm run test:mutation-b1-b4
       # Fixture-vs-production parity against the redacted production baseline.
       # Compares the shaped fixture to the recorded inventory so a change that
       # quietly narrows the fixture (and therefore the preflight) is caught.

@@ -40,7 +40,8 @@ import {
   encryptBackup,
   decryptBackup,
 } from './lib/crypto.mjs';
-import { replayStructure, replayData } from './lib/replay.mjs';
+import { replayStructure, replayData, restoreSequenceState } from './lib/replay.mjs';
+import { captureSequenceState } from './lib/export-runner.mjs';
 import { compareRestore } from './lib/verify-restore.mjs';
 import { FORMAT_VERSION, validateBundle } from './lib/bundle-integrity.mjs';
 
@@ -72,8 +73,11 @@ async function disposableDatabase() {
 /** Re-run the capture query against a database, so verify compares like with like. */
 async function captureFrom(db, captureSql, dataSql) {
   const structure = (await db.query(captureSql)).rows[0].dump;
+  // `is_called` needs one dynamic probe per sequence (it is not in pg_sequences), so the
+  // catalog capture alone cannot see it. Merge the probes before anything consumes the dump.
+  const { unknown } = await captureSequenceState(db, structure);
   const data = dataSql ? (await db.query(dataSql)).rows[0].data : { tables: {} };
-  return { structure, data };
+  return { structure, data, unknownSequenceState: unknown };
 }
 
 async function restoreDrill(bundle, { captureSql, dataSql, log }) {
@@ -83,6 +87,15 @@ async function restoreDrill(bundle, { captureSql, dataSql, log }) {
   const db = await disposableDatabase();
   const applied = await replayStructure(db, bundle.dump, { log });
   const inserted = await replayData(db, bundle.data, { log });
+  // Sequence state is restored AFTER the rows, because the correct high-water mark depends on
+  // them. Skipping this is what made a restored database reject its first new row with a
+  // duplicate primary key.
+  const seqState = await restoreSequenceState(db, bundle.dump, { log, counts: inserted });
+  // A sequence whose state could not be restored leaves a database that looks correct and
+  // cannot accept a write. That is a failed restore, not a warning.
+  for (const problem of seqState.problems) {
+    comparison.checks.push({ name: `sequence state: ${problem}`, ok: false });
+  }
   const restored = await captureFrom(db, captureSql, dataSql);
   const comparison = compareRestore(bundle.dump, restored.structure);
 

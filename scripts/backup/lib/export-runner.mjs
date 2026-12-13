@@ -51,3 +51,63 @@ export async function runDataExport(db, generatorSql) {
     truncated,
   };
 }
+
+/**
+ * Execute the per-sequence state probes from a captured dump and merge the answers back into
+ * `dump.sequences`.
+ *
+ * WHY A SECOND PASS IS NEEDED
+ * ---------------------------
+ * `is_called` is not in `pg_sequences` (its 11 columns are schemaname, sequencename,
+ * sequenceowner, data_type, start_value, min_value, max_value, increment_by, cycle, cache_size,
+ * last_value). It exists only inside the sequence relation, so it needs
+ * `select last_value, is_called from <seq>` — one statement per sequence, which a single
+ * catalog query cannot express. `logical-dump.sql` therefore emits the statements, and this
+ * function runs them.
+ *
+ * If a probe fails (most likely: no SELECT on the sequence), `last_value` and `is_called` are
+ * left null and recorded in `unknown`. The replay treats unknown as "do not reset", which is
+ * safer than resetting to 1 and colliding with restored rows — but it is still a degraded
+ * restore, so it is reported rather than swallowed.
+ *
+ * @param {object} db database handle with `.query(sql)`
+ * @param {object} dump a captured dump (mutated in place, and returned)
+ * @returns {Promise<{dump: object, unknown: string[]}>}
+ */
+export async function captureSequenceState(db, dump) {
+  const probes = dump.sequence_state ?? [];
+  const byName = new Map((dump.sequences ?? []).map((s) => [s.name, s]));
+  const unknown = [];
+
+  for (const probe of probes) {
+    const seq = byName.get(probe.name);
+    if (!seq) continue;
+    try {
+      const r = (await db.query(probe.probe_sql)).rows[0];
+      if (!r) {
+        unknown.push(`${probe.name}: probe returned no row`);
+        continue;
+      }
+      // The sequence relation reports bigint as a string through some drivers; keep it as a
+      // string so values beyond 2^53 survive, and let the replay BigInt() it.
+      seq.last_value =
+        r.last_value === null || r.last_value === undefined ? null : String(r.last_value);
+      seq.is_called =
+        r.is_called === null || r.is_called === undefined ? null : Boolean(r.is_called);
+    } catch (err) {
+      unknown.push(`${probe.name}: ${String(err.message || err).split('\n')[0]}`);
+    }
+  }
+
+  // A sequence the dump lists but never probed is also unknown.
+  for (const seq of dump.sequences ?? []) {
+    if (seq.last_value === undefined) {
+      seq.last_value = null;
+      seq.is_called = null;
+      if (!unknown.some((u) => u.startsWith(`${seq.name}:`)))
+        unknown.push(`${seq.name}: no state probe in the capture`);
+    }
+  }
+  delete dump.sequence_state;
+  return { dump, unknown };
+}
