@@ -556,16 +556,16 @@ jobs:
             if have_all "$d"; then PGBIN="$d"; echo "using preinstalled $PG_MAJOR: $d"; break; fi
           done
           if [ -z "$PGBIN" ]; then
-            echo "no complete tree for major $PG_MAJOR; trying apt (non-fatal, retried)"
-            # Major 17+ is not in the runner image's default apt sources; the PGDG repository is
-            # the supported route. Without it the 17 leg would silently fall back to 16 and
-            # "verify" the wrong major, which is worse than failing.
-            if [ "$PG_MAJOR" -ge 17 ]; then
-              sudo apt-get update -y || true
-              sudo apt-get install -y postgresql-common || true
-              if [ -x /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh ]; then
-                sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y || true
-              fi
+            echo "no complete tree for major $PG_MAJOR; trying apt"
+            # The runner image ships only one major (currently 18), so ANY other requested major
+            # must come from the PGDG repository -- including 16, which the plain Ubuntu archives
+            # do not carry. Without PGDG, a leg would find nothing and (before this fix) could
+            # still have fallen back to a different major and reported green for a version it
+            # never tested.
+            sudo apt-get update -y || true
+            sudo apt-get install -y postgresql-common || true
+            if [ -x /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh ]; then
+              sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y || true
             fi
             for attempt in 1 2 3; do
               sudo apt-get update -y && \
