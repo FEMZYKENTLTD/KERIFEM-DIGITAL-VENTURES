@@ -1,0 +1,44 @@
+PostgreSQL cross-version compatibility — measured, not assumed
+Environment: two real clusters on this host, 2026-12-06
+  PG 16.2  = /tmp/pgsrv/ext/pgserver/pginstall/bin (pgserver wheel)   port 5616
+  PG 17.12 = @embedded-postgres/linux-x64 17.12.0-beta.19             port 5717
+Production (verified read-only, live): PostgreSQL 17.12
+
+CASE 1  pg_dump 16.2  -> server 16.2   [baseline]
+  exit 0 · archive written · "Dumped from database version: 16.2" / "Dumped by pg_dump version: 16.2"
+
+CASE 2  pg_dump 16.2  -> server 17.12  [THE PRODUCTION CASE]
+  exit 1
+  "pg_dump: error: aborting because of server version mismatch"
+  "pg_dump: detail: server version: 17.12; pg_dump version: 16.2"
+  artifact: database.dump created at 0 bytes; pg_restore --list exit 1 (not an archive)
+
+CASE 3  pg_restore 16.2 -> server 16.2 (archive from case 1)
+  exit 0
+
+CASE 4  pg_restore 16.2 -> server 17.12 (archive from case 1)
+  exit 0  — restoring INTO a newer server is permitted; no version refusal
+
+CASE 5  pg_restore 16.2 -> OLDER server (15.x)
+  NOT TESTED — no 15.x binaries obtainable in this sandbox.
+  Documented rule: "not guaranteed that pg_dump's output can be loaded into a server
+  of an older major version — not even if the dump was taken from a server of that version."
+
+CASE 6  pg_restore 16.2 reading a 17-produced custom archive (Dump Version 1.16-0)
+  NOT TESTED — no 17.x pg_dump obtainable in this sandbox (@embedded-postgres ships
+  server binaries only: initdb, pg_ctl, postgres; apt repo unreachable).
+  Archive format version for 16.2 measured as 1.15-0. The 17 value is NOT verified here.
+
+ARCHIVE HEADER (what a guard can actually read, via pg_restore --list):
+  ;     Dump Version: 1.15-0
+  ;     Format: CUSTOM
+  ;     Dumped from database version: 16.2      <- source server major
+  ;     Dumped by pg_dump version: 16.2         <- producing client major
+Both provenance fields needed by a compatibility check are already inside the archive,
+so a restore-time check needs no external metadata.
+
+backup.mjs behaviour when pg_dump fails (mutation-tested with a stub pg_dump that
+emits the real mismatch error and exits 1):
+  stage=database · ok:false · BACKUP_EXIT=1 · no bundle on disk · no .kern artifact
+  => the backup path already fails closed; the gap is that it fails LATE (at production
+     backup time) rather than being detected up front.

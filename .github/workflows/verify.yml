@@ -227,6 +227,15 @@ jobs:
       # Every variable the code reads must be documented for a fresh clone.
       - name: Environment variable documentation
         run: npm run test:env-example
+      # Six incompatible D-numbering schemes accumulated because nothing checked them, and
+      # "approve D7" resolved to two different actions depending on which document was open.
+      # This fails if any document defines a decision register without either being the
+      # canonical one or carrying a supersession banner naming it.
+      - name: Authorization register consistency
+        run: npm run test:authorization-register
+      # PostgreSQL version compatibility predicate, tested independently of any live server.
+      - name: PostgreSQL compatibility predicate
+        run: npm run test:pg-compat
       # Each mutation removes one guarantee and asserts the suite notices. A green
       # suite proves the code passes; this proves the tests are load bearing.
       # Database security regressions (audit actor identity, direct-write denial,
@@ -503,6 +512,17 @@ jobs:
   gate-a:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      PG_MAJOR: ${{ matrix.pg_major }}
+    # Run the archive round-trip against BOTH majors that matter: 16 (the version every
+    # previous gate result was measured on) and 17 (what production actually runs -- verified
+    # live: server_version 17.12). A gate that only ever proves 16.x cannot speak to the
+    # recovery of a 17.12 production database; in fact a 16.x pg_dump refuses a 17.12 server
+    # outright, which is precisely the failure this leg exists to catch.
+    strategy:
+      fail-fast: false
+      matrix:
+        pg_major: ['16', '17']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -528,20 +548,39 @@ jobs:
           echo "--- preinstalled PostgreSQL trees:"
           ls -d /usr/lib/postgresql/*/bin 2>/dev/null || echo "(none)"
           PGBIN=""
-          # Prefer the highest complete preinstalled tree.
-          for d in $(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -rV); do
-            if have_all "$d"; then PGBIN="$d"; echo "using preinstalled: $d"; break; fi
+          # Prefer the matrix major specifically; only fall back to any complete tree if the
+          # requested major is genuinely absent (and say so, because that changes what is proven).
+          for d in $(ls -d "/usr/lib/postgresql/$PG_MAJOR/bin" 2>/dev/null); do
+            if have_all "$d"; then PGBIN="$d"; echo "using preinstalled $PG_MAJOR: $d"; break; fi
           done
           if [ -z "$PGBIN" ]; then
-            echo "no complete preinstalled tree; trying apt (non-fatal, retried)"
+            for d in $(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -rV); do
+              if have_all "$d"; then
+                echo "::warning::requested PostgreSQL $PG_MAJOR not found; using $d — this leg does NOT verify major $PG_MAJOR"
+                PGBIN="$d"; break
+              fi
+            done
+          fi
+          if [ -z "$PGBIN" ]; then
+            echo "no complete tree for major $PG_MAJOR; trying apt (non-fatal, retried)"
+            # Major 17+ is not in the runner image's default apt sources; the PGDG repository is
+            # the supported route. Without it the 17 leg would silently fall back to 16 and
+            # "verify" the wrong major, which is worse than failing.
+            if [ "$PG_MAJOR" -ge 17 ]; then
+              sudo apt-get update -y || true
+              sudo apt-get install -y postgresql-common || true
+              if [ -x /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh ]; then
+                sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y || true
+              fi
+            fi
             for attempt in 1 2 3; do
               sudo apt-get update -y && \
-                sudo apt-get install -y postgresql-16 postgresql-client-16 && break
+                sudo apt-get install -y "postgresql-$PG_MAJOR" "postgresql-client-$PG_MAJOR" && break
               echo "apt attempt $attempt failed; retrying"
               sleep 10
             done
-            for d in $(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -rV); do
-              if have_all "$d"; then PGBIN="$d"; echo "using installed: $d"; break; fi
+            for d in $(ls -d "/usr/lib/postgresql/$PG_MAJOR/bin" 2>/dev/null); do
+              if have_all "$d"; then PGBIN="$d"; echo "using installed $PG_MAJOR: $d"; break; fi
             done
           fi
           if [ -z "$PGBIN" ]; then
@@ -550,6 +589,15 @@ jobs:
           fi
           echo "PGBIN=$PGBIN" >> "$GITHUB_ENV"
           for b in $NEED; do "$PGBIN/$b" --version 2>/dev/null || echo "  $b (no --version)"; done
+      - name: Verify the gate runs on the intended major
+        run: |
+          set -euo pipefail
+          actual="$("$PGBIN/pg_dump" --version | grep -oE '[0-9]+' | head -1)"
+          echo "requested major=$PG_MAJOR actual major=$actual"
+          if [ "$actual" != "$PG_MAJOR" ]; then
+            echo "::error::Gate A leg requested PostgreSQL $PG_MAJOR but found $actual. A leg that silently tests the wrong major proves nothing."
+            exit 1
+          fi
       - name: Gate A — pg_dump/pg_restore round-trip
         run: |
           set +e
@@ -569,6 +617,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: gate-a-evidence
+          name: gate-a-evidence-pg${{ matrix.pg_major }}
           path: gate-a.log
           retention-days: 30

@@ -16,7 +16,7 @@
     "test:admin-permissions": "tsx scripts/admin-permissions-check.ts",
     "test:analytics": "tsx scripts/analytics-check.ts",
     "test:assistant": "tsx scripts/assistant-check.ts",
-    "test:backup": "node scripts/backup/test/crypto.test.mjs && node scripts/backup/test/retention.test.mjs && node scripts/backup/test/manifest.test.mjs && node scripts/backup/test/storage.test.mjs && node scripts/backup/test/provenance.test.mjs && node scripts/backup/test/github-releases.test.mjs && node scripts/backup/test/restore-failures.test.mjs",
+    "test:backup": "node scripts/backup/test/crypto.test.mjs && node scripts/backup/test/retention.test.mjs && node scripts/backup/test/manifest.test.mjs && node scripts/backup/test/storage.test.mjs && node scripts/backup/test/provenance.test.mjs && node scripts/backup/test/github-releases.test.mjs && node scripts/backup/test/restore-failures.test.mjs && node scripts/backup/test/pg-compat.test.mjs",
     "test:backup:full": "node scripts/backup/test/full-storage-pg.test.mjs",
     "test:backup:gate": "bash scripts/backup/test/pg-dump-restore-gate.sh",
     "test:backup:logical": "node scripts/backup/logical-backup.mjs --self-test",
@@ -76,7 +76,9 @@
     "test:restore-usability": "node --test scripts/backup/test/restore-usability.test.mjs",
     "test:mutation-b1-b4": "node evidence/remediation-2026-12-06/mutation-harness.mjs",
     "test:restore-real-pg": "node evidence/remediation-2026-12-06/real-postgres-verify.mjs",
-    "test:fixture-parity-mutation": "node evidence/remediation-2026-12-06/fixture-parity-mutation.mjs"
+    "test:fixture-parity-mutation": "node evidence/remediation-2026-12-06/fixture-parity-mutation.mjs",
+    "test:pg-compat": "node scripts/backup/test/pg-compat.test.mjs",
+    "test:authorization-register": "node scripts/docs/check-authorization-register.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "5.2.2",

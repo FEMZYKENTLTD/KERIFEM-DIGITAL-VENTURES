@@ -1,5 +1,9 @@
 # KERIFEM DIGITAL VENTURES — Independent Forensic Quality Audit
 
+> **NOT A DECISION REGISTER.** The `D1`–`D10` below are **audit/quality criteria**.
+> They require no authorization and are unrelated to the D1–D8 of
+> `deliverables/production-reconciliation-2026-12-12/25-canonical-authorization-register.md`.
+
 **Date:** 2026-12-11
 **Target repository:** `FEMZYKENTLTD/KERIFEM-DIGITAL-VENTURES`
 **Branch audited:** `arena/cb1c55ce-kerifem-digital-ventures`

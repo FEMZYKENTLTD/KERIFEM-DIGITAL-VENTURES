@@ -1,5 +1,10 @@
 # 15 — Final approval recommendation (revised after verification)
 
+> **SUPERSEDED DECISION REGISTER — historic record only.** This file's `D`-numbering (D1–D9) is scheme B and is not current.
+> The canonical authorization register is **`25-canonical-authorization-register.md`**.
+> It also defined the now-orphaned `D9`; see the canonical register §4, where that condition is restated as merge gate **M-1**.
+> Nothing in this document is current authorization. None of D1–D8 is approved.
+
 **Date:** 2026-12-06 · **Branch:** `arena/cb1c55ce-kerifem-digital-ventures` at `7be58ea`
 **PR #37: OPEN, DRAFT — not merged, not marked ready.**
 
@@ -40,7 +45,7 @@ _backup path is not yet trustworthy_, and merging it as-is would put an overstat
 `main` alongside tests that assert data equality rather than database usability.
 
 **Recommendation: fix M1–M4 before merge, or merge with the claims corrected and the defects
-recorded as known-limited.** This is an owner decision (D9). A small, honest commit is cheap;
+recorded as known-limited.** This is an owner decision (historic identifier **D9**; see merge gate **M-1** in the canonical register). A small, honest commit is cheap;
 maintaining a false guarantee is expensive.
 
 ### Production blockers — reasons production is not operable
@@ -120,7 +125,7 @@ is not evidence of a usable backup — that is precisely the lesson of this phas
 
 ## 7. Execution sequence, when authorised
 
-1. **Nothing.** Read §2 and decide D9.
+1. **Nothing.** Read §2 and decide the item formerly labelled **D9** — restated as merge gate **M-1** in `25-canonical-authorization-register.md` §4.
 2. Fix M1–M4 (repository only, no production risk).
 3. Merge PR #37 (D8) — repository-only, no production effect even after the fixes.
 4. **B1** take a fresh **`pg_dump`** backup — the logical path is not yet a recovery mechanism.

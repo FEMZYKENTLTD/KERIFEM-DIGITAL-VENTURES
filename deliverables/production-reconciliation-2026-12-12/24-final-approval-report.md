@@ -1,5 +1,10 @@
 # Final approval-gate report — PR #37
 
+> **SUPERSEDED DECISION REGISTER — historic record only.** This file published register scheme F (D1–D8) in §9.
+> The canonical authorization register is **`25-canonical-authorization-register.md`**.
+> That register is now folded into the canonical one, which is authoritative.
+> Nothing in this document is current authorization. None of D1–D8 is approved.
+
 **Date:** 2026-12-06 · **Scope:** review only. Nothing merged, drafted/undrafted, deployed, released,
 migrated, granted or backed up.
 **Verdict:** **READY FOR MERGE WITH DOCUMENTED NON-BLOCKING RISKS** — no repository BLOCKER; three
@@ -86,15 +91,15 @@ did not.
 
 Three incompatible schemes are in the tree:
 
-| File                                                   | Scheme                                                                                                                                       |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `20-final-approval-package.md` Bucket 7                | **Canonical:** D1 C1 migration · D2 `growth_maintenance` creds · D3 disposable drill · D4 rotate key · D5 first backup                       |
-| `15-final-approval-recommendation.md`                  | D3 purge-hardening · D4 remaining nine migrations · D5 ledger reconciliation · D6 `migration repair` · D7 renumber · D8 merge · D9 fix M1–M4 |
-| `21-verification-phase-3-approval.md`                  | D6 merge · **D7 ratify restore paths**                                                                                                       |
-| `23-final-merge-readiness-review.md` (mine, now fixed) | had D5=disposable drill, D5a, D6=migrations                                                                                                  |
+| File                                                   | Scheme                                                                                                                       |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `20-final-approval-package.md` Bucket 7                | **Canonical:** D1 C1 migration · D2 `growth_maintenance` creds · D3 disposable drill · D4 rotate key · D5 first backup       |
+| `15-final-approval-recommendation.md` (historic)       | formerly D3 purge-hardening · D4 nine migrations · D5 ledger · D6 `migration repair` · D7 renumber · D8 merge · D9 fix M1–M4 |
+| `21-verification-phase-3-approval.md`                  | D6 merge · **D7 ratify restore paths**                                                                                       |
+| `23-final-merge-readiness-review.md` (mine, now fixed) | had D5=disposable drill, D5a, D6=migrations                                                                                  |
 
 `**D7**` therefore means _"renumber migrations"_ in one document and _"ratify the restore paths"_ in
-another. **For an authorisation register this is dangerous**: "approve D7" is ambiguous about whether
+another. **For an authorisation register this is dangerous**: the phrase "approve D7" was ambiguous about whether
 you are renumbering production migrations or ratifying documentation. Fixed for `23`; §9 below
 publishes one canonical register.
 
@@ -236,7 +241,7 @@ can pass vacuously (verified: the M4 guard fails when its fix is removed; 0 skip
 | H1  | Two restore paths, differing guarantees, previously undocumented | `docs/backup-recovery-runbook-2026-12-01.md` §0a; `22-…md`                                            | Operator could use Path B for an incident and get weaker guarantees                         | **No** — fixed in-diff      | No                                    | **Requires D7 ratification** (governance)                                                    |
 | H2  | Path A never executed against real Supabase                      | `20-…md` Bucket 3; `21-…md:30`                                                                        | Recovery capability is unproven for the actual target                                       | **No**                      | **Yes**                               | Requires **D3** (disposable project drill). Cannot be closed in-repo                         |
 | H3  | Production 17.12 vs toolchain 16.2; **no version guard**         | live query `17.12`; CI installs `postgresql-16`; `backup.mjs:194` records, `restore.mjs` has no check | A 16.x `pg_restore` cannot restore a 17.12 archive; recovery would fail at the worst moment | **No** (no production path) | **Yes**                               | Add a client/server version compatibility check + document the 17.x requirement; then **D3** |
-| H4  | Conflicting `D`-number authorisation registries                  | `15-…md`, `20-…md`, `21-…md`, `23-…md`                                                                | "Approve D7" is ambiguous between renumbering production migrations and ratifying docs      | **No**                      | No — but affects authorisation safety | Resolved by the canonical register below; **adopt it**                                       |
+| H4  | Conflicting `D`-number authorisation registries                  | `15-…md`, `20-…md`, `21-…md`, `23-…md`                                                                | The identifier `D7` resolved to two different actions (renumber migrations vs ratify docs)  | **No**                      | No — but affects authorisation safety | Resolved by the canonical register below; **adopt it**                                       |
 
 ### MEDIUM
 
@@ -275,7 +280,7 @@ can pass vacuously (verified: the M4 guard fails when its fix is removed; 0 skip
 | **D7** | Ratify Path A canonical / Path B instrument            | governance only                    |
 | **D8** | Apply the ten unapplied migrations                     | production DDL                     |
 
-This supersedes the D6–D9 numbering in `15-…md` and `21-…md`. `23-…md` has been corrected to match.
+The D1–D8 register in this document is itself now folded into `25-canonical-authorization-register.md`, which is authoritative. The historical D6–D9 numbering in `15-…md` and `21-…md` is superseded there.
 
 ---
 

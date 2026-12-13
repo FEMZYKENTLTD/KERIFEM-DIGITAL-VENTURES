@@ -1,4 +1,9 @@
-# Final approval package — Gate A, Gate B, and the owner decision
+# Final approval package — Gate A (executable), Gate B (a decision milestone, not a CI job), and the owner decision
+
+> **SUPERSEDED DECISION REGISTER — historic record only.** This file's `D`-numbering (D1–D5) is scheme C.
+> The canonical authorization register is **`25-canonical-authorization-register.md`**.
+> Its D1–D5 happen to match the canonical meanings, but Bucket 7 is no longer the authority.
+> Nothing in this document is current authorization. None of D1–D8 is approved.
 
 **Date:** 2026-12-06 · **Branch:** `arena/cb1c55ce-kerifem-digital-ventures` · **PR #37 OPEN + DRAFT**
 **No production writes were performed at any point.** Investigation was read-only throughout.
@@ -111,7 +116,7 @@ warns against reusing a target from a failed restore.
 Gate A proves its absence is _safe to detect_ and that the failure mode is explicit rather than
 silent corruption. The placeholder-first procedure remains mandatory for rows that name a human.
 
-## Bucket 5 — C1 architectural decision
+## Bucket 5 — C1 architectural decision (this is "Gate B" — a decision milestone, not a CI job)
 
 Full document: **`19-c1-architectural-decision.md`** (3 options × 8 criteria).
 
@@ -188,7 +193,8 @@ Three CI-evidence findings, all fixed:
 
 1. **C1 remains open.** A HIGH product defect is not a blocker for these repository fixes, but it
    must not be reported as resolved. It needs decision **D1**.
-2. **D9 stands** — no claim of production recovery readiness or "complete production backup
+2. **Merge gate M-1 stands** (previously cited as "D9" — see
+   `25-canonical-authorization-register.md` §4) — no claim of production recovery readiness or "complete production backup
    verification". What is verified is the archive path against disposable clusters with real
    binaries on PostgreSQL 16.2. Production has not been restored from, or backed up to, anything in
    this work.
@@ -220,7 +226,10 @@ None of these were performed, and none is requested piecemeal:
 - `9538d18` — "Record CI evidence: run 49073401686 green, zero skipped steps"
 - `4d1b2f3` — "CI: raise the quality job timeout, it is now at the boundary"
 
-**Gate A + Gate B range: `b7a20d1..4d1b2f3`. Verified green in CI: run `49077461296`.**
+**Gate A range: `b7a20d1..4d1b2f3`. Gate A verified green in CI: run `49077461296`.**
+Gate B is **not** a CI result — it is the C1 decision milestone, defined in
+`26-gate-b-definition.md`, and it maps to **D1** in `25-canonical-authorization-register.md`.
+It is currently OPEN.
 Full workstream range from the accepted baseline: **`94c5256..4d1b2f3`**.
 
 ## Owner decision summary

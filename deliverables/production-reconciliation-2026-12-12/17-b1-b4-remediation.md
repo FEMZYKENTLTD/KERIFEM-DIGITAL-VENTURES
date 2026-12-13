@@ -165,8 +165,10 @@ PGlite and the production-shaped fixture.**
 - Anything about C1.
 
 **Production recovery readiness is not claimed.** The recommendation remains **do not merge
-yet** (D9) until the pre-existing `test:fixture-parity` failure is resolved or explicitly
-accepted, and C1 is decided.
+yet** — this was previously cited as "D9", an identifier whose defining table has since been
+superseded. It is restated as merge gate **M-1** in
+`25-canonical-authorization-register.md` §4: do not merge while `test:fixture-parity` fails, or
+while C1 remains undecided. `test:fixture-parity` now passes; C1 is tracked as **D1**.
 
 ---
 

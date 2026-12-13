@@ -1,5 +1,10 @@
 # 12 — Final pre-approval package and owner decision summary
 
+> **SUPERSEDED DECISION REGISTER — historic record only.** This file's `D`-numbering (D1–D8) is scheme A and is not current.
+> The canonical authorization register is **`25-canonical-authorization-register.md`**.
+> Its `D1` meant _decide the C1 fix_; canonical `D1` means _apply the C1 migration_. Same for `D7`.
+> Nothing in this document is current authorization. None of D1–D8 is approved.
+
 **Date:** 2026-12-06 · **Branch:** `arena/cb1c55ce-kerifem-digital-ventures` · **PR #37: OPEN, DRAFT**
 **Status of this document:** item 6, the last item of the pre-approval verification phase.
 

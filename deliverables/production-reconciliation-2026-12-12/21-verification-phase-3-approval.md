@@ -1,5 +1,10 @@
 # Final approval recommendation — verification phase 3
 
+> **SUPERSEDED DECISION REGISTER — historic record only.** This file's `D`-numbering (D1–D6) is scheme D.
+> The canonical authorization register is **`25-canonical-authorization-register.md`**.
+> D1–D5 match canonical; D6 (merge) also matches. The register in §here is the authority.
+> Nothing in this document is current authorization. None of D1–D8 is approved.
+
 **Date:** 2026-12-06 · **Branch:** `arena/cb1c55ce-kerifem-digital-ventures` · **HEAD reviewed:** `09bd937`
 **PR #37: OPEN and DRAFT.** Nothing merged, deployed or applied to production.
 

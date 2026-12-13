@@ -1,5 +1,8 @@
 # Final merge-readiness review — PR #37
 
+> **SUPERSEDED DECISION REGISTER — historic record only.** This file's register (scheme E) is folded into
+> **`25-canonical-authorization-register.md`**, which is authoritative. Nothing here is current authorization.
+
 **Date:** 2026-12-06 · **Reviewer:** Arena agent, independent pass from a clean checkout
 **Branch:** `arena/cb1c55ce-kerifem-digital-ventures`
 **HEAD = origin HEAD:** `8708a78` · **PR #37:** `OPEN`, **draft**, `MERGEABLE`/`CLEAN`, base `main`,

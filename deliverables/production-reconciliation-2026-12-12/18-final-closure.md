@@ -265,7 +265,8 @@ exercised against a real cluster first, a decision on C1, and explicit authoriza
 
 ## Recommendation
 
-**Do not merge yet (D9 holds).**
+**Do not merge yet (merge gate M-1 holds — previously cited as "D9", see
+`25-canonical-authorization-register.md` §4).**
 
 The four blockers are fixed and each is proven load bearing; the board is green; the restore is
 verified usable on real PostgreSQL 17.4. Two things are still outstanding and neither is a

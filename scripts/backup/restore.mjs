@@ -23,6 +23,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseEncryptionKey, decryptBackup, sha256Hex } from './lib/crypto.mjs';
+import { checkCompatibility, readArchiveProvenance, readClientVersion } from './lib/pg-compat.mjs';
 import { verifyManifestAgainstFiles, assertManifestExpectation } from './lib/manifest.mjs';
 import { restoreStorage, storageRestoreVerified } from './lib/storage.mjs';
 import { prepareStorageRestore } from './lib/storage-preflight.mjs';
@@ -228,6 +229,52 @@ async function main() {
     }
     if (Number(existing) > 0 && wipeTarget)
       log(`WARNING: wiping ${existing} user tables on the disposable target (--wipe-target given)`);
+
+    // 3b) version compatibility, read from the artifact itself.
+    // The archive records both the source server and the producing pg_dump, so this check needs
+    // no external metadata. Restoring into a newer server is supported; a restore client older
+    // than the dumping client is a hazard PostgreSQL will not refuse for us, so it is surfaced
+    // and, if it is a down-major restore into an older destination, refused outright.
+    {
+      const prov = readArchiveProvenance(pgRestoreBin, path.join(bundleDir, 'database.dump'));
+      if (!prov) {
+        log('compat: archive provenance unreadable — continuing without a version check');
+      } else {
+        const restoreClient = readClientVersion(pgRestoreBin);
+        const destServer = (() => {
+          try {
+            const out = execFileSync(psqlBin, [targetUrl, '-At', '-c', 'show server_version;'], {
+              encoding: 'utf8',
+              stdio: ['ignore', 'pipe', 'pipe'],
+            });
+            return out.trim();
+          } catch {
+            return null;
+          }
+        })();
+        const compat = checkCompatibility({
+          sourceServer: prov.sourceServer,
+          dumpClient: prov.dumpClient,
+          restoreClient,
+          destServer: destServer
+            ? {
+                major: Number(destServer.split('.')[0]),
+                minor: Number(destServer.split('.')[1] || 0),
+              }
+            : null,
+        });
+        for (const w of compat.warnings) log(`compat warning: ${w}`);
+        if (!compat.ok) {
+          for (const f of compat.failures) console.error(`compat error: ${f}`);
+          throw new Error(`refusing to restore: ${compat.failures.join('; ')}`);
+        }
+        log(
+          `compat ok archive from ${prov.sourceServer.major}.${prov.sourceServer.minor} ` +
+            `dumped by pg_dump ${prov.dumpClient.major}.${prov.dumpClient.minor}` +
+            ` restore client ${restoreClient.major}.${restoreClient.minor}`,
+        );
+      }
+    }
 
     // 4) restore — scope: public schema (the application). The dump also carries
     // storage-schema DDL and supabase_migrations data, but targets that are real
