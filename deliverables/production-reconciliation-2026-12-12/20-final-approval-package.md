@@ -136,17 +136,50 @@ _enforcement_.
 
 ## Bucket 6 — Merge approval requirements
 
-Merge is **not** approved by this package. What still stands between here and approval:
+### CI evidence: run `49073401686` on `38113b1` — **fully green**
 
-1. **Gate A must pass in CI, not only locally.** The job is wired and fail-closed, but CI has never
-   executed it. Run **`49063751859`** on `b7a20d1` shows steps 50–56 green yet step 74 "Database
-   security drill" **skipped** — so the archive path is still unexercised in CI. The new commit is
-   the first that can prove it.
-2. **D9 still stands** — no production recovery readiness or "complete backup verification" claim
-   until (1) is green.
-3. **C1 remains open.** A HIGH product defect is not a merge blocker for these repository fixes, but
-   it must not be reported as resolved.
-4. PR #37 stays **OPEN + DRAFT**; commit history preserved.
+| Job       | Result      | Failed steps | Skipped steps |
+| --------- | ----------- | ------------ | ------------- |
+| `gate-a`  | **success** | 0            | **0**         |
+| `quality` | **success** | 0            | **0**         |
+
+This is the first run in which **nothing was skipped**. Specifically:
+
+- `gate-a` step 5 "Locate or install PostgreSQL server and client binaries" — **success**
+- `gate-a` step 6 "Gate A — pg_dump/pg_restore round-trip" — **success**
+- `quality` step 62 "Mutation guards (the checks can fail)" — **success** (was failing on `b7a20d1`)
+- `quality` step 63 "Install disposable PostgreSQL server" — **success** (previously skipped)
+- `quality` step 74 "Database security drill (disposable, synthetic data)" — **success** (previously
+  skipped, so `pg_dump` had never run in CI)
+
+Gate A therefore now runs **twice** in CI with real binaries: once as its own job against native
+`pg_dump`/`pg_restore`, and once inside the existing security drill.
+
+### What changed since the last package
+
+Three CI-evidence findings, all fixed:
+
+1. **Gate A was being skipped.** As a step inside `quality` it sat after ~74 others, so an unrelated
+   earlier failure skipped it — skip-to-pass arriving from the outer workflow rather than the
+   script. It is now an independent `gate-a` job with no `needs:` and no `if:`.
+2. **"Mutation guards" had been failing** on `b7a20d1` and earlier, and that is what skipped the
+   PostgreSQL install and the drill. The cause was not the guarantee under test: the harness copies
+   the repo without `node_modules` and relies on `NODE_PATH`, **which ESM ignores**, so every
+   PGlite-backed scenario died on `Cannot find package '@electric-sql/pglite'` before reaching the
+   mutated code. The guard was testing its own broken environment. Fixed by symlinking the real
+   `node_modules` into the sandbox; now 13/13.
+3. **The gate's own checks were initially vacuous** (see Bucket 3) — four defects fixed, each
+   confirmed by re-introducing the bug and watching the gate turn red.
+
+### Still outstanding before merge approval
+
+1. **C1 remains open.** A HIGH product defect is not a blocker for these repository fixes, but it
+   must not be reported as resolved. It needs decision **D1**.
+2. **D9 stands** — no claim of production recovery readiness or "complete production backup
+   verification". What is verified is the archive path against disposable clusters with real
+   binaries on PostgreSQL 16.2. Production has not been restored from, or backed up to, anything in
+   this work.
+3. PR #37 stays **OPEN + DRAFT**; commit history preserved, nothing merged.
 
 ## Bucket 7 — Production execution authorisations still required
 
@@ -167,7 +200,13 @@ None of these were performed, and none is requested piecemeal:
 - Baseline for the accepted closure work: **`94c5256`**
 - `0374b05` — "Restore usability: B1-B4 fixed, and each fix mutation-tested"
 - `b7a20d1` — "Identity semantics, whole-restore atomicity, green board, real PostgreSQL"
-- **Gate A + Gate B work: uncommitted on top of `b7a20d1`** (this document's companion changes)
+- `46d66ea` — "Gate A: real pg_dump/pg_restore verification, and Gate B C1 decision"
+- `0abb38c` — "Gate A runs as its own job; fix a mutation guard that could never pass"
+- `ba010bf` — "Gate A: locate a complete PostgreSQL tree before reaching for apt"
+- `38113b1` — "Mutation guards: link node_modules into the sandbox so the mutants really run"
+
+**Gate A + Gate B range: `b7a20d1..38113b1`. Verified green in CI: run `49073401686`.**
+Full workstream range from the accepted baseline: **`94c5256..38113b1`**.
 
 ## Owner decision summary
 
@@ -184,6 +223,9 @@ creation, not just at row copy), and a genuine bug in the restore tool's failure
 `actor_kind` explicitly — not by re-granting `service_role`, and not by impersonating the owner in
 scripts.
 
-**What it asks for:** nothing yet. Two things must happen before merge is considered: Gate A green
-in CI, and C1 either fixed under D1 or explicitly accepted as a known defect. Production
-authorisations remain with the owner.
+**What CI now proves:** run `49073401686` is green end to end with zero skipped steps — Gate A as
+its own job, plus the pre-existing security drill that had never actually executed `pg_dump`.
+
+**What it asks for:** nothing yet. One thing stands between this and merge: C1 must either be fixed
+under **D1** or explicitly accepted as a known HIGH defect. Production authorisations remain with
+the owner.
