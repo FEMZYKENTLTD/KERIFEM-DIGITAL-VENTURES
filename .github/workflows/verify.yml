@@ -14,7 +14,11 @@ permissions:
 jobs:
   quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # 45, not 25. A green run measured 20.6 minutes; the next one was cancelled at the
+    # 25-minute cap. The margin is needed because the mutation guards now really execute the
+    # PGlite scenarios (previously they died instantly on a missing package), so the suite does
+    # more real work than it did when 25 was chosen.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -487,7 +491,7 @@ jobs:
   # archive path is unverified, so it must run and fail on its own merits.
   gate-a:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
