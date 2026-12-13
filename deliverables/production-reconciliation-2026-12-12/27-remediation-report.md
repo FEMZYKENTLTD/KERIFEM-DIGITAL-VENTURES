@@ -1,6 +1,6 @@
 # Remediation report — register, PostgreSQL compatibility, Gate B
 
-**Date:** 2026-12-06 · **Commit:** `ccb78dc` · **PR #37:** `OPEN`, **draft**, base `main`
+**Date:** 2026-12-06 · **Commit:** `e744957` · **PR #37:** `OPEN`, **draft**, base `main`
 **Register status:** this report **restates, and does not replace,** the canonical authorization
 register in `25-canonical-authorization-register.md`, which remains authoritative.
 **Scope:** repository-only. No merge, no draft change, no deploy, no migration, no grant, no backup,
@@ -160,8 +160,18 @@ step uses the **PGDG repository**. A new step asserts the leg actually ran the m
 fails otherwise — without it the 17 leg could silently fall back to 16 and "verify" the wrong version,
 which is worse than not running.
 
-**Not verified from here:** whether the PGDG install succeeds in CI. Network policy blocks apt and
-artifact downloads in this sandbox. The next CI run is the test.
+**Verified in CI — and it took three attempts, each failure worth recording.**
+
+| Commit        | CI                | Result                                                                                                                                                                                                                                 |
+| ------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ccb78dc`     | `49147366460`     | matrix added; superseded by later fixes                                                                                                                                                                                                |
+| `0d011e3`     | `49148099878`     | **both legs failed.** Runner preinstalls **18**; my `sort -rV` fallback picked it, so each leg would have run 18 and reported green for a version it never touched. The new assert caught it: _"requested PostgreSQL 16 but found 18"_ |
+| `e91c4e8`     | `49150617115`     | **gate-a (17) PASSED** — production's major now genuinely verified. **gate-a (16) failed**: I had gated PGDG behind `>= 17`, assuming Ubuntu still carries 16. It no longer does                                                       |
+| **`e744957`** | **`49153654712`** | **success — all three jobs** (`quality`, `gate-a (16)`, `gate-a (17)`), 0 failed, 0 skipped                                                                                                                                            |
+
+The failure mode in `0d011e3` is the one that matters: a matrix leg silently testing a different
+major would have produced a green that proved nothing about the version it named. The assertion
+existed precisely for that, and it fired.
 
 ### How to create and restore the production backup
 
@@ -196,7 +206,7 @@ failure mode already found twice in this review.
 
 ## 5. PR scope
 
-**160 commits, +41722/−1046, 414 files.** Reviewed as a whole, not only the latest phase.
+**163 commits, +42097/−1046, 415 files.** Reviewed as a whole, not only the latest phase.
 
 ### By area
 
@@ -272,7 +282,7 @@ fails at `stage=compat` before dumping.
 **Modified:** `scripts/backup/backup.mjs`, `scripts/backup/restore.mjs`, `.github/workflows/verify.yml`,
 `package.json`, `docs/backup-acceptance-2026-12-01.md`, `deliverables/23-forensic-quality-audit-2026-12-11.md`,
 `deliverables/production-reconciliation-2026-12-12/{12,15,17,18,20,21,23,24}`.
-**Commit:** `ccb78dc`.
+**Commits:** `ccb78dc` (register, compat, Gate B) → `0d011e3` (register check hardened) → `e91c4e8`, `e744957` (Gate A matrix corrected).
 
 ---
 
