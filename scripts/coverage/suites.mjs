@@ -55,6 +55,7 @@ export const measured = [
   ['test:production-fidelity', 'reproduces live production state; proves pending-migration ordering'],
   ['test:default-privilege-owners', 'migration 10 halves the default-privilege hole; residual proven'],
   ['test:schema-inventory', 'objects outside the migration chain, ratcheted'],
+  ['test:ledger-integrity', 'ledger content equivalence: version mismatch is bookkeeping, one real divergence'],
   ['test:backup', 'backup crypto, retention, manifest, storage, provenance'],
   ['test:e2e', 'full workflow (in-process)'],
   ['test:e2e-isolation', 'harness isolation: ports, timeouts, retry, cleanup'],

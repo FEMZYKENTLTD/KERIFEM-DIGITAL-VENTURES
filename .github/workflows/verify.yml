@@ -133,6 +133,12 @@ jobs:
       # Read-only: it reads an evidence file, never a database.
       - name: Migration ledger SQL equivalence
         run: npm run verify:ledger-sql
+      # Two prior documents establish the version/name mismatch; neither asked whether the
+      # repository files hold the SAME statements production recorded. This pins that answer:
+      # 11 of 12 shared migrations are statement-identical, so 9 version mismatches are
+      # bookkeeping. It also pins the one REAL divergence and forbids renumbering to hide it.
+      - name: Ledger content equivalence (no silent renumbering or history rewrite)
+        run: npm run test:ledger-integrity
       # `public.enquiries` and its neighbours were originally created by
       # `create extension ... with schema public`, which parks extension objects in `public`.
       # This lints for extension creation without an explicit schema.
