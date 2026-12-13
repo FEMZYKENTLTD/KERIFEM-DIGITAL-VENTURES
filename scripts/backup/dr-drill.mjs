@@ -177,6 +177,22 @@ async function rowCensus(source, target, exported) {
       lost += before;
     }
   }
+  // INDEPENDENT table-coverage signal.
+  //
+  // The completeness check above compares a manifest built from the catalog against the export.
+  // Both come from this process, so a manifest that is wrong in the same direction as the export
+  // agrees with it and reports green — verified by mutation: forcing `missingTables` to empty in
+  // compareManifest while omitting a table from the export produced `ok: true`, `failures: []`
+  // and exit 0. `rowCensus` could not catch it either, because the omitted table was empty.
+  //
+  // This census is the one signal that does not come from the manifest: it takes the list of
+  // tables in the catalog and the list of tables the export actually produced, and requires the
+  // two sets to be equal. Neither can vouch for the other.
+  const catalogTables = new Set(tables.map((t) => `public.${t}`));
+  const exportedTables = new Set(exported.map(String));
+  const notExported = [...catalogTables].filter((t) => !exportedTables.has(t));
+  const notInCatalog = [...exportedTables].filter((t) => !catalogTables.has(t));
+
   return {
     tables_in_schema: tables.length,
     tables_covered_by_export: exported.length,
@@ -184,6 +200,8 @@ async function rowCensus(source, target, exported) {
     tables_with_rows_but_not_exported: uncovered,
     rows_in_source: sourceTotal,
     rows_not_restored: lost,
+    tables_in_catalog_but_not_exported: notExported,
+    tables_exported_but_not_in_catalog: notInCatalog,
     ok: lost === 0,
   };
 }
@@ -610,8 +628,15 @@ const dataOk = verifications.every((v) => v.data_ok);
 // The independent manifest check is the only thing that sees it, so wiring it into the exit
 // condition is the difference between a drill that reports and a drill that fails.
 const completenessOk = verifications.every((v) => v.completeness_ok);
+
+// The census signal, independent of the manifest. See rowCensus for why both are needed.
+const coverageOk =
+  Array.isArray(lastRowFidelity?.tables_in_catalog_but_not_exported) &&
+  lastRowFidelity.tables_in_catalog_but_not_exported.length === 0 &&
+  Array.isArray(lastRowFidelity?.tables_exported_but_not_in_catalog) &&
+  lastRowFidelity.tables_exported_but_not_in_catalog.length === 0;
 const report = {
-  ok: structureOk && dataOk && completenessOk,
+  ok: structureOk && dataOk && completenessOk && coverageOk,
   provenance: 'VERIFIED IN ISOLATED TEST',
   measures: 'isolated logical capture + replay; NOT production RTO',
   structure_restored: structureOk,
@@ -635,6 +660,18 @@ const report = {
     ...verifications.filter((v) => !v.structure_ok).map((v) => ({ kind: 'structure', ...v })),
     // Completeness is a first-class failure, so a green exit code can never be read as
     // "the export was complete".
+    ...(coverageOk
+      ? []
+      : [
+          {
+            kind: 'coverage',
+            detail: 'the catalog and the export disagree about which tables exist',
+            tables_in_catalog_but_not_exported:
+              lastRowFidelity?.tables_in_catalog_but_not_exported ?? [],
+            tables_exported_but_not_in_catalog:
+              lastRowFidelity?.tables_exported_but_not_in_catalog ?? [],
+          },
+        ]),
     ...(completenessOk
       ? []
       : [
@@ -665,4 +702,4 @@ const report = {
 };
 
 console.log(JSON.stringify(report, null, 2));
-process.exit(structureOk && dataOk && completenessOk ? 0 : 1);
+process.exit(structureOk && dataOk && completenessOk && coverageOk ? 0 : 1);

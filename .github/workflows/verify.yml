@@ -229,8 +229,6 @@ jobs:
         run: npm run test:env-example
       # Each mutation removes one guarantee and asserts the suite notices. A green
       # suite proves the code passes; this proves the tests are load bearing.
-      - name: Mutation guards (the checks can fail)
-        run: npm run test:mutation-guards
       # Database security regressions (audit actor identity, direct-write denial,
       # RLS, purge/anon privileges) run against a disposable PostgreSQL cluster.
       # No hosted database is contacted.
@@ -239,6 +237,19 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-16 || sudo apt-get install -y postgresql
           ls /usr/lib/postgresql/*/bin/initdb
+      # Mutation guards need real PostgreSQL binaries: the DR-completeness guard spawns the
+      # drill, which needs a server. They previously ran BEFORE the server was installed, so
+      # that guard silently reported ok with detail "SKIPPED" and CI never exercised it.
+      # The step is also given PGBIN explicitly and fails if the binaries are genuinely absent.
+      - name: Mutation guards (the checks can fail)
+        run: |
+          PGBIN="$(dirname "$(ls -d /usr/lib/postgresql/*/bin/initdb | head -1)")"
+          echo "PGBIN=$PGBIN"
+          if [ ! -x "$PGBIN/initdb" ]; then
+            echo "::error::Mutation guards need PostgreSQL binaries; initdb not found. The DR-completeness guard cannot run."
+            exit 1
+          fi
+          PGBIN="$PGBIN" npm run test:mutation-guards
       # Browser, accessibility and performance checks against the real
       # production build. Run here so the gallery controls, image delivery and
       # a11y assertions cannot silently rot between releases. scripts/browser/

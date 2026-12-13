@@ -410,11 +410,25 @@ test('the DR drill FAILS when the export silently omits a table', () => {
       }
     });
   if (!usable) {
-    // Not a pass: recorded as skipped with the reason, so CI without binaries shows the gap.
+    // A MISSING TOOLCHAIN IS A FAILURE, not a skip.
+    //
+    // This previously pushed `ok: true` with detail "SKIPPED", so the guard reported success
+    // without executing anything — and because it ran before CI installed PostgreSQL, it did
+    // exactly that on every run. A guard that cannot run must not be counted as a guard that
+    // passed. Set MUTATION_GUARDS_ALLOW_NO_PG=1 only for an environment that genuinely cannot
+    // run PostgreSQL, and expect the reason to be visible in the output.
+    if (process.env.MUTATION_GUARDS_ALLOW_NO_PG === '1') {
+      results.push({
+        name: 'the DR drill FAILS when the export silently omits a table',
+        ok: true,
+        detail: 'EXPLICITLY SKIPPED via MUTATION_GUARDS_ALLOW_NO_PG — the guard did not run',
+      });
+      return;
+    }
     results.push({
       name: 'the DR drill FAILS when the export silently omits a table',
-      ok: true,
-      detail: 'SKIPPED — PGBIN not set; the drill needs a real server',
+      ok: false,
+      detail: `PGBIN is unset or incomplete (${pgb || 'unset'}); the DR-completeness guard cannot run`,
     });
     return;
   }
@@ -438,6 +452,63 @@ test('the DR drill FAILS when the export silently omits a table', () => {
     /every table in the schema is represented in the export/,
     'expected the failing check to be named',
   );
+});
+
+// --- a forged manifest must not be able to produce a green drill ---------------------------
+//
+// The completeness check compares a manifest built from the catalog against the export. Both come
+// from this process, so a manifest that is wrong in the same direction as the export agrees with
+// it. Proven by mutation before this guard existed: forcing `missingTables` to empty in
+// compareManifest while omitting a table from the export produced `ok: true`, `failures: []` and
+// exit 0. The guard below applies that exact combination and requires the drill to fail anyway,
+// which is only possible via the catalog-vs-export census in rowCensus — the one signal that does
+// not pass through the manifest.
+test('a forged manifest cannot make the DR drill green when the export omits a table', () => {
+  const pgb = process.env.PGBIN;
+  const usable =
+    pgb &&
+    ['initdb', 'psql', 'pg_ctl', 'createdb'].every((b) => {
+      try {
+        readFileSync(path.join(pgb, b), { flag: 'r' });
+        return true;
+      } catch {
+        return false;
+      }
+    });
+  if (!usable) {
+    results.push({
+      name: 'a forged manifest cannot make the DR drill green when the export omits a table',
+      ok: process.env.MUTATION_GUARDS_ALLOW_NO_PG === '1',
+      detail: `PGBIN unset/incomplete (${pgb || 'unset'}); this guard cannot run`,
+    });
+    return;
+  }
+  // Omitting a table AND forging the manifest check that would have noticed.
+  const omit = withMutatedFile(
+    'scripts/backup/lib/data-export.sql',
+    (s) =>
+      s.replace(
+        "  and c.relkind = 'r'\n",
+        "  and c.relkind = 'r'\n  and c.relname <> 'growth_prospects'\n",
+      ),
+    () =>
+      withMutatedFile(
+        'scripts/backup/lib/data-manifest.mjs',
+        (s) =>
+          s.replace(
+            '  const missingTables = manifest.tables',
+            '  const missingTables = []; const _unused = manifest.tables',
+          ),
+        () => run('scripts/backup/dr-drill.mjs', ['--iterations', '1']),
+      ),
+  );
+  assert.equal(omit.code, 1, 'a forged manifest must not hide an omitted table');
+  assert.match(
+    omit.out,
+    /"kind": "coverage"/,
+    `expected a coverage failure: ${omit.out.slice(-400)}`,
+  );
+  assert.match(omit.out, /public\.growth_prospects/, 'expected the missing table to be named');
 });
 
 const failed = results.filter((r) => !r.ok);

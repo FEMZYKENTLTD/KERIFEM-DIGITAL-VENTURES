@@ -10,6 +10,32 @@ approves.
 Supabase project** — never into production (`enhvqlqsuulfjyvmqxxv`). The restore
 tool refuses the production ref outright.
 
+## 0a. Which restore path this runbook covers — read this first
+
+This repository contains **two** capture-and-restore implementations. They do
+**not** carry the same guarantees, and this runbook covers only the first.
+
+|                                                  | Path A — **canonical** (this runbook)         | Path B — verification instrument                                               |
+| ------------------------------------------------ | --------------------------------------------- | ------------------------------------------------------------------------------ |
+| Commands                                         | `backup.mjs` → `.kern` → `restore.mjs`        | `logical-backup.mjs` / `dr-drill.mjs` → `replay.mjs`                           |
+| Mechanism                                        | `pg_dump` custom archive, encrypted, uploaded | catalog-driven JSON export, replayed as typed `INSERT`s                        |
+| Use it for                                       | **recovering a production incident**          | proving the schema and data are reconstructible where `pg_dump` is unavailable |
+| Artifact recoverable without this repo's tooling | yes (it is a `pg_dump` archive)               | no (it needs an external SQL channel)                                          |
+| Carries `auth` surface                           | no — excluded, placeholder-first applies      | no — same exclusion, and trigger suspension depends on it                      |
+
+**Do not use Path B to recover a production incident.** It is a strongly
+verified logical export whose own source calls it _"unsuitable as the sole
+recovery point for a production incident until the pg_dump path runs"_. It has
+no runbook here because it is not a recovery procedure; it is a CI
+verification instrument.
+
+Both paths were measured against different fixtures, so a number quoted from one
+is not a claim about the other: Path A's drill builds the full 23-migration chain
+(35 tables / 34 policies / 19 triggers), while Path B's drill builds exactly what
+production has applied (28 tables / 15 policies / 5 triggers — verified live).
+
+Full comparison and rationale: `deliverables/production-reconciliation-2026-12-12/22-restore-path-architecture.md`.
+
 ## 0. What this verifies
 
 - the encrypted artifact decrypts with `BACKUP_ENCRYPTION_KEY`;
