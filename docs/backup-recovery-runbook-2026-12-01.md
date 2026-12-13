@@ -43,16 +43,32 @@ been read back and verified.
 All commands run on the operator’s machine from the repo root.
 
 **Critical pre-restore step — the owner identity placeholder.** The backup
-excludes `auth.users` by owner decision, but **nine NOT NULL foreign keys**
-reference `auth.users(id)`: growth_activity.actor_id,
-growth_evidence.created_by, growth_tasks.created_by, growth_agent_runs.actor_id,
-growth_prospect_delete_audit.actor_id, growth_gmail_connection.connected_by,
-growth_gmail_connection.actor_id, hunter_discovery_limiter.actor_id,
-hunter_contacts.actor_id. Into an empty `auth.users`, the COPY phase of the
-dump restore fails for every one of those tables — the restore tool logs each
-mismatch and the row-count evidence then reports FAIL. (The local PG16 drill
-passes only because its fixture pre-seeds the same owner UUID — an accidental
-success that mirrors the correct procedure.)
+excludes `auth.users` by owner decision. The excluded `auth` surface is required
+by the archived schema in **two** phases, and the first one is easy to miss:
+
+1. **Structure phase (pre-data).** Column defaults and function bodies in the
+   dump call `auth.uid()`. Into a database with no `auth` schema, `pg_restore`
+   stops while creating tables with
+   `ERROR: could not execute query: ERROR: schema "auth" does not exist` — before
+   a single row is copied. So `auth.uid()` must exist _before_ the restore
+   starts, not after it fails. (Verified: `scripts/backup/test/pg-dump-restore-gate.sh`,
+   check 9b.)
+2. **Data phase (COPY).** **Nine NOT NULL foreign keys** reference
+   `auth.users(id)`: growth_activity.actor_id,
+   growth_evidence.created_by, growth_tasks.created_by, growth_agent_runs.actor_id,
+   growth_prospect_delete_audit.actor_id, growth_gmail_connection.connected_by,
+   growth_gmail_connection.actor_id, hunter_discovery_limiter.actor_id,
+   hunter_contacts.actor_id. Into an empty `auth.users`, the COPY phase of the
+   dump restore fails for every one of those tables — the restore tool logs each
+   mismatch and the row-count evidence then reports FAIL. (The local PG16 drill
+   passes only because its fixture pre-seeds the same owner UUID — an accidental
+   success that mirrors the correct procedure.)
+
+Because `restore.mjs` issues more than one `pg_restore` call, a failure part-way
+through can leave committed objects behind. On failure the tool now prints an
+`INCOMPLETE:` line stating that the target is not in a known-good state; treat
+that target as unusable and recreate it before retrying. Do not reuse a target
+from a failed restore.
 
 ```bash
 # 0) Artifact: download the verified .kern (+ .sha256) from the destination

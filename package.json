@@ -18,6 +18,7 @@
     "test:assistant": "tsx scripts/assistant-check.ts",
     "test:backup": "node scripts/backup/test/crypto.test.mjs && node scripts/backup/test/retention.test.mjs && node scripts/backup/test/manifest.test.mjs && node scripts/backup/test/storage.test.mjs && node scripts/backup/test/provenance.test.mjs && node scripts/backup/test/github-releases.test.mjs && node scripts/backup/test/restore-failures.test.mjs",
     "test:backup:full": "node scripts/backup/test/full-storage-pg.test.mjs",
+    "test:backup:gate": "bash scripts/backup/test/pg-dump-restore-gate.sh",
     "test:backup:logical": "node scripts/backup/logical-backup.mjs --self-test",
     "test:backup:pg": "bash scripts/backup/test/local-pg-integration.sh",
     "test:backup:scenarios": "node scripts/backup/test/logical-scenarios.test.mjs",

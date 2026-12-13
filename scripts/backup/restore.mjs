@@ -395,6 +395,15 @@ const invokedDirectly =
 if (invokedDirectly) {
   main().catch((err) => {
     console.error('[restore] FAILED:', err.message);
+    // A failed restore may still have committed objects. `--single-transaction` protects ONE
+    // pg_restore call, but this tool makes several (public schema, then migration history), so a
+    // later failure leaves everything the earlier call committed. Saying only "FAILED" invites an
+    // operator to retry into a half-populated database, so state the target's condition explicitly.
+    console.error(
+      '[restore] INCOMPLETE: the restore did not finish. The target database may contain ' +
+        'partially restored objects and is NOT in a known-good state. Verify it before reuse, ' +
+        'and drop or recreate the target database before retrying.',
+    );
     process.exit(1);
   });
 }

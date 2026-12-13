@@ -478,3 +478,32 @@ jobs:
           echo "PGBIN=$PGBIN"
           GROWTHOS_DB_DRILL=1 PGBIN="$PGBIN" npm run test:backup:pg
           PGBIN="$PGBIN" npm run test:backup:full
+
+      # GATE A — real pg_dump / pg_restore, fail-closed.
+      #
+      # This step is the one that proves the archive path works with the actual PostgreSQL client
+      # binaries. It is deliberately NOT wrapped in `|| true`, `continue-on-error`, or an `if:` that
+      # could skip it: `pg-dump-restore-gate.sh` exits 42 when a binary is missing and exits non-zero
+      # when any restore check fails, and both of those FAIL this job. A skipped gate would mean the
+      # backup path is unverified, so skipping is treated as failure.
+      - name: Gate A — pg_dump/pg_restore round-trip (fails if binaries are missing)
+        timeout-minutes: 20
+        run: |
+          PGBIN="$(dirname "$(ls -d /usr/lib/postgresql/*/bin/initdb | head -1)")"
+          echo "PGBIN=$PGBIN"
+          "$PGBIN/pg_dump" --version
+          "$PGBIN/pg_restore" --version
+          "$PGBIN/psql" --version
+          set +e
+          PGBIN="$PGBIN" bash scripts/backup/test/pg-dump-restore-gate.sh 2>&1 | tee gate-a.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -eq 42 ]; then
+            echo "::error::Gate A could not run: PostgreSQL client binaries are missing. The pg_dump/pg_restore path is UNVERIFIED."
+            exit 1
+          fi
+          if [ "$status" -ne 0 ]; then
+            echo "::error::Gate A failed (exit $status): a real restore check did not pass."
+            exit "$status"
+          fi
+          echo "Gate A passed: real pg_dump/pg_restore round-trip verified."
