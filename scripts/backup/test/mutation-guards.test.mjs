@@ -13,7 +13,15 @@
  * Run: npm run test:mutation-guards
  */
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, copyFileSync, cpSync, mkdtempSync, rmSync } from 'node:fs';
+import {
+  readFileSync,
+  writeFileSync,
+  copyFileSync,
+  cpSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+} from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -43,6 +51,22 @@ cpSync(repoRoot, root, {
   // node_modules via PATH/NODE_PATH below.
   filter: (src) => !/\/(node_modules|\.git|coverage|\.next)(\/|$)/.test(src),
 });
+/**
+ * Link the real `node_modules` into the sandbox.
+ *
+ * The filter above excludes node_modules from the copy, and `NODE_PATH` is set for the child
+ * processes -- but **ESM ignores NODE_PATH**. Without this link a sandboxed run cannot resolve
+ * `@electric-sql/pglite`, so the PGlite-backed scenarios fail with
+ * `Cannot find package '@electric-sql/pglite'` instead of exercising the mutated code. The
+ * sequence-ownership guard then reports "mutation not caught" when the mutation was never really
+ * run: the harness was testing its own broken environment. A symlink is enough and costs nothing.
+ */
+try {
+  symlinkSync(path.join(repoRoot, 'node_modules'), path.join(root, 'node_modules'), 'dir');
+} catch (err) {
+  console.error(`[mutation-guards] could not link node_modules into the sandbox: ${err.message}`);
+  process.exit(1);
+}
 process.on('exit', () => {
   try {
     rmSync(sandbox, { recursive: true, force: true });
