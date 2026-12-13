@@ -495,17 +495,46 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Compatible server AND client binaries. pg_dump/pg_restore come from the same package.
-      - name: Install PostgreSQL 16 server and client
+      # Compatible server AND client binaries. pg_dump/pg_restore ship alongside the server.
+      #
+      # This step must not depend on apt succeeding: on the first CI run it failed here (the run
+      # has no reachable logs from the review sandbox, so the exact cause is not asserted), which
+      # skipped the gate itself. GitHub's ubuntu images already carry PostgreSQL, so prefer an
+      # existing complete installation and only reach for apt if none is usable. Whatever happens,
+      # the job fails loudly rather than continuing without binaries.
+      - name: Locate or install PostgreSQL server and client binaries
         run: |
-          sudo apt-get update
-          sudo apt-get install -y postgresql-16 postgresql-client-16
-          PGBIN="$(dirname "$(ls -d /usr/lib/postgresql/16/bin/initdb)")"
+          set -u
+          NEED="postgres pg_dump pg_restore psql initdb pg_ctl createdb"
+          have_all() {
+            for b in $NEED; do [ -x "$1/$b" ] || return 1; done
+            return 0
+          }
+          echo "--- preinstalled PostgreSQL trees:"
+          ls -d /usr/lib/postgresql/*/bin 2>/dev/null || echo "(none)"
+          PGBIN=""
+          # Prefer the highest complete preinstalled tree.
+          for d in $(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -rV); do
+            if have_all "$d"; then PGBIN="$d"; echo "using preinstalled: $d"; break; fi
+          done
+          if [ -z "$PGBIN" ]; then
+            echo "no complete preinstalled tree; trying apt (non-fatal, retried)"
+            for attempt in 1 2 3; do
+              sudo apt-get update -y && \
+                sudo apt-get install -y postgresql-16 postgresql-client-16 && break
+              echo "apt attempt $attempt failed; retrying"
+              sleep 10
+            done
+            for d in $(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -rV); do
+              if have_all "$d"; then PGBIN="$d"; echo "using installed: $d"; break; fi
+            done
+          fi
+          if [ -z "$PGBIN" ]; then
+            echo "::error::No complete PostgreSQL installation found (need: $NEED). Gate A cannot run."
+            exit 1
+          fi
           echo "PGBIN=$PGBIN" >> "$GITHUB_ENV"
-          "$PGBIN/postgres" --version
-          "$PGBIN/pg_dump" --version
-          "$PGBIN/pg_restore" --version
-          "$PGBIN/psql" --version
+          for b in $NEED; do "$PGBIN/$b" --version 2>/dev/null || echo "  $b (no --version)"; done
       - name: Gate A — pg_dump/pg_restore round-trip
         run: |
           set +e
