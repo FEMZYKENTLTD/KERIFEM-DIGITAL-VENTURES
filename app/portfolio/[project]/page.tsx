@@ -40,22 +40,26 @@ export default async function CasePage({ params }: Props) {
           </ul>
         </section>
       </div>
-      <div className="kv-shot-grid">
-        {project.shots.map(([src, caption]) => (
-          <figure key={src}>
-            <a href={src} className="kv-project-image">
-              <Image
-                src={src}
-                alt={caption}
-                fill
-                sizes="(max-width: 760px) 90vw, 400px"
-                style={{ objectFit: 'contain' }}
-              />
-            </a>
-            <figcaption>{caption}</figcaption>
-          </figure>
-        ))}
-      </div>
+      {/* A project with no verified screenshot renders no image frame at all —
+          an empty grid would read as a missing image. */}
+      {project.shots.length > 0 && (
+        <div className="kv-shot-grid">
+          {project.shots.map(([src, caption]) => (
+            <figure key={src}>
+              <a href={src} className="kv-project-image">
+                <Image
+                  src={src}
+                  alt={caption}
+                  fill
+                  sizes="(max-width: 760px) 90vw, 400px"
+                  style={{ objectFit: 'contain' }}
+                />
+              </a>
+              <figcaption>{caption}</figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
       <div className="kv-links">
         <a href={project.repo}>Source repository</a>
         {'live' in study && <a href={study.live}>Visit the Fleet web edition</a>}

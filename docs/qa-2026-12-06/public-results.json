@@ -1,0 +1,540 @@
+{
+  "browser": "Chromium 138.0.7204.0",
+  "results": [
+    {
+      "name": "desktop /",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /about",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /services",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /contact",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /services/software",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /services/web",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /services/ai",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /services/automation",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /services/design",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /services/writing",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /services/training",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /portfolio/knowledge-land-cbt",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /portfolio/femzyk-fleet",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /portfolio/resumerank",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /portfolio/contact-book-pro",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop /portfolio",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "desktop gallery count",
+      "status": "PASS",
+      "detail": "found 43"
+    },
+    {
+      "name": "desktop all 43 graphics paths resolve",
+      "status": "PASS",
+      "detail": "43 distinct paths; 0 failed fetches"
+    },
+    {
+      "name": "desktop lightbox and body lock",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "desktop lightbox keyboard next",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "desktop lightbox escape and scroll restore",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "desktop backdrop close",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "desktop page exceptions",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "desktop console errors are blocked-external only",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "desktop no broken same-origin assets",
+      "status": "PASS",
+      "detail": "0 cancelled/mid-flight; broken: "
+    },
+    {
+      "name": "desktop single h1",
+      "status": "PASS",
+      "detail": "h1 count 1"
+    },
+    {
+      "name": "desktop images have alt",
+      "status": "PASS",
+      "detail": "0 missing"
+    },
+    {
+      "name": "desktop no empty link names",
+      "status": "PASS",
+      "detail": "0 empty"
+    },
+    {
+      "name": "desktop no heading level skips",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "desktop html lang + title",
+      "status": "PASS",
+      "detail": "en/36"
+    },
+    {
+      "name": "desktop keyboard focus moves to an interactive element",
+      "status": "PASS",
+      "detail": "A \"View source\""
+    },
+    {
+      "name": "desktop focused element shows a visible indicator",
+      "status": "PASS",
+      "detail": "solid 2px none"
+    },
+    {
+      "name": "tablet /",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /about",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /services",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /contact",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /services/software",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /services/web",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /services/ai",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /services/automation",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /services/design",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /services/writing",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /services/training",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /portfolio/knowledge-land-cbt",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /portfolio/femzyk-fleet",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /portfolio/resumerank",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /portfolio/contact-book-pro",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet /portfolio",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "tablet gallery count",
+      "status": "PASS",
+      "detail": "found 43"
+    },
+    {
+      "name": "tablet all 43 graphics paths resolve",
+      "status": "PASS",
+      "detail": "43 distinct paths; 0 failed fetches"
+    },
+    {
+      "name": "tablet lightbox and body lock",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "tablet lightbox keyboard next",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "tablet lightbox escape and scroll restore",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "tablet backdrop close",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "tablet page exceptions",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "tablet console errors are blocked-external only",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "tablet no broken same-origin assets",
+      "status": "PASS",
+      "detail": "0 cancelled/mid-flight; broken: "
+    },
+    {
+      "name": "tablet single h1",
+      "status": "PASS",
+      "detail": "h1 count 1"
+    },
+    {
+      "name": "tablet images have alt",
+      "status": "PASS",
+      "detail": "0 missing"
+    },
+    {
+      "name": "tablet no empty link names",
+      "status": "PASS",
+      "detail": "0 empty"
+    },
+    {
+      "name": "tablet no heading level skips",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "tablet html lang + title",
+      "status": "PASS",
+      "detail": "en/36"
+    },
+    {
+      "name": "tablet keyboard focus moves to an interactive element",
+      "status": "PASS",
+      "detail": "A \"View source\""
+    },
+    {
+      "name": "tablet focused element shows a visible indicator",
+      "status": "PASS",
+      "detail": "solid 2px none"
+    },
+    {
+      "name": "mobile /",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /about",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /services",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /contact",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /services/software",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /services/web",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /services/ai",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /services/automation",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /services/design",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /services/writing",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /services/training",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /portfolio/knowledge-land-cbt",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /portfolio/femzyk-fleet",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /portfolio/resumerank",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /portfolio/contact-book-pro",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile /portfolio",
+      "status": "PASS",
+      "detail": "HTTP 200; horizontal overflow 0px"
+    },
+    {
+      "name": "mobile gallery count",
+      "status": "PASS",
+      "detail": "found 43"
+    },
+    {
+      "name": "mobile all 43 graphics paths resolve",
+      "status": "PASS",
+      "detail": "43 distinct paths; 0 failed fetches"
+    },
+    {
+      "name": "mobile lightbox and body lock",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "mobile lightbox keyboard next",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "mobile lightbox escape and scroll restore",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "mobile backdrop close",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "mobile page exceptions",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "mobile console errors are blocked-external only",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "mobile no broken same-origin assets",
+      "status": "PASS",
+      "detail": "3 cancelled/mid-flight; broken: "
+    },
+    {
+      "name": "mobile single h1",
+      "status": "PASS",
+      "detail": "h1 count 1"
+    },
+    {
+      "name": "mobile images have alt",
+      "status": "PASS",
+      "detail": "0 missing"
+    },
+    {
+      "name": "mobile no empty link names",
+      "status": "PASS",
+      "detail": "0 empty"
+    },
+    {
+      "name": "mobile no heading level skips",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "mobile html lang + title",
+      "status": "PASS",
+      "detail": "en/36"
+    },
+    {
+      "name": "mobile keyboard focus moves to an interactive element",
+      "status": "PASS",
+      "detail": "A \"View source\""
+    },
+    {
+      "name": "mobile focused element shows a visible indicator",
+      "status": "PASS",
+      "detail": "solid 2px none"
+    },
+    {
+      "name": "desktop autoplay",
+      "status": "PASS",
+      "detail": "scrollLeft 1 → 15"
+    },
+    {
+      "name": "desktop hover pause",
+      "status": "PASS",
+      "detail": "scrollLeft 16 → 16"
+    },
+    {
+      "name": "desktop hover resume",
+      "status": "PASS",
+      "detail": "scrollLeft 16 → 24"
+    },
+    {
+      "name": "gallery has a pause control",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "pause control exposes its state",
+      "status": "PASS",
+      "detail": "aria-pressed=false"
+    },
+    {
+      "name": "pause control toggles to pressed",
+      "status": "PASS",
+      "detail": "aria-pressed=true"
+    },
+    {
+      "name": "paused by control stops movement",
+      "status": "PASS",
+      "detail": "scrollLeft 24 → 24"
+    },
+    {
+      "name": "still paused after leaving hover (control wins over hover)",
+      "status": "PASS",
+      "detail": "scrollLeft 24 → 24"
+    },
+    {
+      "name": "resume control restarts movement",
+      "status": "PASS",
+      "detail": "scrollLeft 24 → 31"
+    },
+    {
+      "name": "featured graphics appear before the project cards",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "gallery thumbnails do not load the full-size originals",
+      "status": "PASS",
+      "detail": ""
+    }
+  ]
+}

@@ -22,7 +22,12 @@ export default function HomePage() {
         </div>
         <ImmersiveScene />
         <div className="kv-wrap studio-hero-stage">
-          <div className="studio-hero-content">
+          {/* `no-reveal` opts the hero out of the scroll-reveal animation. The
+              reveal system holds elements at opacity:0 until JavaScript marks
+              them visible, which delayed the hero headline (the LCP element) to
+              3.7s in measurement. Above-the-fold content must paint immediately;
+              the reveal effect is kept for everything below it. */}
+          <div className="studio-hero-content" data-no-reveal>
             <p className="kv-label studio-hero-label">
               <span className="kv-dot" /> TECHNOLOGY & DIGITAL SOLUTIONS
             </p>

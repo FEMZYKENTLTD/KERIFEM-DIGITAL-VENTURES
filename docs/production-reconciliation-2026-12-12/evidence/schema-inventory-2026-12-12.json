@@ -1,0 +1,385 @@
+{
+  "summary": {
+    "migration_files": 22,
+    "loose_sql_files": 5,
+    "staged_sql_files": 1,
+    "distinct_objects": 152,
+    "by_status": {
+      "AMBIGUOUS_BOTH": 6,
+      "LOOSE_ONLY": 5,
+      "MIGRATION_ONLY": 127,
+      "STAGED_ONLY": 14
+    },
+    "reconstructable_from_migrations_alone": false
+  },
+  "objects_outside_migration_chain": [
+    {
+      "kind": "function",
+      "name": "enquiry_metrics",
+      "definedIn": ["supabase/enquiry-metrics.sql"],
+      "status": "LOOSE_ONLY"
+    },
+    {
+      "kind": "index",
+      "name": "enquiries_created_at_idx",
+      "definedIn": ["supabase/enquiries.sql"],
+      "status": "LOOSE_ONLY"
+    },
+    {
+      "kind": "index",
+      "name": "enquiries_deleted_at_idx",
+      "definedIn": ["supabase/enquiries.sql", "supabase/enquiry-workflow.sql"],
+      "status": "LOOSE_ONLY"
+    },
+    {
+      "kind": "index",
+      "name": "enquiries_workflow_status_idx",
+      "definedIn": ["supabase/enquiries.sql", "supabase/enquiry-workflow.sql"],
+      "status": "LOOSE_ONLY"
+    },
+    {
+      "kind": "table",
+      "name": "enquiries",
+      "definedIn": ["supabase/enquiries.sql"],
+      "status": "LOOSE_ONLY"
+    },
+    {
+      "kind": "function",
+      "name": "workspace_guard_task_identity",
+      "definedIn": ["supabase/staged/manager_access.sql"],
+      "status": "STAGED_ONLY"
+    },
+    {
+      "kind": "function",
+      "name": "workspace_is_staff",
+      "definedIn": ["supabase/staged/manager_access.sql"],
+      "status": "STAGED_ONLY"
+    },
+    {
+      "kind": "function",
+      "name": "workspace_role",
+      "definedIn": ["supabase/staged/manager_access.sql"],
+      "status": "STAGED_ONLY"
+    },
+    {
+      "kind": "function",
+      "name": "workspace_set_manager",
+      "definedIn": ["supabase/staged/manager_access.sql"],
+      "status": "STAGED_ONLY"
+    },
+    {
+      "kind": "policy",
+      "name": "growth_activity_staff",
+      "definedIn": ["supabase/staged/manager_access.sql"],
+      "status": "STAGED_ONLY"
+    },
+    {
+      "kind": "policy",
+      "name": "growth_prospects_staff_insert",
+      "definedIn": ["supabase/staged/manager_access.sql"],
+      "status": "STAGED_ONLY"
+    },
+    {
+      "kind": "policy",
+      "name": "growth_prospects_staff_select",
+      "definedIn": ["supabase/staged/manager_access.sql"],
+      "status": "STAGED_ONLY"
+    },
+    {
+      "kind": "policy",
+      "name": "growth_prospects_staff_update",
+      "definedIn": ["supabase/staged/manager_access.sql"],
+      "status": "STAGED_ONLY"
+    },
+    {
+      "kind": "policy",
+      "name": "growth_tasks_insert",
+      "definedIn": ["supabase/staged/manager_access.sql"],
+      "status": "STAGED_ONLY"
+    },
+    {
+      "kind": "policy",
+      "name": "growth_tasks_staff",
+      "definedIn": ["supabase/staged/manager_access.sql"],
+      "status": "STAGED_ONLY"
+    },
+    {
+      "kind": "policy",
+      "name": "growth_tasks_update",
+      "definedIn": ["supabase/staged/manager_access.sql"],
+      "status": "STAGED_ONLY"
+    },
+    {
+      "kind": "table",
+      "name": "workspace_manager_audit",
+      "definedIn": ["supabase/staged/manager_access.sql"],
+      "status": "STAGED_ONLY"
+    },
+    {
+      "kind": "table",
+      "name": "workspace_managers",
+      "definedIn": ["supabase/staged/manager_access.sql"],
+      "status": "STAGED_ONLY"
+    },
+    {
+      "kind": "trigger",
+      "name": "workspace_guard_task_identity",
+      "definedIn": ["supabase/staged/manager_access.sql"],
+      "status": "STAGED_ONLY"
+    }
+  ],
+  "ambiguous_objects": [
+    {
+      "kind": "function",
+      "name": "growth_begin_match",
+      "definedIn": [
+        "supabase/migrations/20261123010000_growthos_intelligence.sql",
+        "supabase/staged/manager_access.sql"
+      ],
+      "status": "AMBIGUOUS_BOTH"
+    },
+    {
+      "kind": "function",
+      "name": "growth_finish_match",
+      "definedIn": [
+        "supabase/migrations/20261123010000_growthos_intelligence.sql",
+        "supabase/staged/manager_access.sql"
+      ],
+      "status": "AMBIGUOUS_BOTH"
+    },
+    {
+      "kind": "function",
+      "name": "growth_import_prospects",
+      "definedIn": [
+        "supabase/migrations/20261123020000_growthos_csv_import.sql",
+        "supabase/staged/manager_access.sql"
+      ],
+      "status": "AMBIGUOUS_BOTH"
+    },
+    {
+      "kind": "policy",
+      "name": "growth_agent_runs_read",
+      "definedIn": [
+        "supabase/migrations/20261123010000_growthos_intelligence.sql",
+        "supabase/staged/manager_access.sql"
+      ],
+      "status": "AMBIGUOUS_BOTH"
+    },
+    {
+      "kind": "policy",
+      "name": "growth_evidence_insert",
+      "definedIn": [
+        "supabase/migrations/20261123010000_growthos_intelligence.sql",
+        "supabase/staged/manager_access.sql"
+      ],
+      "status": "AMBIGUOUS_BOTH"
+    },
+    {
+      "kind": "policy",
+      "name": "growth_evidence_read",
+      "definedIn": [
+        "supabase/migrations/20261123010000_growthos_intelligence.sql",
+        "supabase/staged/manager_access.sql"
+      ],
+      "status": "AMBIGUOUS_BOTH"
+    }
+  ],
+  "files": [
+    {
+      "file": "supabase/migrations/20261123000000_growthos_foundation.sql",
+      "category": "migration",
+      "sha256": "b369f3af9e706471ae77224434f20cdbd50b41be4ebb4adc83cd5def45b277bc",
+      "objects_created": 13,
+      "kinds": ["function", "index", "policy", "table", "trigger"]
+    },
+    {
+      "file": "supabase/migrations/20261123010000_growthos_intelligence.sql",
+      "category": "migration",
+      "sha256": "8d0934e0e99be7f0c772570c66ec2c5f5b279fad3a6f3a4de983759a3ac82f41",
+      "objects_created": 18,
+      "kinds": ["function", "index", "policy", "table", "trigger"]
+    },
+    {
+      "file": "supabase/migrations/20261123020000_growthos_csv_import.sql",
+      "category": "migration",
+      "sha256": "f53e3149b5b25a1a5526221329cbd22d073a8de40535e639b09d7ff7b2762411",
+      "objects_created": 1,
+      "kinds": ["function"]
+    },
+    {
+      "file": "supabase/migrations/20261123030000_growthos_function_privileges.sql",
+      "category": "migration",
+      "sha256": "4b2085423792c4a1bb0d50e83e81c4da70c37350a95818cafd37ea6b6b87fcb7",
+      "objects_created": 0,
+      "kinds": []
+    },
+    {
+      "file": "supabase/migrations/20261123040000_growthos_restrict_service_role.sql",
+      "category": "migration",
+      "sha256": "e19ccde8cede44253e228fb0ab81cd0e6b99eed56b3f6d54d29e413b4ed47a91",
+      "objects_created": 0,
+      "kinds": []
+    },
+    {
+      "file": "supabase/migrations/20261123050000_growthos_delete_prospect.sql",
+      "category": "migration",
+      "sha256": "2d9046f30c56042a63208ac2327493bc29bbdd554df68f308f39abbf68b29e84",
+      "objects_created": 3,
+      "kinds": ["function", "policy", "table"]
+    },
+    {
+      "file": "supabase/migrations/20261128090000_growthos_campaigns.sql",
+      "category": "migration",
+      "sha256": "6b875fabd7b6d697308800e8ec9de8532afc00656907f1afacc63c387ed40470",
+      "objects_created": 7,
+      "kinds": ["index", "policy", "table"]
+    },
+    {
+      "file": "supabase/migrations/20261128164319_growthos_gmail_connection.sql",
+      "category": "migration",
+      "sha256": "887d7aafd027caf39524cd2caf572e6c4718a255fd4b5c953c5b3f19723ff1af",
+      "objects_created": 5,
+      "kinds": ["function", "table"]
+    },
+    {
+      "file": "supabase/migrations/20261128182200_growthos_hunter_discovery_limiter.sql",
+      "category": "migration",
+      "sha256": "7d66758f49cef6f9195a9232035fa6f7c19e19b94e6523c5eded329253a25822",
+      "objects_created": 4,
+      "kinds": ["function", "index", "policy", "table"]
+    },
+    {
+      "file": "supabase/migrations/20261128184655_growthos_hunter_contacts.sql",
+      "category": "migration",
+      "sha256": "fd6b2d38c05acf3d7395239ea74057afad081bb0cf957663b17ea5200e95edeb",
+      "objects_created": 8,
+      "kinds": ["function", "index", "policy", "table"]
+    },
+    {
+      "file": "supabase/migrations/20261130000000_site_analytics.sql",
+      "category": "migration",
+      "sha256": "4af8699545c1c2b74d7876316683c1069b3de20ed98ef84250c9edfb3b51e8a9",
+      "objects_created": 9,
+      "kinds": ["function", "index", "table"]
+    },
+    {
+      "file": "supabase/migrations/20261130000001_growthos_lifecycle.sql",
+      "category": "migration",
+      "sha256": "d4da9b4a17d8c84e68f995996eacf4941b8045904e6d121f595b03b1bf751830",
+      "objects_created": 25,
+      "kinds": ["index", "table", "view"]
+    },
+    {
+      "file": "supabase/migrations/20261201000001_attribution_view_service_role.sql",
+      "category": "migration",
+      "sha256": "04b0a288db0473760f9a63e2c1b3063f648a24c15d789e2d6ec8a81113c9166f",
+      "objects_created": 0,
+      "kinds": []
+    },
+    {
+      "file": "supabase/migrations/20261201000002_task_assignment_notifications.sql",
+      "category": "migration",
+      "sha256": "4a9565b816dc9b8795090cf8527930680bac6d9531e20d08a6bce6d4361766cf",
+      "objects_created": 9,
+      "kinds": ["index", "policy", "table"]
+    },
+    {
+      "file": "supabase/migrations/20261201000003_document_management.sql",
+      "category": "migration",
+      "sha256": "51213cf1b69acfee3beaed9fdcd6dd70c611be2c3c0b76f5b10e33436e1fc3d3",
+      "objects_created": 7,
+      "kinds": ["index", "policy", "table"]
+    },
+    {
+      "file": "supabase/migrations/20261201000004_growthos_lifecycle_owner_policies.sql",
+      "category": "migration",
+      "sha256": "f4b0f60d063d7d18bafca7b81a1229356672a2503ae0f79220b727884c69adfc",
+      "objects_created": 0,
+      "kinds": []
+    },
+    {
+      "file": "supabase/migrations/20261201000005_backup_runs.sql",
+      "category": "migration",
+      "sha256": "d9c2950b58052b354264517bb84a3cdbd6ef9ffb053ab042ac648fbe74be3206",
+      "objects_created": 4,
+      "kinds": ["index", "policy", "table"]
+    },
+    {
+      "file": "supabase/migrations/20261201000006_document_event_identity.sql",
+      "category": "migration",
+      "sha256": "da5f573aef138a76a9a3b517623d43cee45f01454893e0ef203474ff5b21d4f6",
+      "objects_created": 5,
+      "kinds": ["function", "policy", "trigger"]
+    },
+    {
+      "file": "supabase/migrations/20261201000007_audit_event_integrity.sql",
+      "category": "migration",
+      "sha256": "aeaa1efae1935f56d475c6542a026290c748b7f8778f740ba4456c3b816354c3",
+      "objects_created": 15,
+      "kinds": ["function", "trigger"]
+    },
+    {
+      "file": "supabase/migrations/20261201000008_site_analytics_purge_hardening.sql",
+      "category": "migration",
+      "sha256": "b947e39a3d78a6cd485d5da4da52b130f4e52cd89c8cc1df4409e806a54ff44f",
+      "objects_created": 1,
+      "kinds": ["function"]
+    },
+    {
+      "file": "supabase/migrations/20261201000009_anon_privilege_hardening.sql",
+      "category": "migration",
+      "sha256": "ec081d386b1607580cb4459eaa9598eb4f7e5671aca9feb6ac338070896f791c",
+      "objects_created": 0,
+      "kinds": []
+    },
+    {
+      "file": "supabase/migrations/20261201000010_default_privilege_hardening.sql",
+      "category": "migration",
+      "sha256": "c1dfa97fc20e0c6b9f29b5f9af69d8a8dd6fad4fb44d6087f38917f33b2deed7",
+      "objects_created": 0,
+      "kinds": []
+    },
+    {
+      "file": "supabase/enquiries.sql",
+      "category": "loose (not a migration)",
+      "sha256": "84d82df3f1496c7ceaa3e25fd696c1f358b90bfb397c21c2c544439488bc6831",
+      "objects_created": 4,
+      "kinds": ["index", "table"]
+    },
+    {
+      "file": "supabase/enquiry-admin.sql",
+      "category": "loose (not a migration)",
+      "sha256": "e4bee02158a7ccc6a2e9ae75362eb0813ec2e0b13e8aa940096af1fdc021608f",
+      "objects_created": 0,
+      "kinds": []
+    },
+    {
+      "file": "supabase/enquiry-metrics.sql",
+      "category": "loose (not a migration)",
+      "sha256": "455d14e837bfbe64c55682079aa40a7d15eb57aa25e22dbb9942972594af9d5e",
+      "objects_created": 1,
+      "kinds": ["function"]
+    },
+    {
+      "file": "supabase/enquiry-notification-detail.sql",
+      "category": "loose (not a migration)",
+      "sha256": "28e94e8351a9686d16899608b005e99198127ddc6207db4865e29fdaba66afda",
+      "objects_created": 0,
+      "kinds": []
+    },
+    {
+      "file": "supabase/enquiry-workflow.sql",
+      "category": "loose (not a migration)",
+      "sha256": "ecb85bb1672b8fa8edf637d904136b38cda6f70b0ddbf9ac1ddac04872b5ee9d",
+      "objects_created": 2,
+      "kinds": ["index"]
+    },
+    {
+      "file": "supabase/staged/manager_access.sql",
+      "category": "staged (not applied by any script)",
+      "sha256": "1e34b4303c5000206001286c27f257bbcb54fb81fdf10b87e8fcb6a32ee2095c",
+      "objects_created": 20,
+      "kinds": ["function", "policy", "table", "trigger"]
+    }
+  ]
+}

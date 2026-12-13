@@ -13,12 +13,41 @@
  * from the hidden `$ACTION_ID_…` input in the rendered form.
  */
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createMockSupabase } from './mock-supabase.mjs';
 
-const MOCK_PORT = 4191;
-const APP_PORT = 4181;
-const APP = `http://127.0.0.1:${APP_PORT}`;
+/**
+ * Ports are allocated by the kernel, not chosen by us.
+ *
+ * This suite previously used the fixed pair 4181/4191. On a shared CI runner that is not
+ * isolation, it is a collision waiting to happen: two jobs on the same host both want 4181,
+ * one loses, `next start` exits immediately, and the suite reports "app did not start" --
+ * indistinguishable from a real failure. That is exactly what happened on 2026-12-06: a
+ * docs-only commit failed here and an identical re-run passed.
+ *
+ * Binding port 0 makes the OS pick an unused port atomically, so concurrent runs cannot
+ * collide by construction. The reservation is released and the port handed to the child,
+ * which leaves a microsecond TOCTOU window; `next start` failing with EADDRINUSE therefore
+ * triggers one fresh re-allocation.
+ */
+async function reservePort() {
+  const { createServer } = await import('node:net');
+  return new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.unref();
+    probe.on('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+}
+
+const MOCK_PORT = await reservePort();
+let APP_PORT = await reservePort();
+let APP = `http://127.0.0.1:${APP_PORT}`;
 const OWNER_SESSION = {
   access_token: 'e2e-test-token',
   refresh_token: 'e2e-refresh-token',
@@ -51,10 +80,26 @@ const ok = (condition, name, extra = '') => {
   }
 };
 
-const get = (path, options = {}) => fetch(`${APP}${path}`, { redirect: 'manual', ...options });
+/**
+ * Every request carries a timeout.
+ *
+ * `fetch` has no default timeout. If something is listening on the port but not answering
+ * -- a half-dead server, a port taken by an unrelated process, a hung connection -- the
+ * promise never settles and the suite hangs forever instead of failing. That is not
+ * hypothetical: it is why the EADDRINUSE retry could never fire. The startup poll connected
+ * to the port holder, the holder never replied, and `waitForApp` blocked on its first
+ * iteration, so the exit-aware early return was never reached.
+ *
+ * A bounded request turns an indefinite hang into a normal, diagnosable failure.
+ */
+const REQUEST_TIMEOUT_MS = 15000;
+const timedFetch = (url, options = {}) =>
+  fetch(url, { ...options, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+
+const get = (path, options = {}) => timedFetch(`${APP}${path}`, { redirect: 'manual', ...options });
 const getOwner = (path) => get(path, { headers: { cookie: OWNER_COOKIE } });
 const postJson = (path, body, headers = {}) =>
-  fetch(`${APP}${path}`, {
+  timedFetch(`${APP}${path}`, {
     method: 'POST',
     redirect: 'manual',
     headers: { 'content-type': 'application/json', ...headers },
@@ -102,7 +147,7 @@ async function postBoundForm(path, formHtml, fields = {}) {
   const body = new FormData();
   for (const [key, value] of hiddenFields(formHtml)) body.append(key, value);
   for (const [key, value] of Object.entries(fields)) body.append(key, String(value));
-  const response = await fetch(`${APP}${path}`, {
+  const response = await timedFetch(`${APP}${path}`, {
     method: 'POST',
     redirect: 'manual',
     headers: { cookie: OWNER_COOKIE },
@@ -113,9 +158,13 @@ async function postBoundForm(path, formHtml, fields = {}) {
   return { status: response.status, location, text: await response.text() };
 }
 
-async function waitForApp(timeoutMs = 60000) {
+async function waitForApp({ timeoutMs = 60000, exited = () => false } = {}) {
   const started = Date.now();
   while (Date.now() - started < timeoutMs) {
+    // If the server process has already exited, waiting the full timeout tells us
+    // nothing and turns a fast failure into a slow one. Report it as not-up and let
+    // the caller print the captured output.
+    if (exited()) return false;
     try {
       const res = await get('/');
       if (res.ok) return true;
@@ -127,36 +176,98 @@ async function waitForApp(timeoutMs = 60000) {
   return false;
 }
 
+// `next start` serves a compiled app; it does not compile one. On a fresh clone the
+// build directory is absent, `next start` exits immediately, and the failure surfaces 30
+// seconds later as "app did not start" -- which reads like a broken test rather than a
+// missing prerequisite. Fail fast with the actual instruction instead.
+if (!existsSync(path.join(process.cwd(), '.next'))) {
+  console.error(
+    'No production build found (.next is missing).\n' +
+      'This suite runs against a compiled app. Build it first:\n' +
+      '  npm run build && npm run test:e2e',
+  );
+  process.exit(1);
+}
+
 const mock = createMockSupabase();
-await mock.listen(MOCK_PORT);
-console.log(`mock supabase on 127.0.0.1:${MOCK_PORT} (disposable)\n`);
+const mockBound = await mock.listen(MOCK_PORT);
+console.log(`mock supabase on 127.0.0.1:${mockBound.port} (kernel-assigned)\n`);
 
-const app = spawn('npx', ['next', 'start', '-p', String(APP_PORT), '--hostname', '127.0.0.1'], {
-  cwd: process.cwd(),
-  detached: true,
-  env: {
-    ...process.env,
-    NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`,
-    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_mock_e2e',
-    NEXT_PUBLIC_SUPABASE_ANON_KEY: 'sb_publishable_mock_e2e',
-    SUPABASE_SECRET_KEY: 'sb_secret_mock_e2e',
-    SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`,
-    SUPABASE_SERVICE_ROLE_KEY: 'service_role_mock_e2e',
-    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_mock_e2e',
-    BREVO_API_KEY: '',
-    BREVO_SENDER_EMAIL: '',
-    NEXT_PUBLIC_SITE_URL: APP,
-    VERCEL_ENV: 'preview',
-  },
-  stdio: ['ignore', 'pipe', 'pipe'],
-});
-let appLog = '';
-app.stdout.on('data', (d) => (appLog += d));
-app.stderr.on('data', (d) => (appLog += d));
+/**
+ * Start the compiled app on a kernel-assigned port, retrying once if the port was taken
+ * between reservation and bind.
+ *
+ * The retry is not covering for a flaky assertion -- the assertions are deterministic. It
+ * covers the only genuinely racy step: we cannot hold a reservation across the exec of a
+ * child process, so the port is released and re-claimed. Losing that race is rare and
+ * always manifests as EADDRINUSE, which is unambiguous and cheap to retry. The previous
+ * code had fixed ports, no retry, and therefore no way to distinguish this from a broken
+ * build.
+ */
+async function startApp() {
+  APP_PORT = await reservePort();
+  APP = `http://127.0.0.1:${APP_PORT}`;
 
-const up = await waitForApp();
-if (!up) {
-  console.error(appLog);
+  const child = spawn('npx', ['next', 'start', '-p', String(APP_PORT), '--hostname', '127.0.0.1'], {
+    cwd: process.cwd(),
+    detached: true,
+    env: {
+      ...process.env,
+      NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`,
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_mock_e2e',
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'sb_publishable_mock_e2e',
+      SUPABASE_SECRET_KEY: 'sb_secret_mock_e2e',
+      SUPABASE_URL: `http://127.0.0.1:${MOCK_PORT}`,
+      SUPABASE_SERVICE_ROLE_KEY: 'service_role_mock_e2e',
+      SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_mock_e2e',
+      BREVO_API_KEY: '',
+      BREVO_SENDER_EMAIL: '',
+      NEXT_PUBLIC_SITE_URL: APP,
+      VERCEL_ENV: 'preview',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+
+  const state = { child, log: '', exited: false, exit: null };
+  child.stdout.on('data', (d) => (state.log += d));
+  child.stderr.on('data', (d) => (state.log += d));
+  child.on('exit', (code, signal) => {
+    state.exited = true;
+    state.exit = { code, signal };
+  });
+
+  const ready = await waitForApp({ exited: () => state.exited });
+  return { ...state, ready };
+}
+
+let app = await startApp();
+let appLog = app.log;
+
+if (!app.ready && /EADDRINUSE/.test(app.log)) {
+  console.warn(`port ${APP_PORT} was taken between reservation and bind; retrying on a new port`);
+  try {
+    if (app.child.pid) process.kill(-app.child.pid, 'SIGTERM');
+  } catch {
+    /* already gone */
+  }
+  app = await startApp();
+  appLog = app.log;
+}
+
+if (!app.ready) {
+  const tail = appLog.trim().split('\n').slice(-25).join('\n');
+  console.error(
+    `app did not start on ${APP}.\n` +
+      `child exit: ${app.exited ? JSON.stringify(app.exit) : 'still running (never became ready)'}\n` +
+      `mock supabase: 127.0.0.1:${MOCK_PORT}\n` +
+      (tail ? `--- last output ---\n${tail}` : '(no output captured)'),
+  );
+  try {
+    if (app.child.pid) process.kill(-app.child.pid, 'SIGTERM');
+  } catch {
+    /* already gone */
+  }
+  await mock.close();
   throw new Error('app did not start');
 }
 
@@ -329,6 +440,52 @@ try {
     `location=${addOpportunity.location} status=${addOpportunity.status}`,
   );
   ok(mock.tables.growth_opportunities.length === 1, 'opportunity stored');
+  const opportunityPage = await getOwner(`/admin/growth-os/prospects/${prospectId}`);
+  const opportunityHtml = await opportunityPage.text();
+  const opportunitySection = opportunityHtml.split('Deals in motion')[1] ?? '';
+  const opportunityStageForm = extractForm(opportunitySection, 'class="stage-form"');
+  ok(Boolean(opportunityStageForm), 'opportunity stage form extracted');
+  if (opportunityStageForm) {
+    const advanced = await postBoundForm(
+      `/admin/growth-os/prospects/${prospectId}`,
+      opportunityStageForm,
+      { stage: 'qualified' },
+    );
+    ok(
+      advanced.location.includes('notice=saved'),
+      'opportunity stage advanced to qualified',
+      `location=${advanced.location}`,
+    );
+  }
+
+  // Additional audited writes: communication, note, opportunity stage.
+  const commForm = extractForm(prospectHtml, 'name="summary"');
+  ok(Boolean(commForm), 'communication form extracted');
+  if (commForm) {
+    const addComm = await postBoundForm(`/admin/growth-os/prospects/${prospectId}`, commForm, {
+      direction: 'outbound',
+      channel: 'email',
+      summary: 'e2e call summary',
+      body: 'disposable',
+      occurred_at: '2026-12-01',
+    });
+    ok(
+      addComm.location.includes('notice=saved'),
+      'communication recorded',
+      `location=${addComm.location}`,
+    );
+  }
+  const notesSection = prospectHtml.split('Working notes')[1] ?? '';
+  const plainNoteForm = extractForm(notesSection, 'name="body"');
+  ok(Boolean(plainNoteForm), 'note form extracted');
+  if (plainNoteForm) {
+    const addNote = await postBoundForm(`/admin/growth-os/prospects/${prospectId}`, plainNoteForm, {
+      body: 'e2e note body',
+    });
+    ok(addNote.location.includes('notice=saved'), 'note recorded', `location=${addNote.location}`);
+  }
+  const stageForm = extractForm(prospectHtml, 'class="stage-form"');
+  ok(Boolean(stageForm), 'prospect stage form extracted');
 
   console.log('\n— 7. Pipeline shows the opportunity (weighted value) —');
   const pipeline = await getOwner('/admin/growth-os/pipeline');
@@ -427,6 +584,24 @@ try {
   ok(projectPage.status === 200, 'project page renders');
   ok(/Onboarding/i.test(projectHtml), 'onboarding checklist visible');
   const milestoneForm = extractForm(projectHtml, 'name="due_date"');
+  // Fail-closed audit gate: with the readiness RPC erroring, no business row
+  // may be written and the operator sees the unavailable notice.
+  mock.fault.lifecycleReady = true;
+  const blockedContact = await postBoundForm(
+    `/admin/growth-os/prospects/${prospectId}`,
+    contactForm,
+    { name: 'Blocked Contact', confidence: '50' },
+  );
+  ok(
+    blockedContact.location.includes('notice=audit-unavailable'),
+    'audit-unavailable refuses CRM mutation',
+    blockedContact.location,
+  );
+  ok(
+    !mock.tables.growth_contacts.some((row) => row.name === 'Blocked Contact'),
+    'refused CRM mutation wrote no row',
+  );
+  mock.fault.lifecycleReady = false;
   const addMilestone = await postBoundForm(
     `/admin/growth-os/projects/${projectId}`,
     milestoneForm,
@@ -472,6 +647,21 @@ try {
 
   console.log('\n— 11. Retention management —');
   const projectHtml2 = await (await getOwner(`/admin/growth-os/projects/${projectId}`)).text();
+  const statusSection = projectHtml2.split('Project status')[1] ?? projectHtml2;
+  const projectStatusForm = extractForm(statusSection, 'name="status"');
+  ok(Boolean(projectStatusForm), 'project status form extracted');
+  if (projectStatusForm) {
+    const advancedProject = await postBoundForm(
+      `/admin/growth-os/projects/${projectId}`,
+      projectStatusForm,
+      { status: 'active' },
+    );
+    ok(
+      advancedProject.location.includes('notice=saved'),
+      'project status advanced to active',
+      `location=${advancedProject.location}`,
+    );
+  }
   const retentionForm = extractForm(projectHtml2, 'name="review_on"');
   ok(Boolean(retentionForm), 'retention form extracted');
   const addRetention = await postBoundForm(
@@ -487,6 +677,30 @@ try {
     addRetention.location.includes('notice=saved'),
     'retention review recorded',
     `location=${addRetention.location} status=${addRetention.status}`,
+  );
+  const auditEvents = mock.tables.growth_activity.map((row) => row.event);
+  for (const expected of [
+    'crm_contact_added',
+    'crm_communication',
+    'crm_note_added',
+    'crm_opportunity_created',
+    'crm_opportunity_stage',
+    'crm_proposal_created',
+    'crm_proposal_status',
+    'crm_project_created',
+    'project_status',
+    'milestone_added',
+    'project_task_added',
+    'onboarding_started',
+    'retention_review',
+  ]) {
+    ok(auditEvents.includes(expected), `audit event derived: ${expected}`);
+  }
+  ok(
+    mock.tables.growth_activity.every(
+      (row) => row.actor_id === 'c4bc43b2-d5bd-448e-bac8-02f87df9dcc8',
+    ),
+    'every derived audit row carries the session actor',
   );
   ok(mock.tables.growth_retention_reviews.length === 1, 'retention review stored');
 
@@ -585,6 +799,20 @@ try {
     mock.tables.growth_task_assignments.some((row) => row.task_id === storedTask?.id),
     'assignment history recorded for the new task',
   );
+  const reassignPage = await getOwner('/admin/growth-os/tasks');
+  const reassignHtml = await reassignPage.text();
+  const reassignForm = extractForm(reassignHtml, 'aria-label="Assign to"');
+  ok(Boolean(reassignForm), 'reassign form extracted');
+  if (reassignForm) {
+    const reassigned = await postBoundForm('/admin/growth-os/tasks', reassignForm, {
+      assignee: 'partner',
+    });
+    ok(
+      (reassigned.location || '').includes('notice=updated'),
+      'task reassigned to partner',
+      reassigned.location,
+    );
+  }
   ok(
     mock.tables.growth_notifications.some(
       (row) => row.kind === 'task_assigned' && row.task_id === storedTask?.id,
@@ -634,7 +862,23 @@ try {
       }),
       'evidence-brief.pdf',
     );
-    const uploadResponse = await fetch(`${APP}/admin/growth-os/prospects/${prospectId}`, {
+    mock.fault.auditReady = true;
+    const refusedUpload = await timedFetch(`${APP}/admin/growth-os/prospects/${prospectId}`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { cookie: OWNER_COOKIE },
+      body: payload,
+    });
+    ok(
+      (refusedUpload.headers.get('location') ?? '').includes('docnotice=save-failed'),
+      'audit readiness failure refuses upload',
+    );
+    ok(
+      mock.storageObjects.size === 0 && mock.tables.growth_documents.length === 0,
+      'readiness failure creates no object or row',
+    );
+    mock.fault.auditReady = false;
+    const uploadResponse = await timedFetch(`${APP}/admin/growth-os/prospects/${prospectId}`, {
       method: 'POST',
       redirect: 'manual',
       headers: { cookie: OWNER_COOKIE },
@@ -669,6 +913,18 @@ try {
     const downloadForm = extractForm(docsAfterHtml, 'data-form="download"');
     ok(Boolean(downloadForm), 'download form rendered');
     if (downloadForm) {
+      mock.fault.accessAudit = true;
+      const refusedDownload = await postBoundForm(
+        `/admin/growth-os/prospects/${prospectId}`,
+        downloadForm,
+        {},
+      );
+      ok(
+        (refusedDownload.location || '').includes('docnotice=download-failed') &&
+          !(refusedDownload.location || '').includes('/storage/v1/object/sign/'),
+        'audit error does not release signed URL',
+      );
+      mock.fault.accessAudit = false;
       const download = await postBoundForm(
         `/admin/growth-os/prospects/${prospectId}`,
         downloadForm,
@@ -681,7 +937,10 @@ try {
       );
     }
     const events = mock.tables.growth_document_events.map((row) => row.event);
-    ok(events.includes('uploaded') && events.includes('downloaded'), 'audit events recorded');
+    ok(
+      events.includes('uploaded') && events.includes('download_authorized'),
+      'mock document audit events recorded',
+    );
     const deleteForm = extractForm(docsAfterHtml, 'data-form="delete"');
     ok(Boolean(deleteForm), 'delete form rendered');
     if (deleteForm) {
@@ -707,6 +966,16 @@ try {
       'soft-deleted document is no longer listed as a document (activity log keeps the audit trail)',
     );
   }
+  const finalEvents = mock.tables.growth_activity.map((row) => row.event);
+  for (const expected of ['document_uploaded', 'document_deleted', 'task_assigned']) {
+    ok(finalEvents.includes(expected), `audit event derived after lifecycle writes: ${expected}`);
+  }
+  ok(
+    mock.tables.growth_activity.every(
+      (row) => row.actor_id === 'c4bc43b2-d5bd-448e-bac8-02f87df9dcc8',
+    ),
+    'no audit row carries a caller-supplied actor',
+  );
 } catch (error) {
   failures += 1;
   console.error('\nE2E harness error:', error);
@@ -714,9 +983,9 @@ try {
 } finally {
   try {
     // next start spawns a child next-server; kill the whole process group.
-    if (app.pid) process.kill(-app.pid, 'SIGTERM');
+    if (app.child.pid) process.kill(-app.child.pid, 'SIGTERM');
   } catch {
-    app.kill('SIGTERM');
+    app.child.kill('SIGTERM');
   }
   await delay(800);
   await mock.close();

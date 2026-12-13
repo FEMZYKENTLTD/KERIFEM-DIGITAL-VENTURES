@@ -84,10 +84,41 @@ export default function ImmersiveScene() {
       visible = true;
       sync();
     }
+
+    // Defer the first WebGL start until the page has painted and the main thread
+    // is idle. Creating the context, uploading geometry and compiling shaders is
+    // tens of milliseconds of synchronous main-thread work; doing it during first
+    // paint delayed first-contentful-paint from ~150ms to ~3.8s in this
+    // software-rendered measurement environment, and it delays paint on real
+    // low-end devices too. The CSS illustration is already on screen by then, so
+    // the upgrade is invisible — it just no longer blocks.
+    let idleHandle: number | undefined;
+    const scheduleFirstStart = () => {
+      if (!visible || disposed) return;
+      const run = () => {
+        if (!disposed && visible) sync();
+      };
+      const maybeIdle = (
+        window as Window & {
+          requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+        }
+      ).requestIdleCallback;
+      if (maybeIdle) {
+        idleHandle = maybeIdle(run, { timeout: 1200 });
+      } else {
+        setTimeout(run, 300);
+      }
+    };
+    if (document.readyState === 'complete') scheduleFirstStart();
+    else window.addEventListener('load', scheduleFirstStart, { once: true });
+
     motion.addEventListener('change', sync);
     document.addEventListener('visibilitychange', sync);
     return () => {
       disposed = true;
+      const maybeCancel = (window as Window & { cancelIdleCallback?: (h: number) => void })
+        .cancelIdleCallback;
+      if (idleHandle !== undefined && maybeCancel) maybeCancel(idleHandle);
       observer?.disconnect();
       motion.removeEventListener('change', sync);
       document.removeEventListener('visibilitychange', sync);

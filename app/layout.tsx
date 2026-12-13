@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { DeferredFonts } from '@/components/DeferredFonts';
 import './globals.css';
 import { CorporateFooter, CorporateNav } from '@/components/Corporate';
 import { Suspense } from 'react';
@@ -25,12 +26,25 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" data-palette="luminous" suppressHydrationWarning>
       <head>
+        {/* Web fonts are a progressive enhancement, not a render dependency.
+            A blocking <link rel="stylesheet"> to fonts.googleapis.com delays
+            first paint on every route and makes LCP hostage to a third-party
+            origin (measured: 3.5s LCP on the homepage versus 1.0s on routes
+            that painted before the sheet resolved). The media="print" +
+            onLoad swap pattern paints immediately with the local fallback
+            stack — Georgia for display, system-ui for text — and upgrades to
+            Playfair Display / Poppins once they arrive. `display=swap` keeps
+            already-painted text visible. If the fonts never load, the page is
+            complete and on-brand; nothing breaks. */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Poppins:wght@400;500;600;700&display=swap"
-          rel="stylesheet"
-        />
+        <noscript>
+          <link
+            href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Poppins:wght@400;500;600;700&display=swap"
+            rel="stylesheet"
+          />
+        </noscript>
+        <DeferredFonts />
         <script
           dangerouslySetInnerHTML={{
             __html:

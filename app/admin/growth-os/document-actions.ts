@@ -10,7 +10,6 @@ import {
   MAX_DOCUMENT_BYTES,
   createSignedDocumentUrl,
   documentStorageConfigured,
-  fileExtension,
   removeDocumentObject,
   resolveDocumentType,
   sanitizeDocumentFileName,
@@ -24,6 +23,12 @@ const entityType = z.enum(['prospect', 'project']);
 const backTo = (type: 'prospect' | 'project', id: string) =>
   type === 'prospect' ? `/admin/growth-os/prospects/${id}` : `/admin/growth-os/projects/${id}`;
 
+// Refuse document mutations while the identity-safe audit migration is absent.
+async function auditReady(db: Awaited<ReturnType<typeof requireOwner>>) {
+  const { data, error } = await db.rpc('growth_document_audit_ready');
+  return !error && data === true;
+}
+
 export async function uploadDocument(formData: FormData) {
   const db = await requireOwner();
   const parsed = z.object({ entity_type: entityType, entity_id: uuid, category }).safeParse({
@@ -35,6 +40,7 @@ export async function uploadDocument(formData: FormData) {
   const { entity_type, entity_id } = parsed.data;
   const back = backTo(entity_type, entity_id);
 
+  if (!(await auditReady(db))) redirect(`${back}?docnotice=save-failed`);
   if (!documentStorageConfigured()) redirect(`${back}?docnotice=storage-missing`);
 
   const file = formData.get('file');
@@ -46,7 +52,6 @@ export async function uploadDocument(formData: FormData) {
   if (!contentType || !ALLOWED_DOCUMENT_TYPES.has(contentType))
     redirect(`${back}?docnotice=type-not-allowed`);
 
-  const extension = fileExtension(safeName);
   const storagePath = `${entity_type}/${entity_id}/${randomUUID()}-${safeName}`;
   const bytes = new Uint8Array(await file.arrayBuffer());
   const uploaded = await uploadDocumentObject(storagePath, bytes, contentType);
@@ -71,25 +76,11 @@ export async function uploadDocument(formData: FormData) {
     redirect(`${back}?docnotice=save-failed`);
   }
 
-  try {
-    if (inserted?.id) {
-      await db.from('growth_document_events').insert({
-        document_id: inserted.id,
-        event: 'uploaded',
-        detail: `${safeName}${extension ? ` (.${extension})` : ''}`,
-      });
-    }
-    if (entity_type === 'prospect') {
-      const userId = (await db.auth.getUser()).data.user?.id ?? null;
-      await db.from('growth_activity').insert({
-        prospect_id: entity_id,
-        actor_id: userId,
-        event: 'document_uploaded',
-        detail: `Document uploaded: ${safeName} (${parsed.data.category})`,
-      });
-    }
-  } catch {
-    // Audit/activity logging must never block the upload result.
+  // Migration 000006 records the document event in the same transaction as the row.
+  // A missing row is not a successful save; remove the uploaded object best-effort.
+  if (!inserted?.id) {
+    await removeDocumentObject(storagePath);
+    redirect(`${back}?docnotice=save-failed`);
   }
 
   revalidatePath(back);
@@ -115,15 +106,12 @@ export async function downloadDocument(formData: FormData) {
   const url = await createSignedDocumentUrl(document.storage_path, 120);
   if (!url) redirect(`${back}?docnotice=download-failed`);
 
-  try {
-    await db.from('growth_document_events').insert({
-      document_id: document.id,
-      event: 'downloaded',
-      detail: document.file_name,
-    });
-  } catch {
-    // Audit logging must never block the download.
-  }
+  // An event denotes authorization, not proof that the signed URL was used.
+  // Fail closed when the RPC or its audit write fails; never release the URL.
+  const { error: auditError } = await db.rpc('growth_authorize_document_access', {
+    p_document: document.id,
+  });
+  if (auditError) redirect(`${back}?docnotice=download-failed`);
 
   revalidatePath(back);
   redirect(url);
@@ -134,6 +122,7 @@ export async function deleteDocument(formData: FormData) {
   const id = uuid.safeParse(fields_value(formData, 'document_id'));
   if (!id.success) redirect('/admin/growth-os?notice=invalid');
 
+  if (!(await auditReady(db))) redirect('/admin/growth-os?docnotice=delete-failed');
   const userId = (await db.auth.getUser()).data.user?.id ?? null;
   const { data: document, error } = await db
     .from('growth_documents')
@@ -147,23 +136,7 @@ export async function deleteDocument(formData: FormData) {
     : '/admin/growth-os';
   if (error || !document) redirect(`${back}?docnotice=delete-failed`);
 
-  try {
-    await db.from('growth_document_events').insert({
-      document_id: document.id,
-      event: 'deleted',
-      detail: document.file_name,
-    });
-    if (document.entity_type === 'prospect') {
-      await db.from('growth_activity').insert({
-        prospect_id: document.entity_id,
-        actor_id: userId,
-        event: 'document_deleted',
-        detail: `Document removed: ${document.file_name}`,
-      });
-    }
-  } catch {
-    // Audit logging must never block the delete.
-  }
+  // The database trigger records the authenticated actor atomically with deletion.
 
   revalidatePath(back);
   redirect(`${back}?docnotice=deleted`);

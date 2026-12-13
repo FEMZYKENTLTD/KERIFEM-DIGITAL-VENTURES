@@ -80,7 +80,7 @@ export function parseOsmExtract(text: string): OsmImport {
       .object({
         type: z.enum(['node', 'way', 'relation']),
         id: z.number().int().positive().safe(),
-        tags: z.record(z.unknown()),
+        tags: z.record(z.string(), z.unknown()),
       })
       .safeParse(item);
     if (!entry.success) {

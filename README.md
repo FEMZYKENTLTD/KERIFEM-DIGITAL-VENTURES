@@ -109,7 +109,7 @@ flowchart LR
 | `lib/corporate.ts` | Service and project presentation data |
 | `lib/enquiry.ts` | Shared validation contract |
 | `lib/enquiry-store.ts` | Server-side database and notification calls |
-| `supabase/enquiries.sql` | Enquiry table, index, row-level security and grants |
+| `supabase/migrations/` | Schema migrations, including the baseline that defines the enquiry table |
 | `lib/site.ts` | Brand, approved contact details and canonical origin |
 | `public/` | Brand artwork, social card and portfolio assets |
 | `scripts/` | Local route and enquiry smoke checks |
@@ -143,7 +143,7 @@ npm run test:smoke -- --unconfigured
 
 | Environment variable | Scope | Setup |
 | --- | --- | --- |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Server only | Apply `supabase/enquiries.sql` in the intended project, then configure its URL and legacy service-role key. |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Server only | Apply the migrations in `supabase/migrations/` (the baseline `20261121000000_enquiries_baseline.sql` creates the enquiry table), then configure its URL and legacy service-role key. |
 | `SUPABASE_PUBLISHABLE_KEY` | Auth configuration | The Supabase publishable key (or legacy `anon` key), from the same project. This does not replace the private service-role key. |
 | `BREVO_API_KEY` | Server only | Brevo **transactional API key** (`xkeysib-…`) from SMTP & API → API keys. Do not use an SMTP key, a Supabase SMTP password, or a client key. Configure it for both Preview and Production. |
 | `BREVO_SENDER_EMAIL` | Server configuration | A sender address Brevo has verified for transactional email. Alerts go to the primary business inbox unless `ENQUIRY_TO_EMAIL` is set. Only the enquiry reference is sent. |
@@ -152,7 +152,7 @@ npm run test:smoke -- --unconfigured
 
 ### Set up a preview first
 
-1. For a **new** Supabase project, apply [`supabase/enquiries.sql`](supabase/enquiries.sql) once. Skip this step for an existing project where the migration has already been applied.
+1. For a **new** Supabase project, apply the migrations in [`supabase/migrations/`](supabase/migrations/) in filename order. The baseline `20261121000000_enquiries_baseline.sql` creates the enquiry table. Skip this step for an existing project where the migrations have already been applied.
 2. Add the variables above to your deployment's **Preview** environment and redeploy the branch. Use separate test credentials where possible. Never add a secret to Git, chat, public environment variables, or build logs.
 3. Provision the owner account using the instructions below. Open **Admin sign in** in the footer or go to `/admin/sign-in` over HTTPS.
 4. Submit a clearly labelled test quote. Verify the saved record in the private inbox, then check the actual business email inbox for the matching reference. **No Resend account or custom domain is required.**

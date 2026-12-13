@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { requireOwner } from '@/lib/admin-auth';
+import { lifecycleAuditReady } from '@/lib/growth-audit';
 import {
   TASK_ASSIGNEES,
   TASK_PRIORITIES,
@@ -28,32 +29,17 @@ const assignee = z.enum(TASK_ASSIGNEES);
 const priority = z.enum(TASK_PRIORITIES);
 const status = z.enum(TASK_STATUSES);
 
-const actorId = async (db: Awaited<ReturnType<typeof requireOwner>>) =>
-  (await db.auth.getUser()).data.user?.id ?? null;
-
-const logActivity = async (
-  db: Awaited<ReturnType<typeof requireOwner>>,
-  prospectId: string | null,
-  event: string,
-  detail: string,
-) => {
-  if (!prospectId) return;
-  try {
-    await db.from('growth_activity').insert({
-      prospect_id: prospectId,
-      actor_id: await actorId(db),
-      event,
-      detail: detail.slice(0, 2000),
-    });
-  } catch {
-    // Activity logging must never block the action.
-  }
+// Refuse task mutations until the owner-session audit triggers exist, so a
+// successful change can never go unrecorded.
+const ensureAudit = async (db: Awaited<ReturnType<typeof requireOwner>>, redirectTo: string) => {
+  if (!(await lifecycleAuditReady(db))) redirect(`${redirectTo}?notice=audit-unavailable`);
 };
 
 const today = () => new Date().toISOString().slice(0, 10);
 
 export async function createTask(fields: FormData) {
   const db = await requireOwner();
+  await ensureAudit(db, '/admin/growth-os/tasks');
   const parsed = z
     .object({
       prospect_id: uuid,
@@ -81,7 +67,7 @@ export async function createTask(fields: FormData) {
     .single();
   if (error || !data) redirect('/admin/growth-os/tasks?notice=failed');
 
-  const actor = await actorId(db);
+  const actor = (await db.auth.getUser()).data.user?.id ?? null;
   // Side effects are best-effort: the task exists even if the notification
   // migration has not been applied yet.
   try {
@@ -118,6 +104,7 @@ export async function createTask(fields: FormData) {
 
 export async function setTaskStatus(id: string, fields: FormData) {
   const db = await requireOwner();
+  await ensureAudit(db, '/admin/growth-os/tasks');
   const next = status.safeParse(fields.get('status'));
   if (!uuid.safeParse(id).success || !next.success)
     redirect('/admin/growth-os/tasks?notice=invalid');
@@ -152,6 +139,7 @@ export async function setTaskStatus(id: string, fields: FormData) {
 
 export async function assignTask(id: string, fields: FormData) {
   const db = await requireOwner();
+  await ensureAudit(db, '/admin/growth-os/tasks');
   const next = assignee.safeParse(fields.get('assignee'));
   if (!uuid.safeParse(id).success || !next.success)
     redirect('/admin/growth-os/tasks?notice=invalid');
@@ -164,7 +152,7 @@ export async function assignTask(id: string, fields: FormData) {
   if (error || !data) redirect('/admin/growth-os/tasks?notice=failed');
 
   try {
-    const actor = await actorId(db);
+    const actor = (await db.auth.getUser()).data.user?.id ?? null;
     await recordAssignment(db, {
       taskId: data.id,
       assignee: data.assignee,
@@ -177,12 +165,6 @@ export async function assignTask(id: string, fields: FormData) {
       link: '/admin/growth-os/tasks',
       taskId: data.id,
     });
-    await logActivity(
-      db,
-      data.prospect_id,
-      'task_assigned',
-      `Task "${data.title}" → ${assigneeLabel(data.assignee)}`,
-    );
   } catch {
     // Never fail the reassignment on a notification problem.
   }

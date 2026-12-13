@@ -96,7 +96,9 @@ export default async function TasksPage({
             ? 'Task saved.'
             : notice === 'invalid'
               ? 'Select a prospect and enter a valid title and date.'
-              : 'Task could not be saved. Check database setup.'}
+              : notice === 'audit-unavailable'
+                ? 'Task changes are disabled until the audit-integrity migration is applied. Nothing was saved.'
+                : 'Task could not be saved. Check database setup.'}
         </div>
       )}
       {(tasks.error || prospects.error) && (

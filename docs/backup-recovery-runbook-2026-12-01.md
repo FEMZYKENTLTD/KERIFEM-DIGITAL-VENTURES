@@ -10,6 +10,32 @@ approves.
 Supabase project** — never into production (`enhvqlqsuulfjyvmqxxv`). The restore
 tool refuses the production ref outright.
 
+## 0a. Which restore path this runbook covers — read this first
+
+This repository contains **two** capture-and-restore implementations. They do
+**not** carry the same guarantees, and this runbook covers only the first.
+
+|                                                  | Path A — **canonical** (this runbook)         | Path B — verification instrument                                               |
+| ------------------------------------------------ | --------------------------------------------- | ------------------------------------------------------------------------------ |
+| Commands                                         | `backup.mjs` → `.kern` → `restore.mjs`        | `logical-backup.mjs` / `dr-drill.mjs` → `replay.mjs`                           |
+| Mechanism                                        | `pg_dump` custom archive, encrypted, uploaded | catalog-driven JSON export, replayed as typed `INSERT`s                        |
+| Use it for                                       | **recovering a production incident**          | proving the schema and data are reconstructible where `pg_dump` is unavailable |
+| Artifact recoverable without this repo's tooling | yes (it is a `pg_dump` archive)               | no (it needs an external SQL channel)                                          |
+| Carries `auth` surface                           | no — excluded, placeholder-first applies      | no — same exclusion, and trigger suspension depends on it                      |
+
+**Do not use Path B to recover a production incident.** It is a strongly
+verified logical export whose own source calls it _"unsuitable as the sole
+recovery point for a production incident until the pg_dump path runs"_. It has
+no runbook here because it is not a recovery procedure; it is a CI
+verification instrument.
+
+Both paths were measured against different fixtures, so a number quoted from one
+is not a claim about the other: Path A's drill builds the full 23-migration chain
+(35 tables / 34 policies / 19 triggers), while Path B's drill builds exactly what
+production has applied (28 tables / 15 policies / 5 triggers — verified live).
+
+Full comparison and rationale: `deliverables/production-reconciliation-2026-12-12/22-restore-path-architecture.md`.
+
 ## 0. What this verifies
 
 - the encrypted artifact decrypts with `BACKUP_ENCRYPTION_KEY`;
@@ -43,16 +69,32 @@ been read back and verified.
 All commands run on the operator’s machine from the repo root.
 
 **Critical pre-restore step — the owner identity placeholder.** The backup
-excludes `auth.users` by owner decision, but **nine NOT NULL foreign keys**
-reference `auth.users(id)`: growth_activity.actor_id,
-growth_evidence.created_by, growth_tasks.created_by, growth_agent_runs.actor_id,
-growth_prospect_delete_audit.actor_id, growth_gmail_connection.connected_by,
-growth_gmail_connection.actor_id, hunter_discovery_limiter.actor_id,
-hunter_contacts.actor_id. Into an empty `auth.users`, the COPY phase of the
-dump restore fails for every one of those tables — the restore tool logs each
-mismatch and the row-count evidence then reports FAIL. (The local PG16 drill
-passes only because its fixture pre-seeds the same owner UUID — an accidental
-success that mirrors the correct procedure.)
+excludes `auth.users` by owner decision. The excluded `auth` surface is required
+by the archived schema in **two** phases, and the first one is easy to miss:
+
+1. **Structure phase (pre-data).** Column defaults and function bodies in the
+   dump call `auth.uid()`. Into a database with no `auth` schema, `pg_restore`
+   stops while creating tables with
+   `ERROR: could not execute query: ERROR: schema "auth" does not exist` — before
+   a single row is copied. So `auth.uid()` must exist _before_ the restore
+   starts, not after it fails. (Verified: `scripts/backup/test/pg-dump-restore-gate.sh`,
+   check 9b.)
+2. **Data phase (COPY).** **Nine NOT NULL foreign keys** reference
+   `auth.users(id)`: growth_activity.actor_id,
+   growth_evidence.created_by, growth_tasks.created_by, growth_agent_runs.actor_id,
+   growth_prospect_delete_audit.actor_id, growth_gmail_connection.connected_by,
+   growth_gmail_connection.actor_id, hunter_discovery_limiter.actor_id,
+   hunter_contacts.actor_id. Into an empty `auth.users`, the COPY phase of the
+   dump restore fails for every one of those tables — the restore tool logs each
+   mismatch and the row-count evidence then reports FAIL. (The local PG16 drill
+   passes only because its fixture pre-seeds the same owner UUID — an accidental
+   success that mirrors the correct procedure.)
+
+Because `restore.mjs` issues more than one `pg_restore` call, a failure part-way
+through can leave committed objects behind. On failure the tool now prints an
+`INCOMPLETE:` line stating that the target is not in a known-good state; treat
+that target as unusable and recreate it before retrying. Do not reuse a target
+from a failed restore.
 
 ```bash
 # 0) Artifact: download the verified .kern (+ .sha256) from the destination

@@ -14,7 +14,11 @@ permissions:
 jobs:
   quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # 45, not 25. A green run measured 20.6 minutes; the next one was cancelled at the
+    # 25-minute cap. The margin is needed because the mutation guards now really execute the
+    # PGlite scenarios (previously they died instantly on a missing package), so the suite does
+    # more real work than it did when 25 was chosen.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,6 +28,7 @@ jobs:
       - run: npm ci
       - run: npm run format:check
       - run: npm run lint
+      - run: npm run test:zod-resolver
       - run: npm run test:guide
       - run: npm run test:assistant
       - run: npm run test:dedupe
@@ -37,6 +42,575 @@ jobs:
       - run: npm run test:hunter-contacts-db
       # Backup & Recovery suites — failures block this check (owner decision 2026-12-01).
       - run: npm run test:backup
-      - run: npm run build
+      # The E2E harness's isolation guarantees, in seconds and without a build: no fixed
+      # ports, every request bounded, a collision retried, cleanup always runs. These were
+      # separate defects found by testing the port fix rather than assuming it worked.
+      - name: E2E isolation (no fixed ports, bounded requests, retry, cleanup)
+        run: npm run test:e2e-isolation
+      # The build must precede test:e2e: that suite spawns `next start`, which serves a
+      # compiled app and does not compile one. Running it first fails with "app did not
+      # start" -- the suite now detects the missing .next and says so explicitly, but the
+      # ordering is the real guarantee.
+      - name: Production build (required before the e2e suite)
+        run: npm run build
       - run: npm run typecheck
-      - run: npm run test:e2e
+      - name: End-to-end workflow (against the compiled app)
+        run: npm run test:e2e
+      - run: npm run test:admin-authorization
+      - run: npm run test:admin-permissions
+      # Fresh-install, resulting-security-state and re-runnability of the whole
+      # migration sequence, on an embedded PostgreSQL. No server needed.
+      - name: Migration sequence (fresh install + resulting security state)
+        run: npm run test:migrations
+      # Atomicity: a migration that fails part-way must not leave a half-migrated schema.
+      # Proves the property, not just the presence of BEGIN/COMMIT.
+      - name: Migration atomicity (no partial application on failure)
+        run: npm run test:migration-atomicity
+      # Per-migration re-run audit. Not re-runnable is accepted for forward-only
+      # migrations; this fails only on the dangerous class -- a migration that fails AND
+      # does not roll back, so a retry cannot recover.
+      - name: Migration re-run audit (no dangerous non-atomic migrations)
+        run: npm run test:rerun-audit
+      # There must be exactly ONE definition of `enquiries`, and it lives in the migration
+      # chain. This replaces the old parity test, which compared three hand-written copies
+      # instead of removing the duplication that let them drift.
+      - name: Base schema single source (one definition of enquiries)
+        run: npm run test:base-schema-single-source
+      # Reproduces the ACTUAL production state (28 tables, 15 anon-TRUNCATE) rather than the
+      # full repository set, then proves the pending migrations apply in order and remove the
+      # exposure. The existing production-shaped fixture shows 2 anon-TRUNCATE tables
+      # because it includes a migration production has never received.
+      - name: Production fidelity and migration ordering
+        run: npm run test:production-fidelity
+      # Inventories every schema object and flags ones the migration chain does not
+      # establish. A ratchet: it fails if the count of outside-chain objects rises.
+      - name: Schema source inventory (nothing outside the migration chain)
+        run: npm run test:schema-inventory
+      # Asserts the hardening migrations actually change grant state as documented, and
+      # that a NEW table is not born world-destructive. The default-privilege check is
+      # the one that prevents the next recurrence rather than the current one.
+      - name: Security remediation (grants, search_path, default privileges)
+        run: npm run test:security-remediation
+      # Forward-looking companion to the suite above. That one checks the hardening is in
+      # place today; this one fails if a FUTURE migration reintroduces an anon TRUNCATE/ALL
+      # grant or an unpinned SECURITY DEFINER. Mutation-tested: an injected violation is
+      # caught, so it does not pass vacuously.
+      - name: Privilege regression guard (no future migration reopens the exposure)
+        run: npm run test:privilege-regression
+      # The baseline migration was written by hand from captured ledger SQL. This applies it
+      # to an empty database and compares the CATALOG against recorded production truth,
+      # column name by column name. Mutation-tested against a renamed column and a reverted
+      # metrics body.
+      - name: Enquiries baseline fidelity (replay matches production truth)
+        run: npm run test:baseline-fidelity
+      # Four loose SQL files are kept as provenance. This fails if a new one appears that
+      # nobody classified, or if one starts declaring objects the chain does not establish.
+      - name: Loose SQL provenance (provenance never becomes authority)
+        run: npm run test:loose-sql-provenance
+      # §6 of the security matrix argues the anon grants are LATENT (RLS on, no anon policy,
+      # no CREATE on public). Any future migration can undo that silently. This rebuilds the
+      # schema and re-asserts the premises, with negative controls on a deliberately dirty DB.
+      - name: Threat model facts (latent/active severity claims still hold)
+        run: npm run test:threat-model-facts
+      # Reproduces the purge_site_analytics vulnerability, applies migration 08, and proves
+      # both that the hole closes and that the legitimate 13-month retention job still works.
+      # Also pins the honest scope: search_path=public is NOT a demonstrated hijack here,
+      # because pg_catalog wins for now() and the table reference is schema-qualified.
+      - name: Purge hardening (exploit closed, maintenance preserved)
+        run: npm run test:purge-hardening
+      # Closes the surviving mutation from 10-adversarial-review.md §3.1: the destructive-grant
+      # guard does not catch `grant select on public.new_table to anon`. This does, with 9
+      # negative controls including the schema-public vs grantee-PUBLIC confusion.
+      - name: Anon grant guard (no migration may grant to anon or PUBLIC)
+        run: npm run test:anon-grant-guard
+      # The logical export previously covered 1 of 28 tables and nobody could see it, because
+      # the verifier compared the restore against a manifest derived from the same export.
+      # This builds the manifest from pg_catalog instead, and mutation-tests six ways of
+      # losing data through the restore path.
+      - name: Logical export completeness (manifest from the catalog, not the bundle)
+        run: npm run test:logical-completeness
+      # End-to-end restore drill. Enabled now that the export is complete; it is the superset
+      # of the completeness suite and asserts row fidelity at production volume.
+      - name: Restore drill (structure + data round trip)
+        run: npm run test:dr-drill
+      # Compares each production ledger entry's stored SQL with the repository migration.
+      # Read-only: it reads an evidence file, never a database.
+      - name: Migration ledger SQL equivalence
+        run: npm run verify:ledger-sql
+      # Two prior documents establish the version/name mismatch; neither asked whether the
+      # repository files hold the SAME statements production recorded. This pins that answer:
+      # 11 of 12 shared migrations are statement-identical, so 9 version mismatches are
+      # bookkeeping. It also pins the one REAL divergence and forbids renumbering to hide it.
+      - name: Ledger content equivalence (no silent renumbering or history rewrite)
+        run: npm run test:ledger-integrity
+      # `public.enquiries` and its neighbours were originally created by
+      # `create extension ... with schema public`, which parks extension objects in `public`.
+      # This lints for extension creation without an explicit schema.
+      - name: Extension schema guard (nothing installed into public)
+        run: npm run verify:extension-schema
+
+      # Re-derives the 2026-12-12 package's numeric claims from a rebuilt database and fails
+      # if a document has drifted from what the code actually does.
+      - name: Verification package (documents still match reality)
+        run: npm run verify:package
+      # Proves migration 10 halves the default-privilege hole and cannot close it: the
+      # supabase_admin-owned anon grants survive, because postgres cannot SET ROLE to it.
+      - name: Default-privilege owners (the residual is real and quantified)
+        run: npm run test:default-privilege-owners
+      # Release preflight for the two security migrations: builds the PRE-FIX
+      # production-shaped database, proves it reproduces the live vulnerability,
+      # applies both migrations, then checks the resulting state and behaviour.
+      # A preflight that cannot show the problem cannot show the fix.
+      - name: Security migration preflight (before/after state)
+        run: npm run test:migration-preflight
+      # Ten GrowthOS workflows x four role contexts, asserting the permission
+      # decision rather than "some error was raised".
+      - name: Permission matrix (anon / authenticated / owner / service_role)
+        run: npm run test:permission-matrix
+      # The logical backup path and its restore verifier.
+      - name: Backup restore drill (logical export)
+        run: npm run test:backup:logical
+      # Damage, truncation, interruption, repeated restore, version mismatch and
+      # incomplete restore - each asserted to be *detected*, not just handled.
+      - name: Backup failure scenarios
+        run: npm run test:backup:scenarios
+      # A restore must be USABLE, not merely complete. Sequences, atomicity, trigger
+      # state and FK ordering are each asserted by performing an operation against the
+      # restored database. The previous board was green while three of these were live
+      # defects, which is why this is a separate, named gate.
+      - name: Restore usability
+        run: npm run test:restore-usability
+      # ...and prove the gate above is load bearing: revert each fix and require the
+      # usability suite to go red. A survivor fails this step.
+      - name: Mutation tests for the restore fixes
+        run: npm run test:mutation-b1-b4
+      # Closing the previously-red parity suite must not have hollowed it out.
+      - name: Mutation test for the fixture-parity check
+        run: npm run test:fixture-parity-mutation
+      # Fixture-vs-production parity against the redacted production baseline.
+      # Compares the shaped fixture to the recorded inventory so a change that
+      # quietly narrows the fixture (and therefore the preflight) is caught.
+      - name: Fixture parity with production baseline
+        run: npm run test:fixture-parity
+      # The inventory digest is the pre-release vs post-release comparison
+      # mechanism. This checks the baseline still hashes and its sections parse.
+      - name: Production inventory digest
+        run: npm run test:inventory-digest
+      # Configuration selection and fail-closed behaviour when Supabase env vars are
+      # absent. Ungated until now, which is how it broke: `server-only` was imported by
+      # five modules but never declared, so the script could not resolve it and nothing
+      # noticed.
+      - name: Supabase configuration (fail-closed selection)
+        run: npm run test:supabase-config
+      # Portfolio links must not advertise private repositories. Two did, and the
+      # 404s were only caught by the network crawl -- a sub-step whose exit code the
+      # aggregate gate reports rather than the step itself, so the failure looked
+      # like a browser problem. This is the fast, network-free half of the check.
+      - name: Portfolio source links
+        run: npm run test:portfolio-links
+      # Coverage: runs the self-contained suites under c8 and enforces floors. A
+      # measurement in a report is a snapshot; this fails the build when the number
+      # drops, so the floor is a guarantee rather than a claim. The 13 suites that need
+      # an external service are listed with reasons in scripts/coverage/suites.mjs.
+      - name: Coverage (floors enforced)
+        run: npm run test:coverage
+      - name: Coverage floors
+        run: npm run test:coverage:check
+      # Proves the gate above rejects forged or drifted summaries. Without this, a gate
+      # that silently stopped checking anything would still report success.
+      - name: Coverage gate adversarial checks
+        run: npm run test:coverage-gate
+      # Known CVEs in the dependency tree. `npm audit` is offline against the lockfile,
+      # so this needs no network credentials and cannot be flaky.
+      - name: Dependency vulnerability audit
+        run: npm audit --audit-level=high
+      # Every variable the code reads must be documented for a fresh clone.
+      - name: Environment variable documentation
+        run: npm run test:env-example
+      # Six incompatible D-numbering schemes accumulated because nothing checked them, and
+      # "approve D7" resolved to two different actions depending on which document was open.
+      # This fails if any document defines a decision register without either being the
+      # canonical one or carrying a supersession banner naming it.
+      - name: Authorization register consistency
+        run: npm run test:authorization-register
+      # PostgreSQL version compatibility predicate, tested independently of any live server.
+      - name: PostgreSQL compatibility predicate
+        run: npm run test:pg-compat
+      # Each mutation removes one guarantee and asserts the suite notices. A green
+      # suite proves the code passes; this proves the tests are load bearing.
+      # Database security regressions (audit actor identity, direct-write denial,
+      # RLS, purge/anon privileges) run against a disposable PostgreSQL cluster.
+      # No hosted database is contacted.
+      - name: Install disposable PostgreSQL server
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 || sudo apt-get install -y postgresql
+          ls /usr/lib/postgresql/*/bin/initdb
+      # Mutation guards need real PostgreSQL binaries: the DR-completeness guard spawns the
+      # drill, which needs a server. They previously ran BEFORE the server was installed, so
+      # that guard silently reported ok with detail "SKIPPED" and CI never exercised it.
+      # The step is also given PGBIN explicitly and fails if the binaries are genuinely absent.
+      - name: Mutation guards (the checks can fail)
+        run: |
+          PGBIN="$(dirname "$(ls -d /usr/lib/postgresql/*/bin/initdb | head -1)")"
+          echo "PGBIN=$PGBIN"
+          if [ ! -x "$PGBIN/initdb" ]; then
+            echo "::error::Mutation guards need PostgreSQL binaries; initdb not found. The DR-completeness guard cannot run."
+            exit 1
+          fi
+          PGBIN="$PGBIN" npm run test:mutation-guards
+      # Browser, accessibility and performance checks against the real
+      # production build. Run here so the gallery controls, image delivery and
+      # a11y assertions cannot silently rot between releases. scripts/browser/
+      # launch.cjs accepts either a bundled BROWSER_MODULES tree or this
+      # ordinary Playwright install.
+      # One step per engine: if an engine's system dependencies are missing on
+      # the runner, the failing step names that engine instead of hiding it in a
+      # combined command. Chromium is required; Firefox and WebKit are the
+      # cross-engine evidence.
+      - name: Install Playwright
+        run: npm i --no-save playwright@1.49.1
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Install Firefox
+        run: npx playwright install --with-deps firefox
+      # WebKit's host dependencies are the flakiest part of Playwright on
+      # GitHub's Ubuntu image; it fails to install here. It stays non-blocking so
+      # the engine gap is recorded rather than hidden, and Chromium+Firefox still
+      # gate the build.
+      - name: Install WebKit (non-blocking)
+        continue-on-error: true
+        run: npx playwright install --with-deps webkit
+      # Each measurement step is non-blocking so an earlier failure cannot skip
+      # the later evidence; a single gate step at the end fails the job.
+      - name: Browser, accessibility and performance suites
+        id: suite
+        continue-on-error: true
+        run: |
+          npm run start -- -p 3210 &
+          for i in $(seq 1 60); do
+            curl -sf -o /dev/null http://127.0.0.1:3210/ && break
+            sleep 2
+          done
+          curl -sf -o /dev/null http://127.0.0.1:3210/ || {
+            echo "production server never became ready on 3210" >&2
+            exit 1
+          }
+          set +e
+          status=0
+          # A failing engine emits an ::error annotation carrying the names and
+          # details of the checks that failed, so the failure is readable from
+          # the check run without downloading logs or artifacts.
+          report() {
+            node -e '
+              const fs = require("node:fs");
+              const file = process.argv[1];
+              if (!fs.existsSync(file)) {
+                console.log(`::error title=${process.argv[2]} suite produced no results::${file} missing`);
+                process.exit(0);
+              }
+              const d = JSON.parse(fs.readFileSync(file, "utf8"));
+              const bad = d.results.filter((r) => r.status !== "PASS");
+              for (const b of bad.slice(0, 10))
+                console.log(`::error title=${process.argv[2]} ${b.name}::${b.detail}`);
+              console.log(`${d.browser}: ${d.results.length} checks, ${bad.length} failed`);
+            ' "$1" "$2"
+          }
+          for engine in chromium firefox; do
+            if [ "$engine" = chromium ]; then
+              file=docs/qa-2026-12-06/public-results.json
+            else
+              file="docs/qa-2026-12-06/public-results-$engine.json"
+            fi
+            echo "::group::$engine browser + accessibility suite"
+            BROWSER_ENGINE="$engine" LOCAL_BASE_URL=http://127.0.0.1:3210 \
+              node scripts/browser/public-check.cjs
+            code=$?
+            echo "::endgroup::"
+            if [ "$code" -ne 0 ]; then
+              status=1
+              report "$file" "$engine"
+            fi
+          done
+          echo "::group::site-wide link, image and metadata audit"
+          LOCAL_BASE_URL=http://127.0.0.1:3210 node scripts/site/audit.cjs
+          code=$?
+          echo "::endgroup::"
+          if [ "$code" -ne 0 ]; then
+            status=1
+            node -e '
+              const fs = require("node:fs");
+              const f = "docs/qa-2026-12-06/site-audit.json";
+              if (!fs.existsSync(f)) {
+                console.log("::error title=site audit produced no results::site-audit.json missing");
+                process.exit(0);
+              }
+              const d = JSON.parse(fs.readFileSync(f, "utf8"));
+              for (const p of d.problems.slice(0, 10))
+                console.log(`::error title=site audit ${p.kind}::${p.url} — ${p.detail}`);
+            '
+          fi
+          echo "::group::performance (Chromium)"
+          LOCAL_BASE_URL=http://127.0.0.1:3210 node scripts/browser/perf-check.cjs
+          code=$?
+          echo "::endgroup::"
+          if [ "$code" -ne 0 ]; then
+            status=1
+            echo "::error title=performance harness failed::perf-check.cjs exited $code; metrics are not available for this run"
+          fi
+          pkill -f 'next-server' || true
+          exit $status
+      - name: Browser + accessibility suite (WebKit, non-blocking)
+        id: webkit
+        continue-on-error: true
+        run: |
+          npm run start -- -p 3211 &
+          for i in $(seq 1 60); do
+            curl -sf -o /dev/null http://127.0.0.1:3211/ && break
+            sleep 2
+          done
+          BROWSER_ENGINE=webkit LOCAL_BASE_URL=http://127.0.0.1:3211 \
+            node scripts/browser/public-check.cjs
+          code=$?
+          pkill -f 'next-server' || true
+          if [ "$code" -ne 0 ]; then
+            echo "::warning title=WebKit not verified::WebKit could not be installed or run on this runner; Safari behaviour remains NOT TESTED."
+          fi
+          exit $code
+      - name: axe-core accessibility scan (WCAG 2.2 AA)
+        id: axe
+        continue-on-error: true
+        run: |
+          npm run start -- -p 3212 &
+          for i in $(seq 1 60); do
+            curl -sf -o /dev/null http://127.0.0.1:3212/ && break
+            sleep 2
+          done
+          BROWSER_ENGINE=chromium LOCAL_BASE_URL=http://127.0.0.1:3212 \
+            node scripts/browser/a11y-check.cjs
+          code=$?
+          pkill -f 'next-server' || true
+          exit $code
+      - name: Fail the job if any browser or accessibility suite failed
+        if: always()
+        env:
+          SUITE: ${{ steps.suite.outcome }}
+          AXE: ${{ steps.axe.outcome }}
+        run: |
+          echo "browser/performance/site suite: $SUITE"
+          echo "axe-core scan: $AXE"
+          failed=0
+          # `continue-on-error` masks a failure as a green step, so the step's
+          # `outcome` is the only honest signal. Name the culprit in the
+          # annotation: a bare "gate failed" cannot be acted on without logs.
+          # "skipped" is not "passed" and must fail the job: browser and accessibility
+          # verification did not happen, and calling that green would be the exact
+          # dishonesty this gate exists to prevent. But it is a DIFFERENT failure from
+          # "ran and failed", and saying so matters: a skipped step is almost never the
+          # browser suite's fault, it means an earlier step failed and cascaded. The first
+          # version of this message blamed the harness for every outcome, which sent the
+          # reader to the wrong place.
+          if [ "$SUITE" != "success" ]; then
+            failed=1
+            if [ "$SUITE" = "skipped" ]; then
+              echo "::error title=browser/performance/site suite SKIPPED::The suite never ran. An earlier step in this job failed, and GitHub skips the rest. This is not a browser-engine result — fix the first failure above, then re-run to get a real verdict."
+            else
+              echo "::error title=browser/performance/site suite $SUITE::$SUITE — the browser engines, the site audit or the performance harness reported a problem. Check the annotations emitted by those steps."
+            fi
+          fi
+          if [ "$AXE" != "success" ]; then
+            failed=1
+            if [ "$AXE" = "skipped" ]; then
+              echo "::error title=axe-core scan SKIPPED::The scan never ran because an earlier step failed. Accessibility is UNVERIFIED for this run, not failed."
+            else
+              echo "::error title=axe-core scan $AXE::$AXE — see the accessibility annotations for the failing rule, page and selector."
+            fi
+          fi
+          exit $failed
+      - name: Write the QA summary
+        if: always()
+        run: |
+          {
+            echo '## Browser, accessibility and performance evidence'
+            echo
+            echo '| Output | Checks | Failures |'
+            echo '| --- | --- | --- |'
+            for f in docs/qa-2026-12-06/public-results*.json; do
+              [ -f "$f" ] || continue
+              node -e '
+                const d = require("./" + process.argv[1]);
+                const bad = d.results.filter((r) => r.status !== "PASS");
+                console.log(`| ${d.browser} | ${d.results.length} | ${bad.length} |`);
+                for (const b of bad) console.log(`| ↳ FAIL ${b.name} | ${b.detail} |`);
+                // Also surface the counts as annotations, which reviewers can
+                // read from the check run without opening the artifact.
+                console.log(
+                  `::notice title=${d.browser} browser suite::${d.results.length} checks, ${bad.length} failed`,
+                );
+              ' "$f"
+            done
+            for f in docs/qa-2026-12-06/a11y-results-*.json; do
+              [ -f "$f" ] || continue
+              node -e '
+                const d = require("./" + process.argv[1]);
+                const bad = d.results.filter((v) => d.blockingImpacts.includes(v.impact));
+                console.log(
+                  `| axe-core (${d.browser}) | ${d.routes.length} routes | ${bad.length} blocking |`,
+                );
+                for (const v of bad)
+                  console.log(`| ↳ ${v.impact} ${v.id} on ${v.route} | ${v.help} |`);
+                console.log(
+                  `::notice title=axe-core ${d.browser}::${d.results.length} violation(s), ${bad.length} blocking across ${d.routes.length} routes`,
+                );
+              ' "$f"
+            done
+            if [ -f docs/qa-2026-12-06/site-audit.json ]; then
+              node -e '
+                const d = require("./docs/qa-2026-12-06/site-audit.json");
+                console.log(
+                  `| Site audit (links/images/metadata) | ${d.pages.length} pages, ${d.imageCount} images | ${d.problems.length} problems |`,
+                );
+                for (const p of d.problems.slice(0, 10))
+                  console.log(`| ↳ ${p.kind} ${p.url} | ${p.detail} |`);
+                console.log(
+                  `::notice title=site audit::${d.pages.length} pages, ${d.problems.length} problems`,
+                );
+              '
+            fi
+            if [ -f docs/qa-2026-12-06/perf-summary.md ]; then
+              echo
+              cat docs/qa-2026-12-06/perf-summary.md
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload performance and browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-evidence
+          path: |
+            docs/qa-2026-12-06/perf-results.json
+            docs/qa-2026-12-06/perf-summary.md
+            docs/qa-2026-12-06/public-results.json
+            docs/qa-2026-12-06/public-results-firefox.json
+            docs/qa-2026-12-06/public-results-webkit.json
+            docs/qa-2026-12-06/a11y-results-*.json
+            docs/qa-2026-12-06/site-audit.json
+          if-no-files-found: warn
+      - name: Database security drill (disposable, synthetic data)
+        run: |
+          PGBIN="$(dirname "$(ls -d /usr/lib/postgresql/*/bin/initdb | head -1)")"
+          echo "PGBIN=$PGBIN"
+          GROWTHOS_DB_DRILL=1 PGBIN="$PGBIN" npm run test:backup:pg
+          PGBIN="$PGBIN" npm run test:backup:full
+
+  # GATE A — real pg_dump / pg_restore, in its own job.
+  #
+  # Deliberately a SEPARATE job with no `needs:` and no `if:`. As a step inside `quality` the first
+  # CI run placed it after ~74 other steps, so an unrelated earlier failure (a mutation-guard
+  # regex) skipped it and the run still reported on the job as a whole. A skipped gate means the
+  # archive path is unverified, so it must run and fail on its own merits.
+  gate-a:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PG_MAJOR: ${{ matrix.pg_major }}
+    # Run the archive round-trip against BOTH majors that matter: 16 (the version every
+    # previous gate result was measured on) and 17 (what production actually runs -- verified
+    # live: server_version 17.12). A gate that only ever proves 16.x cannot speak to the
+    # recovery of a 17.12 production database; in fact a 16.x pg_dump refuses a 17.12 server
+    # outright, which is precisely the failure this leg exists to catch.
+    strategy:
+      fail-fast: false
+      matrix:
+        pg_major: ['16', '17']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Compatible server AND client binaries. pg_dump/pg_restore ship alongside the server.
+      #
+      # This step must not depend on apt succeeding: on the first CI run it failed here (the run
+      # has no reachable logs from the review sandbox, so the exact cause is not asserted), which
+      # skipped the gate itself. GitHub's ubuntu images already carry PostgreSQL, so prefer an
+      # existing complete installation and only reach for apt if none is usable. Whatever happens,
+      # the job fails loudly rather than continuing without binaries.
+      - name: Locate or install PostgreSQL server and client binaries
+        run: |
+          set -u
+          NEED="postgres pg_dump pg_restore psql initdb pg_ctl createdb"
+          have_all() {
+            for b in $NEED; do [ -x "$1/$b" ] || return 1; done
+            return 0
+          }
+          echo "--- preinstalled PostgreSQL trees:"
+          ls -d /usr/lib/postgresql/*/bin 2>/dev/null || echo "(none)"
+          PGBIN=""
+          # Use ONLY the requested major. Never fall back to a different one: the runner image
+          # currently preinstalls 18, and falling back would mean a leg labelled "16" or "17"
+          # actually tested 18 — a green that proves nothing about the version it names. If the
+          # major is genuinely unavailable the step fails below, loudly.
+          for d in $(ls -d "/usr/lib/postgresql/$PG_MAJOR/bin" 2>/dev/null); do
+            if have_all "$d"; then PGBIN="$d"; echo "using preinstalled $PG_MAJOR: $d"; break; fi
+          done
+          if [ -z "$PGBIN" ]; then
+            echo "no complete tree for major $PG_MAJOR; trying apt"
+            # The runner image ships only one major (currently 18), so ANY other requested major
+            # must come from the PGDG repository -- including 16, which the plain Ubuntu archives
+            # do not carry. Without PGDG, a leg would find nothing and (before this fix) could
+            # still have fallen back to a different major and reported green for a version it
+            # never tested.
+            sudo apt-get update -y || true
+            sudo apt-get install -y postgresql-common || true
+            if [ -x /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh ]; then
+              sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y || true
+            fi
+            for attempt in 1 2 3; do
+              sudo apt-get update -y && \
+                sudo apt-get install -y "postgresql-$PG_MAJOR" "postgresql-client-$PG_MAJOR" && break
+              echo "apt attempt $attempt failed; retrying"
+              sleep 10
+            done
+            for d in $(ls -d "/usr/lib/postgresql/$PG_MAJOR/bin" 2>/dev/null); do
+              if have_all "$d"; then PGBIN="$d"; echo "using installed $PG_MAJOR: $d"; break; fi
+            done
+          fi
+          if [ -z "$PGBIN" ]; then
+            echo "::error::No complete PostgreSQL $PG_MAJOR installation found (need: $NEED). This leg cannot verify major $PG_MAJOR, so it fails rather than testing a different version."
+            exit 1
+          fi
+          echo "PGBIN=$PGBIN" >> "$GITHUB_ENV"
+          for b in $NEED; do "$PGBIN/$b" --version 2>/dev/null || echo "  $b (no --version)"; done
+      - name: Verify the gate runs on the intended major
+        run: |
+          set -euo pipefail
+          actual="$("$PGBIN/pg_dump" --version | grep -oE '[0-9]+' | head -1)"
+          echo "requested major=$PG_MAJOR actual major=$actual"
+          if [ "$actual" != "$PG_MAJOR" ]; then
+            echo "::error::Gate A leg requested PostgreSQL $PG_MAJOR but found $actual. A leg that silently tests the wrong major proves nothing."
+            exit 1
+          fi
+      - name: Gate A — pg_dump/pg_restore round-trip
+        run: |
+          set +e
+          PGBIN="$PGBIN" bash scripts/backup/test/pg-dump-restore-gate.sh 2>&1 | tee gate-a.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -eq 42 ]; then
+            echo "::error::Gate A could not run: PostgreSQL client binaries are missing. The pg_dump/pg_restore path is UNVERIFIED."
+            exit 1
+          fi
+          if [ "$status" -ne 0 ]; then
+            echo "::error::Gate A failed (exit $status): a real restore check did not pass."
+            exit "$status"
+          fi
+          echo "Gate A passed: real pg_dump/pg_restore round-trip verified."
+      - name: Upload Gate A evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-a-evidence-pg${{ matrix.pg_major }}
+          path: gate-a.log
+          retention-days: 30

@@ -1,3 +1,4 @@
+begin;
 -- GrowthOS: first-class campaign records connected to public service funnels and UTM attribution.
 -- Additive only. Owner-managed; the public site never reads this table.
 -- Attribution continues to work without this table: every enquiry payload already carries
@@ -44,3 +45,5 @@ grant select, insert, update, delete on public.growth_campaigns to authenticated
 
 -- Enquiries and GrowthOS share the same project, so application code can join
 -- growth_campaigns.utm_campaign to enquiries.payload->'attribution'->>'utm_campaign' for reporting.
+
+commit;

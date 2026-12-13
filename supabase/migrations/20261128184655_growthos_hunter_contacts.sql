@@ -1,3 +1,4 @@
+begin;
 -- Owner-only, user-initiated Hunter Domain Search. No email is sent.
 create table public.growth_hunter_contact_requests (
   id bigint generated always as identity primary key,
@@ -49,3 +50,5 @@ begin
 end; $$;
 revoke all on function public.growth_begin_hunter_contacts(uuid) from public, anon, authenticated, service_role;
 grant execute on function public.growth_begin_hunter_contacts(uuid) to authenticated;
+
+commit;
