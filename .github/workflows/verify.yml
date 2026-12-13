@@ -114,6 +114,11 @@ jobs:
       # because pg_catalog wins for now() and the table reference is schema-qualified.
       - name: Purge hardening (exploit closed, maintenance preserved)
         run: npm run test:purge-hardening
+      # Closes the surviving mutation from 10-adversarial-review.md §3.1: the destructive-grant
+      # guard does not catch `grant select on public.new_table to anon`. This does, with 9
+      # negative controls including the schema-public vs grantee-PUBLIC confusion.
+      - name: Anon grant guard (no migration may grant to anon or PUBLIC)
+        run: npm run test:anon-grant-guard
       # Compares each production ledger entry's stored SQL with the repository migration.
       # Read-only: it reads an evidence file, never a database.
       - name: Migration ledger SQL equivalence
