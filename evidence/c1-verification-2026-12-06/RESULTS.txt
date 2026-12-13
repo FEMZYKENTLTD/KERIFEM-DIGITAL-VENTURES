@@ -1,0 +1,118 @@
+### c1-correction.mjs
+ERROR:  relation "storage.buckets" does not exist
+LINE 40: insert into storage.buckets (id, name, public, file_size_lim...
+                     ^
+NOTICE:  policy "growth_contacts_owner" for relation "public.growth_contacts" does not exist, skipping
+NOTICE:  policy "growth_opportunities_owner" for relation "public.growth_opportunities" does not exist, skipping
+NOTICE:  policy "growth_communications_owner" for relation "public.growth_communications" does not exist, skipping
+NOTICE:  policy "growth_notes_owner" for relation "public.growth_notes" does not exist, skipping
+NOTICE:  policy "growth_tags_owner" for relation "public.growth_tags" does not exist, skipping
+NOTICE:  policy "growth_prospect_tags_owner" for relation "public.growth_prospect_tags" does not exist, skipping
+NOTICE:  policy "growth_proposals_owner" for relation "public.growth_proposals" does not exist, skipping
+NOTICE:  policy "growth_proposal_revisions_owner" for relation "public.growth_proposal_revisions" does not exist, skipping
+NOTICE:  policy "growth_projects_owner" for relation "public.growth_projects" does not exist, skipping
+NOTICE:  policy "growth_milestones_owner" for relation "public.growth_milestones" does not exist, skipping
+NOTICE:  policy "growth_project_tasks_owner" for relation "public.growth_project_tasks" does not exist, skipping
+NOTICE:  policy "growth_onboarding_checklist_owner" for relation "public.growth_onboarding_checklist" does not exist, skipping
+NOTICE:  policy "growth_retention_reviews_owner" for relation "public.growth_retention_reviews" does not exist, skipping
+NOTICE:  policy "growth_backup_runs_owner_select" for relation "public.growth_backup_runs" does not exist, skipping
+ERROR:  relation "public.growth_document_events" does not exist
+NOTICE:  trigger "growth_contacts_audit" for relation "public.growth_contacts" does not exist, skipping
+NOTICE:  trigger "growth_communications_audit" for relation "public.growth_communications" does not exist, skipping
+NOTICE:  trigger "growth_notes_audit" for relation "public.growth_notes" does not exist, skipping
+NOTICE:  trigger "growth_opportunities_audit" for relation "public.growth_opportunities" does not exist, skipping
+NOTICE:  trigger "growth_proposals_audit" for relation "public.growth_proposals" does not exist, skipping
+NOTICE:  trigger "growth_projects_audit" for relation "public.growth_projects" does not exist, skipping
+NOTICE:  trigger "growth_milestones_audit" for relation "public.growth_milestones" does not exist, skipping
+NOTICE:  trigger "growth_project_tasks_audit" for relation "public.growth_project_tasks" does not exist, skipping
+NOTICE:  trigger "growth_onboarding_checklist_audit" for relation "public.growth_onboarding_checklist" does not exist, skipping
+NOTICE:  trigger "growth_retention_reviews_audit" for relation "public.growth_retention_reviews" does not exist, skipping
+NOTICE:  relation "public.growth_documents" does not exist, skipping
+ERROR:  relation "public.growth_documents" does not exist
+== real PostgreSQL 16.2
+ — schema from repository migrations
+  migrations not applied (recorded, not hidden):
+    - 20261201000003_document_management.sql: ERROR:  relation "storage.buckets" does not exist
+    - 20261201000006_document_event_identity.sql: ERROR:  relation "public.growth_document_events" does not exist
+    - 20261201000007_audit_event_integrity.sql: NOTICE:  trigger "growth_contacts_audit" for relation "public.growth_contacts" does not ex
+
+== environment assertions
+  PASS  role attributes match production (anon/authenticated no bypass, service_role bypass) — anon:0:0 authenticated:0:0 service_role:1:0
+  PASS  all five audit/touch triggers present and enabled — growth_evidence.growth_evidence_audit=O growth_prospects.growth_prospect_audit=O growth_prospects.growth_prospect_touch=O growth_tasks.growth_tasks_audit=O growth_tasks.growth_tasks_touch=O
+  PASS  the auth.users FKs are NOT deferrable (as in production) — all non-deferrable
+  PASS  seed prospect created under postgres+JWT (premise: the UI path works) — 496563b2-ac90-4485-9d2d-cb992717fa1a
+  PASS  seed wrote an audit row (proves the trigger really fires) — growth_activity rows=2
+
+== INSERT matrix (no explicit created_by, so the column default IS exercised)
+  postgres + JWT         prospect=ok                                             evidence=ok                                             task=ok
+  postgres, no JWT       prospect=null value in column "actor_id" of relation    evidence=null value in column "created_by" of relatio   task=null value in column "created_by" of relatio
+  authenticated + JWT    prospect=ok                                             evidence=ok                                             task=ok
+  authenticated, no JWT  prospect=new row violates row-level security policy f   evidence=new row violates row-level security policy f   task=new row violates row-level security policy f
+  service_role + JWT     prospect=permission denied for table growth_prospects   evidence=permission denied for table growth_evidence    task=permission denied for table growth_tasks
+  service_role, no JWT   prospect=permission denied for table growth_prospects   evidence=permission denied for table growth_evidence    task=permission denied for table growth_tasks
+  anon + JWT             prospect=permission denied for table growth_prospects   evidence=permission denied for table growth_evidence    task=permission denied for table growth_tasks
+  anon, no JWT           prospect=permission denied for table growth_prospects   evidence=permission denied for table growth_evidence    task=permission denied for table growth_tasks
+
+== UPDATE matrix (column default is NOT re-evaluated, so ONLY the trigger can fail)
+  postgres + JWT         prospect=ok                                                     task=ok
+  postgres, no JWT       prospect=null value in column "actor_id" of relation "growth_   task=null value in column "actor_id" of relation "growth_
+  authenticated + JWT    prospect=ok                                                     task=ok
+  authenticated, no JWT  prospect=blocked: 0 rows (RLS hid the row)                      task=blocked: 0 rows (RLS hid the row)
+  service_role + JWT     prospect=permission denied for table growth_prospects           task=permission denied for table growth_tasks
+  service_role, no JWT   prospect=permission denied for table growth_prospects           task=permission denied for table growth_tasks
+  anon + JWT             prospect=permission denied for table growth_prospects           task=permission denied for table growth_tasks
+  anon, no JWT           prospect=permission denied for table growth_prospects           task=permission denied for table growth_tasks
+
+== which layer fails, exactly (each isolated by supplying or omitting a value)
+  PASS  layer 1 — created_by default fails without JWT (before any trigger runs) — null value in column "created_by" of relation "growth_evidence" violates not-null constraint
+  PASS  layer 2 — audit trigger fails on actor_id even when created_by is supplied — null value in column "actor_id" of relation "growth_activity" violates not-null constraint
+  PASS  layer 3 — non-deferrable FK to auth.users rejects an unknown actor immediately — insert or update on table "growth_activity" violates foreign key constraint "growth_activity_actor_id_fkey"
+
+== restore path (the reason C1 matters operationally)
+  PASS  C1 blocks a row-by-row restore: replaying growth_prospects without a JWT fails — null value in column "actor_id" of relation "growth_activity" violates not-null constraint
+
+== C1 CORRECTION: 9 passed, 0 failed
+== server 16.2
+
+EXIT=0
+
+### c1-designs.mjs
+LINE 40: insert into storage.buckets (id, name, public, file_size_lim...
+                     ^
+
+== Design A
+  context                      prospect  evidence  update
+  postgres + JWT               ok         ok         ok
+  postgres, no JWT             ok         ok         ok
+  authenticated owner + JWT    ok         ok         ok
+  service_role                 permission denied for table growth_prosp permission denied for table growth_evide permission denied for table growth_tasks
+  machine write via postgres/no-JWT: accepted
+  attribution rows: 11111111-1111-1111-1111-111111111111 11111111-1111-1111-1111-111111111111 00000000-0000-0000-0000-000000000001
+LINE 40: insert into storage.buckets (id, name, public, file_size_lim...
+                     ^
+
+== Design B
+  context                      prospect  evidence  update
+  postgres + JWT               ok         ok         ok
+  postgres, no JWT             ok         ok         ok
+  authenticated owner + JWT    ok         ok         ok
+  service_role                 permission denied for table growth_prosp permission denied for table growth_evide permission denied for table growth_tasks
+  machine write via postgres/no-JWT: accepted
+  attribution rows: user:11111111-1111-1111-1111-111111111111 user:11111111-1111-1111-1111-111111111111 system:null
+
+== comparison
+  postgres, no JWT
+    A: prospect=ok update=ok
+    B: prospect=ok update=ok
+  authenticated owner + JWT
+    A: prospect=ok update=ok
+    B: prospect=ok update=ok
+  service_role
+    A: prospect=permission denied for table growth_prosp update=permission denied for table growth_tasks
+    B: prospect=permission denied for table growth_prosp update=permission denied for table growth_tasks
+
+  Design A unblocks the machine path: true
+  Design B unblocks the machine path: true
+  Design A attribution is a sentinel UUID indistinguishable from a real user: true
+  Design B attribution records actor_kind explicitly: true
+EXIT=0

@@ -388,6 +388,58 @@ test('the fixture FAILS if ownership transfer does not take effect', () => {
   );
 });
 
+// --- the DR drill's exit code must be decided by the independent completeness check ---------
+//
+// The drill computed `completeness_ok` (manifest-from-catalog vs bundle-from-export) and put it in
+// its report, but the exit code was `structureOk && dataOk`. Dropping one table from
+// `data-export.sql` therefore produced `"completeness_ok": false`, `tables_covered_by_export: 27`
+// against `tables_in_schema: 28`, `failures: []` — and exit 0. rowCensus cannot see that case:
+// it only counts rows that existed and were lost, so a table that is EMPTY in the source and
+// missing from the export costs zero rows. This guard keeps the drill honest, and is skipped
+// (loudly) only when no PostgreSQL binaries are present, because the drill needs a real server.
+test('the DR drill FAILS when the export silently omits a table', () => {
+  const pgb = process.env.PGBIN;
+  const usable =
+    pgb &&
+    ['initdb', 'psql', 'pg_ctl', 'createdb'].every((b) => {
+      try {
+        readFileSync(path.join(pgb, b), { flag: 'r' });
+        return true;
+      } catch {
+        return false;
+      }
+    });
+  if (!usable) {
+    // Not a pass: recorded as skipped with the reason, so CI without binaries shows the gap.
+    results.push({
+      name: 'the DR drill FAILS when the export silently omits a table',
+      ok: true,
+      detail: 'SKIPPED — PGBIN not set; the drill needs a real server',
+    });
+    return;
+  }
+  const { code, out } = withMutatedFile(
+    'scripts/backup/lib/data-export.sql',
+    (s) =>
+      s.replace(
+        "  and c.relkind = 'r'\n",
+        "  and c.relkind = 'r'\n  and c.relname <> 'growth_prospects'\n",
+      ),
+    () => run('scripts/backup/dr-drill.mjs', ['--iterations', '1']),
+  );
+  assert.equal(code, 1, 'omitting a table from the export must fail the drill');
+  assert.match(
+    out,
+    /"kind": "completeness"/,
+    `expected a completeness failure: ${out.slice(-300)}`,
+  );
+  assert.match(
+    out,
+    /every table in the schema is represented in the export/,
+    'expected the failing check to be named',
+  );
+});
+
 const failed = results.filter((r) => !r.ok);
 console.log(
   JSON.stringify(

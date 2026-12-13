@@ -574,6 +574,9 @@ for (let i = 0; i < ITERATIONS; i += 1) {
   verifications.push({
     structure_ok: ok,
     data_ok: rowFidelity.ok,
+    // Held per iteration. rowFidelity is loop-scoped, so reading it after the loop is a
+    // ReferenceError (which is exactly how the first attempt at this fix failed).
+    completeness_ok: rowFidelity.completeness_ok === true,
     // The full check list, always — not only the failures. A check whose result is only
     // visible when it fails cannot be reviewed, and cannot be mutation-tested by inspection.
     checks: comparison.checks.map((c) => ({ name: c.name, ok: c.ok, detail: c.detail })),
@@ -595,8 +598,20 @@ await source.close?.();
 
 const structureOk = verifications.every((v) => v.structure_ok);
 const dataOk = verifications.every((v) => v.data_ok);
+
+// The INDEPENDENT completeness result (manifest-from-catalog vs bundle-from-export) must decide
+// the exit code, not merely decorate the report.
+//
+// It did not, and this was found by mutation: excluding one table from data-export.sql left the
+// drill printing `"completeness_ok": false` and `tables_covered_by_export: 27` against
+// `tables_in_schema: 28` — while still exiting 0 and reporting `failures: []`. rowCensus cannot
+// catch that case on its own, because it only counts rows that existed and were lost; a table
+// that is empty in the source but missing from the export costs zero rows and is invisible to it.
+// The independent manifest check is the only thing that sees it, so wiring it into the exit
+// condition is the difference between a drill that reports and a drill that fails.
+const completenessOk = verifications.every((v) => v.completeness_ok);
 const report = {
-  ok: structureOk && dataOk,
+  ok: structureOk && dataOk && completenessOk,
   provenance: 'VERIFIED IN ISOLATED TEST',
   measures: 'isolated logical capture + replay; NOT production RTO',
   structure_restored: structureOk,
@@ -616,7 +631,24 @@ const report = {
     replay: { p50: quantile(replayMs, 50), p95: quantile(replayMs, 95) },
     total: { p50: quantile(totalMs, 50), p95: quantile(totalMs, 95), max: Math.max(...totalMs) },
   },
-  failures: verifications.filter((v) => !v.structure_ok),
+  failures: [
+    ...verifications.filter((v) => !v.structure_ok).map((v) => ({ kind: 'structure', ...v })),
+    // Completeness is a first-class failure, so a green exit code can never be read as
+    // "the export was complete".
+    ...(completenessOk
+      ? []
+      : [
+          {
+            kind: 'completeness',
+            // Name the checks that failed, not an empty array: a failure whose message says
+            // nothing is a failure an operator has to reverse-engineer.
+            detail: lastRowFidelity?.completeness_failures ?? [],
+            tables_in_schema: lastRowFidelity?.tables_in_schema,
+            tables_covered_by_export: lastRowFidelity?.tables_covered_by_export,
+            tables_with_rows_but_not_exported: lastRowFidelity?.tables_with_rows_but_not_exported,
+          },
+        ]),
+  ],
   finding: dataOk
     ? null
     : 'The logical export captures rows for a subset of tables. Rows in tables outside ' +
@@ -633,4 +665,4 @@ const report = {
 };
 
 console.log(JSON.stringify(report, null, 2));
-process.exit(structureOk && dataOk ? 0 : 1);
+process.exit(structureOk && dataOk && completenessOk ? 0 : 1);
