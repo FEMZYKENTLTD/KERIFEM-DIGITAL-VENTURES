@@ -33,6 +33,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { productionBase } from '../db/production-fidelity.test.mjs';
 import { replayStructure, replayData } from './lib/replay.mjs';
+import { runDataExport } from './lib/export-runner.mjs';
+import { buildManifest, compareManifest } from './lib/data-manifest.mjs';
 import { compareRestore } from './lib/verify-restore.mjs';
 
 const here = import.meta.dirname;
@@ -176,16 +178,19 @@ let lastRowFidelity = null;
 
 for (let i = 0; i < ITERATIONS; i += 1) {
   // ---- CAPTURE ----
+  // The manifest is built from the SOURCE CATALOG, before the export, so the completeness
+  // check never derives its expectations from the artifact it is checking.
   const t0 = now();
   const structure = (await source.query(captureSql)).rows[0].dump;
-  const data = (await source.query(dataSql)).rows[0].data;
+  const manifest = await buildManifest(source);
+  const data = await runDataExport(source, dataSql);
   const t1 = now();
 
   // ---- REPLAY ----
   const target = await restoreTarget();
   const t2 = now();
   const applied = await replayStructure(target, structure, { log });
-  const inserted = await replayData(target, data, { log });
+  const inserted = await replayData(target, { tables: data.tables }, { log });
   const t3 = now();
 
   // ---- VERIFY ----
@@ -195,9 +200,12 @@ for (let i = 0; i < ITERATIONS; i += 1) {
   // Row-level fidelity, per table. This is separate from structure on purpose: a restore
   // that rebuilds every table and loses every row passes a structure comparison. It is also
   // where this drill found its most important result — see 09-backup-dr-evidence.md.
-  const restoredData = (await target.query(dataSql)).rows[0].data;
   const exportedTables = Object.keys(data?.tables ?? {});
   const rowFidelity = await rowCensus(source, target, exportedTables);
+  // Independent completeness: manifest (from the catalog) vs bundle (from the export).
+  const completeness = compareManifest(manifest, data);
+  rowFidelity.completeness_ok = completeness.ok;
+  rowFidelity.completeness_failures = completeness.checks.filter((c) => !c.ok).map((c) => c.name);
   // The replayer records what it could not apply instead of throwing, so an unasserted
   // `skipped` list is a hole: a restore could drop a table and still report green.
   comparison.checks.push({
@@ -216,7 +224,10 @@ for (let i = 0; i < ITERATIONS; i += 1) {
     data_ok: rowFidelity.ok,
     failed_checks: comparison.checks.filter((c) => !c.ok).map((c) => `${c.name}: ${c.detail}`),
   });
-  if (rowFidelity && !rowFidelity.ok) lastRowFidelity = rowFidelity;
+  // Report the LAST census regardless of outcome. The first version only kept it when it
+  // failed, so a passing drill printed `row_fidelity: null` — indistinguishable from "the
+  // census never ran". Evidence that only appears on failure cannot demonstrate success.
+  lastRowFidelity = rowFidelity;
 
   log(
     `run ${i + 1}/${ITERATIONS}: capture ${(t1 - t0).toFixed(0)}ms, ` +

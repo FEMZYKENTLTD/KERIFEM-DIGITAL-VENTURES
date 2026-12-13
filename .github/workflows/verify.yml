@@ -119,6 +119,16 @@ jobs:
       # negative controls including the schema-public vs grantee-PUBLIC confusion.
       - name: Anon grant guard (no migration may grant to anon or PUBLIC)
         run: npm run test:anon-grant-guard
+      # The logical export previously covered 1 of 28 tables and nobody could see it, because
+      # the verifier compared the restore against a manifest derived from the same export.
+      # This builds the manifest from pg_catalog instead, and mutation-tests six ways of
+      # losing data through the restore path.
+      - name: Logical export completeness (manifest from the catalog, not the bundle)
+        run: npm run test:logical-completeness
+      # End-to-end restore drill. Enabled now that the export is complete; it is the superset
+      # of the completeness suite and asserts row fidelity at production volume.
+      - name: Restore drill (structure + data round trip)
+        run: npm run test:dr-drill
       # Compares each production ledger entry's stored SQL with the repository migration.
       # Read-only: it reads an evidence file, never a database.
       - name: Migration ledger SQL equivalence

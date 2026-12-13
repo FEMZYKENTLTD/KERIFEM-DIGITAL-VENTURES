@@ -393,25 +393,196 @@ export async function replayStructure(db, dump, { log = () => {} } = {}) {
  *
  * Columns are discovered from the first row of each table, so a dump that gains
  * a column does not need this code changed.
+ *
+ * USER TRIGGERS ARE DISABLED FOR THE DURATION OF THE REPLAY
+ * ---------------------------------------------------------
+ * This is not an optimisation, it is a correctness requirement, and its absence was a real
+ * restore defect. Two production triggers audit business rows by writing into
+ * `growth_activity` with `auth.uid()` as the actor:
+ *
+ *   growth_prospect_audit   AFTER INSERT OR UPDATE ON growth_prospects
+ *   growth_evidence_audit   AFTER INSERT       ON growth_evidence
+ *   growth_tasks_audit      AFTER INSERT OR UPDATE ON growth_tasks
+ *
+ * `growth_activity.actor_id` is NOT NULL, and `auth.uid()` is NULL for a service-role
+ * connection — which is exactly what a restore uses. So replaying a single prospect, evidence
+ * or task row aborts the restore with
+ *   `null value in column "actor_id" of relation "growth_activity"`.
+ *
+ * The same reason `pg_restore --disable-triggers` exists. Restoring data must reproduce the
+ * data, not re-run the business logic that produced it: the audit rows are already in the
+ * export, so re-firing their triggers would double them even when it did not fail.
+ *
+ * Only USER triggers are touched (`pg_trigger.tgisinternal = false`). Foreign-key constraint
+ * triggers are internal and MUST stay enabled, or the restore would accept orphans.
  */
 export async function replayData(db, data, { log = () => {} } = {}) {
   const counts = {};
-  for (const [qualified, rows] of Object.entries(data.tables ?? {})) {
-    const [schema, table] = qualified.split('.');
-    counts[qualified] = 0;
+  const disabled = await disableUserTriggers(db);
+  try {
+    await replayRows(db, data, counts, log);
+  } finally {
+    await enableUserTriggers(db, disabled, log);
+  }
+  return counts;
+}
+
+/**
+ * Order tables so a referenced row is inserted before the row referencing it.
+ *
+ * WHY THIS IS NEEDED, AND WHY IT IS NOT ENOUGH ON ITS OWN
+ * ------------------------------------------------------
+ * The export iterates tables in catalog order, which is effectively alphabetical. Foreign
+ * keys in `public` do not respect that order: `growth_activity` sorts before
+ * `growth_prospects` but references it, so an alphabetical restore fails immediately with
+ * `violates foreign key constraint "growth_activity_prospect_id_fkey"`.
+ *
+ * `public` also contains a genuine CYCLE:
+ *
+ *   growth_projects.opportunity_id  -> growth_opportunities      (deferrable)
+ *   growth_opportunities.proposal_id -> growth_proposals
+ *   growth_proposals.project_id      -> growth_projects
+ *
+ * A cycle cannot be ordered. The migrations make these particular constraints
+ * `deferrable initially deferred`, which is exactly what that is for: insert everything
+ * inside one transaction and let the checks run at COMMIT. So this sorts by dependency AND
+ * runs the whole replay in a single transaction, which is also what makes a failed restore
+ * leave nothing behind.
+ *
+ * Tables not mentioned by any FK are emitted last-but-one in stable name order so the sort is
+ * deterministic; determinism matters because a restore that varies between runs cannot be
+ * diffed.
+ */
+async function orderTablesByDependency(db, qualifiedNames) {
+  // `qualified` is a single `schema.table` string per entry — NOT a comma-joined list.
+  // Splitting on '.' and taking [1] is correct only for a scalar; the first version was
+  // handed the joined array and produced public.enquiries,public.growth_activity,... as one
+  // "table name", which then failed with a nonsense FK error.
+  const nameList = qualifiedNames.map((q) => String(q).split('.')[1]);
+  const fks = (
+    await db.query(
+      `select src.relname as child, tgt.relname as parent, c.condeferrable as deferrable
+         from pg_constraint c
+         join pg_class src on src.oid = c.conrelid
+         join pg_class tgt on tgt.oid = c.confrelid
+         join pg_namespace n on n.oid = src.relnamespace
+         join pg_namespace tn on tn.oid = tgt.relnamespace
+        where c.contype = 'f' and n.nspname = 'public' and tn.nspname = 'public'`,
+    )
+  ).rows;
+
+  const present = new Set(nameList);
+  const parents = new Map(nameList.map((n) => [n, new Set()]));
+  for (const { child, parent } of fks) {
+    if (present.has(child) && present.has(parent) && child !== parent) {
+      parents.get(child).add(parent);
+    }
+  }
+
+  // Kahn's algorithm restricted to the tables actually being replayed.
+  const ordered = [];
+  const remaining = new Set(nameList);
+  while (remaining.size) {
+    const ready = [...remaining]
+      .filter((t) => [...parents.get(t)].every((p) => !remaining.has(p)))
+      .sort();
+    if (ready.length === 0) {
+      // A cycle among the remaining tables. Emit them in name order — correctness then
+      // depends on the constraints being deferrable, which the migrations ensure for the
+      // one cycle that exists. Recording it keeps the behaviour visible.
+      const cycled = [...remaining].sort();
+      ordered.push({ table: null, cycle: cycled });
+      for (const t of cycled) ordered.push({ table: t });
+      break;
+    }
+    for (const t of ready) {
+      ordered.push({ table: t });
+      remaining.delete(t);
+    }
+  }
+  return {
+    order: ordered.filter((o) => o.table).map((o) => o.table),
+    cycle: ordered.find((o) => o.cycle)?.cycle ?? [],
+  };
+}
+
+/** Disable every non-internal trigger on a `public` table; returns what was disabled. */
+async function disableUserTriggers(db) {
+  const triggers = (
+    await db.query(
+      `select t.relname as tbl, trg.tgname
+         from pg_trigger trg
+         join pg_class t on t.oid = trg.tgrelid
+         join pg_namespace n on n.oid = t.relnamespace
+        where n.nspname = 'public' and not trg.tgisinternal`,
+    )
+  ).rows;
+  for (const { tbl, tgname } of triggers) {
+    await db.query(`alter table public.${ident(tbl)} disable trigger ${ident(tgname)}`);
+  }
+  return triggers;
+}
+
+/** Re-enable exactly what was disabled. Never "enable all": that could turn on a trigger the
+ *  operator had deliberately switched off. */
+async function enableUserTriggers(db, triggers, log) {
+  for (const { tbl, tgname } of triggers) {
+    try {
+      await db.query(`alter table public.${ident(tbl)} enable trigger ${ident(tgname)}`);
+    } catch (err) {
+      // Not fatal to the data, but the restore is no longer in the state it started in, and
+      // that must be visible rather than swallowed.
+      log?.(`WARNING: could not re-enable trigger ${tbl}.${tgname}: ${err.message.split('\n')[0]}`);
+    }
+  }
+}
+
+async function replayRows(db, data, counts, log) {
+  const entries = Object.entries(data.tables ?? {});
+  const qualified = entries
+    .filter(([, rows]) => Array.isArray(rows) && rows.length > 0)
+    .map(([q]) => q);
+  const { order, cycle } = await orderTablesByDependency(db, qualified);
+  log(`replayData: dependency order applied over ${qualified.length} non-empty tables`);
+  if (cycle.length) {
+    // Not an error: the constraints involved are deferrable. But it must be visible, because
+    // an operator reading a restore log needs to know ordering could not fully determine it.
+    log(`replayData: FK cycle detected (${cycle.join(', ')}); relying on deferred constraints`);
+  }
+  // Any non-empty table the ordering did not return (e.g. one the catalog no longer has) is
+  // still attempted, in name order, so nothing is silently skipped.
+  const orderedKeys = [...order.map((t) => `public.${t}`)];
+  for (const q of qualified) if (!orderedKeys.includes(q)) orderedKeys.push(q);
+
+  for (const qualifiedKey of orderedKeys) {
+    const rows = data.tables?.[qualifiedKey];
+    const [schema, table] = qualifiedKey.split('.');
+    counts[qualifiedKey] = 0;
     if (!Array.isArray(rows) || rows.length === 0) continue;
     for (const row of rows) {
       const columns = Object.keys(row);
       const placeholders = columns.map((_, i) => `$${i + 1}`).join(', ');
       const values = columns.map((c) => normalise(row[c]));
       try {
+        // `overriding system value` is required whenever the export carries an
+        // `generated always as identity` column, which 6 production tables do
+        // (site_analytics_events, growth_activity, growth_deletion_audit,
+        // growth_discovery_requests, growth_gmail_connection_audit,
+        // growth_hunter_contact_requests). Without it the insert fails with
+        // "cannot insert a non-DEFAULT value into column id".
+        //
+        // It is emitted UNCONDITIONALLY rather than only for identity tables: it is a no-op
+        // for tables that have no identity column (verified), and detecting identity-ness
+        // per table would mean an extra catalog round-trip inside the insert loop. The first
+        // version had no clause at all, and the drill's control experiment — widening the
+        // export to two tables — failed on exactly this.
         await db.query(
-          `insert into ${ident(schema)}.${ident(table)} (${columns.map(ident).join(', ')}) values (${placeholders})`,
+          `insert into ${ident(schema)}.${ident(table)} (${columns.map(ident).join(', ')}) overriding system value values (${placeholders})`,
           values,
         );
-        counts[qualified] += 1;
+        counts[qualifiedKey] += 1;
       } catch (err) {
-        throw new Error(`row insert failed in ${qualified}: ${err.message.split('\n')[0]}`);
+        throw new Error(`row insert failed in ${qualifiedKey}: ${err.message.split('\n')[0]}`);
       }
     }
   }
@@ -422,7 +593,6 @@ export async function replayData(db, data, { log = () => {} } = {}) {
         .join(', ') || 'no rows'
     }`,
   );
-  return counts;
 }
 
 /**

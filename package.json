@@ -69,7 +69,8 @@
     "test:threat-model-facts": "node scripts/db/threat-model-facts.test.mjs",
     "test:dr-drill": "node scripts/backup/dr-drill.mjs --iterations 1",
     "test:purge-hardening": "node scripts/db/purge-hardening.test.mjs",
-    "test:anon-grant-guard": "node scripts/db/anon-grant-guard.test.mjs"
+    "test:anon-grant-guard": "node scripts/db/anon-grant-guard.test.mjs",
+    "test:logical-completeness": "node scripts/backup/test/logical-completeness.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "5.2.2",
