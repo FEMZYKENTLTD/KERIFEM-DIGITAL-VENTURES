@@ -102,9 +102,43 @@ const detectAnonPolicies = async (handle, tables) =>
     )
   ).rows;
 
+await test('the fixture actually contains the 15 tables the argument is about', async () => {
+  // Closes the vacuity hole flagged in 10-adversarial-review.md §3.3. "All 15 have RLS
+  // enabled" is vacuously true over an empty result set, so a fixture that stopped loading
+  // these tables would look like a pass. Assert the population first, then the property.
+  const present = (
+    await db.query(
+      `select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace
+        where n.nspname='public' and c.relkind='r' and c.relname = any($1) order by 1`,
+      [AFFECTED_TABLES],
+    )
+  ).rows.map((r) => r.relname);
+  const missing = AFFECTED_TABLES.filter((t) => !present.includes(t));
+  if (missing.length) {
+    throw new Error(
+      `the fixture is missing ${missing.length} of the 15 tables the severity argument is ` +
+        `about: ${missing.join(', ')}. Every check below would pass vacuously over them.`,
+    );
+  }
+  if (present.length !== 15) {
+    throw new Error(`expected exactly 15 tables in the population, found ${present.length}`);
+  }
+});
+
 await test('all 15 tables wearing anon=arwdDxtm have RLS enabled', async () => {
   const rows = await detectTablesWithoutRls(db);
   const names = rows.map((r) => r.relname);
+  // Guard the empty-set case explicitly: zero rows here would mean the detector found no
+  // table with anon=arwdDxtm at all, which is either a real remediation or a broken query.
+  if (rows.length === 0) {
+    throw new Error(
+      'no table carries anon=arwdDxtm. Either migration 09 has been applied to this ' +
+        'reconstructed schema, or detectTablesWithoutRls() is broken. Both need a human.',
+    );
+  }
+  if (rows.length !== 15) {
+    throw new Error(`expected 15 tables with anon=arwdDxtm, found ${rows.length}`);
+  }
   const unexpected = names.filter((n) => !AFFECTED_TABLES.includes(n));
   if (unexpected.length) {
     throw new Error(
