@@ -12,18 +12,46 @@
  * It also catches the specific failure that made the ambiguity dangerous: the same identifier
  * mapping to two different actions in two current documents.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
 const CANONICAL =
   'deliverables/production-reconciliation-2026-12-12/25-canonical-authorization-register.md';
 const BANNER = 'SUPERSEDED DECISION REGISTER';
+/** A banner only counts in the document header (first 15 lines); mentioning it later is not a banner. */
+const hasBanner = (text) => text.split('\n').slice(0, 15).join('\n').includes(BANNER);
+/**
+ * A document may instead declare in its header that it restates, and is subordinate to, the
+ * canonical register. That is the honest position for a report *about* the register, and it must
+ * not be forced into claiming to be "superseded" when it is current.
+ */
+const isSubordinate = (text) => {
+  const head = text.split('\n').slice(0, 15).join('\n');
+  return (
+    /subordinate|restates, and does not replace|does not replace/i.test(head) &&
+    /25-canonical/.test(head)
+  );
+};
 /** Documents whose D-numbers are criteria, not decisions. Must say so. */
 const CRITERIA_DOCS = [
   'docs/backup-acceptance-2026-12-01.md',
   'deliverables/23-forensic-quality-audit-2026-12-11.md',
 ];
 const CRITERIA_MARK = 'NOT A DECISION REGISTER';
+
+/**
+ * Reduce a D7 action cell to one of the known meanings. Anything unrecognised is kept verbatim
+ * so two unknown meanings still collide and fail -- an unclassified row must not silently pass.
+ */
+function classifyD7(action) {
+  const a = action.trim();
+  if (/ratify/.test(a) && /(canonical|restore paths)/.test(a)) return 'ratify-restore-paths';
+  if (/renumber/.test(a)) return 'renumber-migrations';
+  if (/re-?baseline/.test(a)) return 'rebaseline-project';
+  if (/migration repair/.test(a)) return 'migration-repair';
+  if (/merge/.test(a)) return 'merge';
+  return `unclassified:${a}`;
+}
 
 const failures = [];
 const checks = [];
@@ -37,10 +65,26 @@ const check = (name, fn) => {
   }
 };
 
-const tracked = execFileSync('git', ['ls-files', '*.md'], { encoding: 'utf8' })
+// Include UNTRACKED markdown as well as tracked. Auditing only `git ls-files` meant a new
+// document could define a competing register and escape every check until it was committed --
+// which is exactly what happened to this phase's own report while it was still untracked.
+const listed = execFileSync(
+  'git',
+  ['ls-files', '--cached', '--others', '--exclude-standard', '*.md'],
+  {
+    encoding: 'utf8',
+  },
+)
   .split('\n')
   .filter(Boolean)
   .filter((f) => !f.startsWith('node_modules/'));
+const tracked = [...new Set(listed)].filter((f) => {
+  try {
+    return statSync(f).isFile();
+  } catch {
+    return false; // deleted-but-indexed
+  }
+});
 
 const read = (f) => readFileSync(f, 'utf8');
 
@@ -62,7 +106,7 @@ check('every document that defines a register is canonical or banner-marked', ()
     const t = read(f);
     if (!definesRegister(t)) continue;
     if (CRITERIA_DOCS.includes(f)) continue;
-    if (!t.includes(BANNER)) offenders.push(f);
+    if (!hasBanner(t) && !isSubordinate(t)) offenders.push(f);
   }
   if (offenders.length) {
     throw new Error(
@@ -99,15 +143,18 @@ check('D7 has exactly one meaning across current (non-bannered) documents', () =
   const meanings = new Set();
   for (const f of tracked) {
     const t = read(f);
-    if (t.includes(BANNER)) continue;
+    if (hasBanner(t)) continue;
     for (const line of t.split('\n')) {
       if (!/^\|\s*\*{0,2}D7\*{0,2}\s*\|/.test(line)) continue;
       // Skip audit/criteria tables: their "action" column holds PASS/FIXED/PARTIAL verdicts.
       if (/\*\*(PASS|FAIL|FIXED|PARTIAL)/.test(line)) continue;
       // Take the action column (2nd cell) and normalise.
       const cells = line.split('|').map((c) => c.trim());
-      const action = (cells[2] || '').replace(/\*{2}/g, '').toLowerCase();
-      if (action) meanings.add(action);
+      // Compare MEANING, not prose. Paraphrase must pass; a genuinely different action must not.
+      // A test demanding byte-identical wording fails on every harmless reword and gets disabled,
+      // so classify into a small set of known actions instead of comparing raw strings.
+      const action = (cells[2] || '').replace(/\*{2}|`/g, '').toLowerCase();
+      if (action) meanings.add(classifyD7(action));
     }
   }
   if (meanings.size > 1) {
@@ -123,6 +170,8 @@ check('the orphaned D9 is not referenced as an authority anywhere', () => {
     if (f === CANONICAL) continue;
     if (CRITERIA_DOCS.includes(f)) continue; // D1-D10 there are audit criteria, not decisions
     const t = read(f);
+    // A document that defers to the canonical register may *discuss* the retired identifier.
+    if (hasBanner(t) || isSubordinate(t)) continue;
     for (const line of t.split('\n')) {
       // Allow the historical mentions inside banners or explicit "previously cited as" text.
       if (!/\bD9\b/.test(line)) continue;
@@ -132,7 +181,7 @@ check('the orphaned D9 is not referenced as an authority anywhere', () => {
         )
       )
         continue;
-      if (/^\|\s*\*{0,2}D9\*{0,2}\s*\|/.test(line) && t.includes(BANNER)) continue;
+      if (/^\|\s*\*{0,2}D9\*{0,2}\s*\|/.test(line) && hasBanner(t)) continue;
       offenders.push(`${f}: ${line.trim().slice(0, 90)}`);
     }
   }
