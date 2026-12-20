@@ -20,8 +20,8 @@ jobs:
     # more real work than it did when 25 was chosen.
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -484,7 +484,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload performance and browser evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: qa-evidence
           path: |
@@ -524,8 +524,8 @@ jobs:
       matrix:
         pg_major: ['16', '17']
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -609,7 +609,7 @@ jobs:
           echo "Gate A passed: real pg_dump/pg_restore round-trip verified."
       - name: Upload Gate A evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: gate-a-evidence-pg${{ matrix.pg_major }}
           path: gate-a.log
