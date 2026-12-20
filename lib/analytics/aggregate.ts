@@ -24,15 +24,7 @@ export type AnalyticsEventRow = {
   service: string | null;
 };
 export type PeriodId =
-  | 'today'
-  | 'yesterday'
-  | '7d'
-  | '30d'
-  | 'month'
-  | 'prev_month'
-  | 'year'
-  | 'prev_year'
-  | 'custom';
+  'today' | 'yesterday' | '7d' | '30d' | 'month' | 'prev_month' | 'year' | 'prev_year' | 'custom';
 
 export const PERIODS: Array<{ id: PeriodId; label: string }> = [
   { id: 'today', label: 'Today' },

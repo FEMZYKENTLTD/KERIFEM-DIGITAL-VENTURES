@@ -28,8 +28,8 @@ export default async function SettingsPage({
       name: 'Supabase (public URL + publishable key)',
       configured: Boolean(
         process.env.NEXT_PUBLIC_SUPABASE_URL &&
-          (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
-            process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
+        (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
       ),
       note: 'Browser-safe keys for the sign-in session only.',
     },
@@ -57,8 +57,8 @@ export default async function SettingsPage({
       name: 'Gmail OAuth (GrowthOS)',
       configured: Boolean(
         process.env.GROWTHOS_GOOGLE_CLIENT_ID &&
-          process.env.GROWTHOS_GOOGLE_CLIENT_SECRET &&
-          process.env.GROWTHOS_GMAIL_ENCRYPTION_KEY,
+        process.env.GROWTHOS_GOOGLE_CLIENT_SECRET &&
+        process.env.GROWTHOS_GMAIL_ENCRYPTION_KEY,
       ),
       note: 'Optional. Sending remains disabled regardless of this being set.',
     },
