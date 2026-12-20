@@ -15,13 +15,13 @@ tool refuses the production ref outright.
 This repository contains **two** capture-and-restore implementations. They do
 **not** carry the same guarantees, and this runbook covers only the first.
 
-|                                                  | Path A — **canonical** (this runbook)         | Path B — verification instrument                                               |
-| ------------------------------------------------ | --------------------------------------------- | ------------------------------------------------------------------------------ |
-| Commands                                         | `backup.mjs` → `.kern` → `restore.mjs`        | `logical-backup.mjs` / `dr-drill.mjs` → `replay.mjs`                           |
-| Mechanism                                        | `pg_dump` custom archive, encrypted, uploaded | catalog-driven JSON export, replayed as typed `INSERT`s                        |
-| Use it for                                       | **recovering a production incident**          | proving the schema and data are reconstructible where `pg_dump` is unavailable |
-| Artifact recoverable without this repo's tooling | yes (it is a `pg_dump` archive)               | no (it needs an external SQL channel)                                          |
-| Carries `auth` surface                           | no — excluded, placeholder-first applies      | no — same exclusion, and trigger suspension depends on it                      |
+|                                                  | Path A — **recommended, not D7-ratified** (this runbook) | Path B — verification instrument                                               |
+| ------------------------------------------------ | -------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Commands                                         | `backup.mjs` → `.kern` → `restore.mjs`                   | `logical-backup.mjs` / `dr-drill.mjs` → `replay.mjs`                           |
+| Mechanism                                        | `pg_dump` custom archive, encrypted, uploaded            | catalog-driven JSON export, replayed as typed `INSERT`s                        |
+| Use it for                                       | recommended recovery path, after separate authorization  | proving the schema and data are reconstructible where `pg_dump` is unavailable |
+| Artifact recoverable without this repo's tooling | yes (it is a `pg_dump` archive)                          | no (it needs an external SQL channel)                                          |
+| Carries `auth` surface                           | no — excluded, placeholder-first applies                 | no — same exclusion, and trigger suspension depends on it                      |
 
 **Do not use Path B to recover a production incident.** It is a strongly
 verified logical export whose own source calls it _"unsuitable as the sole

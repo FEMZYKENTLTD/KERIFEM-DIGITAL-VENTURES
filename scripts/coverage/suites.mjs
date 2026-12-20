@@ -92,7 +92,10 @@ export const excluded = [
   ['test:rerun-audit', 'per-migration re-run audit; dangerous class must be empty'],
   ['test:migration-preflight', 'covered indirectly by test:mutation-guards'],
   ['test:admin-authorization', 'exercised by test:e2e'],
-
+  [
+    'test:c1:applied-migration',
+    'disposable Supabase-shaped PostgreSQL 17 integration evidence; needs PGBIN, and child-process coverage is not merged',
+  ],
 ];
 
 const run = (script) =>

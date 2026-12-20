@@ -4,6 +4,30 @@ insert into auth.users(id,email,email_confirmed_at) values ('11111111-1111-4111-
 set local role authenticated;
 set local app.uid = 'c4bc43b2-d5bd-448e-bac8-02f87df9dcc8';
 do $$ begin if not public.growth_document_audit_ready() then raise exception 'audit readiness false'; end if; end $$;
+-- Both complementary document audit triggers are mandatory, and both must be
+-- enabled. Regressions here must disable the app feature gate before writes run.
+reset role;
+alter table public.growth_documents disable trigger growth_document_audit_change;
+set local role authenticated;
+set local app.uid = 'c4bc43b2-d5bd-448e-bac8-02f87df9dcc8';
+do $$ begin
+ if public.growth_document_audit_ready() then raise exception 'readiness true with document-event trigger disabled'; end if;
+end $$;
+reset role;
+alter table public.growth_documents enable trigger growth_document_audit_change;
+alter table public.growth_documents disable trigger growth_documents_activity_audit;
+set local role authenticated;
+set local app.uid = 'c4bc43b2-d5bd-448e-bac8-02f87df9dcc8';
+do $$ begin
+ if public.growth_document_audit_ready() then raise exception 'readiness true with lifecycle trigger disabled'; end if;
+end $$;
+reset role;
+alter table public.growth_documents enable trigger growth_documents_activity_audit;
+set local role authenticated;
+set local app.uid = 'c4bc43b2-d5bd-448e-bac8-02f87df9dcc8';
+do $$ begin
+ if not public.growth_document_audit_ready() then raise exception 'readiness false after triggers re-enabled'; end if;
+end $$;
 insert into public.growth_prospects(id,name) values ('aaaaaaaa-0000-4000-8000-000000000001','Synthetic prospect');
 insert into public.growth_projects(id,prospect_id,name) values ('aaaaaaaa-0000-4000-8000-000000000005','aaaaaaaa-0000-4000-8000-000000000001','Synthetic project');
 insert into public.growth_documents(id,entity_type,entity_id,file_name,content_type,size_bytes,storage_path) values

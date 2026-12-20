@@ -99,16 +99,27 @@ function build(tag) {
     'd',
     `create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
      create schema auth;
+     create schema storage;
      create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz);
+     create table storage.buckets (
+       id text primary key, name text, public boolean default false,
+       file_size_limit bigint, allowed_mime_types text[]
+     );
+     create table storage.objects (
+       id uuid primary key default gen_random_uuid(), bucket_id text, name text,
+       owner uuid, created_at timestamptz default now(), updated_at timestamptz
+     );
      grant usage on schema auth to anon, authenticated, service_role, postgres;
+     grant usage on schema storage to anon, authenticated, service_role, postgres;
      create function auth.uid() returns uuid language sql stable as $$
        select coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''),
                        (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'))::uuid
      $$;
      grant execute on function auth.uid() to anon, authenticated, service_role, postgres;`,
   );
+  // This comparison deliberately applies the repository schema only through D8, before the D1 fix.
   for (const f of readdirSync(path.join(ROOT, 'supabase/migrations'))
-    .filter((x) => x.endsWith('.sql'))
+    .filter((x) => x.endsWith('.sql') && x !== '20261206000000_growthos_c1_actor_kind.sql')
     .sort()) {
     let sql = readFileSync(path.join(ROOT, 'supabase/migrations', f), 'utf8').replace(
       /create extension[^;]*;/gi,
@@ -242,7 +253,7 @@ const DESIGN_B = `
   alter table public.growth_activity alter column actor_id drop not null;
   alter table public.growth_activity drop constraint growth_activity_actor_id_fkey;
   alter table public.growth_activity add constraint growth_activity_actor_id_fkey
-    foreign key (actor_id) references auth.users(id) on delete set null
+    foreign key (actor_id) references auth.users(id) on delete no action
     deferrable initially deferred;
   alter table public.growth_activity add constraint growth_activity_actor_shape
     check ((actor_kind = 'user') = (actor_id is not null));
@@ -351,6 +362,17 @@ function measure(label, ddl) {
         : `select string_agg(coalesce(actor_id::text,'null'), ' ' order by id) from public.growth_activity`;
     return psql('d', sql).trim();
   });
+  const fkSafe =
+    label !== 'Design B' ||
+    withPort(port, () =>
+      psql(
+        'd',
+        `select condeferrable::text||':'||condeferred::text||':'||confdeltype::text
+           from pg_catalog.pg_constraint
+          where conname='growth_activity_actor_id_fkey'
+            and conrelid='public.growth_activity'::regclass`,
+      ).trim(),
+    ) === 'true:true:a';
 
   console.log(`\n== ${label}`);
   console.log(`  ${'context'.padEnd(28)} prospect  evidence  update`);
@@ -363,7 +385,8 @@ function measure(label, ddl) {
     `  machine write via postgres/no-JWT: ${machine.ok ? 'accepted' : 'rejected: ' + machine.err.slice(0, 50)}`,
   );
   console.log(`  attribution rows: ${attribution.slice(0, 200)}`);
-  return { label, rows, attribution };
+  if (label === 'Design B') console.log(`  FK deferred NO ACTION (shape-safe): ${fkSafe}`);
+  return { label, rows, attribution, fkSafe };
 }
 
 const a = measure('Design A', DESIGN_A);
@@ -391,4 +414,5 @@ console.log(
 console.log(
   `  Design B attribution records actor_kind explicitly: ${b.attribution.includes('system') && b.attribution.includes('user')}`,
 );
-process.exit(aWorks && bWorks ? 0 : 1);
+console.log(`  Design B keeps human identity on delete (deferred NO ACTION FK): ${b.fkSafe}`);
+process.exit(aWorks && bWorks && b.fkSafe ? 0 : 1);

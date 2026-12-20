@@ -21,9 +21,10 @@ import {
   validateBundle,
   verifyArtifactDigest,
 } from '../lib/bundle-integrity.mjs';
-import { replayStructure, replayData } from '../lib/replay.mjs';
+import { replayStructure, replayData, replayRestore } from '../lib/replay.mjs';
 import { compareRestore } from '../lib/verify-restore.mjs';
 import { shapedScaffold } from '../lib/shaped-db.mjs';
+import { restoreDrill } from '../logical-backup.mjs';
 
 const here = path.dirname(new URL(import.meta.url).pathname);
 const captureSql = readFileSync(path.join(here, '..', 'lib', 'logical-dump.sql'), 'utf8');
@@ -125,6 +126,72 @@ await test('empty database restoration (nothing to restore is not a failure)', a
   const { comparison, applied } = await drill(empty, { bare: true });
   assert.ok(comparison.ok, `empty restore should verify: ${JSON.stringify(comparison.checks)}`);
   assert.equal(applied.skipped.length, 0);
+});
+
+await test('an external foreign-key dependency fails closed and rolls back', async () => {
+  const sourceDb = await emptyDatabase();
+  await sourceDb.exec(`
+    create schema external_data;
+    create table external_data.parents (id uuid primary key);
+    create table public.external_children (
+      id uuid primary key,
+      parent_id uuid not null references external_data.parents(id)
+    );
+    insert into external_data.parents values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+    insert into public.external_children values
+      ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+  `);
+  const structure = await capture(sourceDb);
+  const data = (
+    await sourceDb.query(`select json_build_object('tables', json_build_object(
+      'public.external_children', (select coalesce(json_agg(to_jsonb(x)), '[]'::json)
+                                    from public.external_children x))) as data`)
+  ).rows[0].data;
+  const target = await emptyDatabase();
+
+  await assert.rejects(
+    () => replayRestore(target, { structure, data, log: () => {} }),
+    (err) =>
+      err.code === 'STRUCTURE_RESTORE_INCOMPLETE' &&
+      /external_parent|external_data/i.test(err.message),
+  );
+  const table = (await target.query("select to_regclass('public.external_children') as name"))
+    .rows[0].name;
+  assert.equal(table, null, 'the failed restore must roll back its table and rows');
+  await sourceDb.close();
+  await target.close();
+});
+
+await test('partitioned tables are catalogued and refused before replay', async () => {
+  const db = await emptyDatabase();
+  await db.exec(`
+    create table public.partitioned_events (id bigint not null, payload text)
+      partition by range (id);
+    create table public.partitioned_events_0 partition of public.partitioned_events
+      for values from (0) to (100);
+  `);
+  const structure = await capture(db);
+  assert.equal(structure.capture_inventory.partitioned_tables, 1);
+  assert.throws(
+    () => validateBundle({ formatVersion: FORMAT_VERSION, dump: structure, data: { tables: {} } }),
+    (err) => err.code === 'UNSUPPORTED_RELATION_KIND' && /partitioned_tables=1/.test(err.message),
+  );
+  await db.close();
+});
+
+await test('materialized views are inventoried and refused before replay', async () => {
+  const db = await emptyDatabase();
+  await db.exec(`
+    create table public.view_source (id integer primary key, value text);
+    create materialized view public.view_snapshot as select id, value from public.view_source;
+  `);
+  const structure = await capture(db);
+  assert.equal(structure.capture_inventory.materialized_views, 1);
+  assert.throws(
+    () => validateBundle({ formatVersion: FORMAT_VERSION, dump: structure, data: { tables: {} } }),
+    (err) => err.code === 'UNSUPPORTED_RELATION_KIND' && /materialized_views=1/.test(err.message),
+  );
+  await db.close();
 });
 
 await test('capture sees grants made by a role other than the capture role', async () => {
@@ -298,6 +365,24 @@ await test('repeated restore execution is idempotent (restore twice, same result
   assert.equal(
     JSON.stringify(second.restored.policies.map((p) => p.name).sort()),
     JSON.stringify(first.restored.policies.map((p) => p.name).sort()),
+  );
+});
+
+await test('unknown sequence state is reported as a failed restore check', async () => {
+  const incomplete = structuredClone(good);
+  assert.ok(incomplete.dump.sequences.length, 'fixture must contain a sequence');
+  incomplete.dump.sequences[0].last_value = null;
+  const drillResult = await restoreDrill(incomplete, {
+    captureSql,
+    dataSql: null,
+    log: () => {},
+  });
+  assert.equal(drillResult.comparison.ok, false, 'unknown sequence state must fail the drill');
+  assert.ok(
+    drillResult.comparison.checks.some(
+      (check) => !check.ok && check.name.startsWith('sequence state:'),
+    ),
+    'the failed check must identify sequence state, not throw before reporting',
   );
 });
 

@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   },
   robots: { index: INDEXABLE, follow: INDEXABLE },
 };
-export const viewport: Viewport = { colorScheme: 'dark', themeColor: '#05081a' };
+export const viewport: Viewport = { colorScheme: 'light dark', themeColor: '#05081a' };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" data-palette="luminous" suppressHydrationWarning>
@@ -48,7 +48,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{const p=localStorage.getItem('kerifem-palette-v3');if(p==='obsidian'||p==='champagne')document.documentElement.dataset.palette=p}catch{}",
+              "try{const p=localStorage.getItem('kerifem-palette-v3');const colors={luminous:'#05081a',obsidian:'#0b1321',champagne:'#191207',stage:'#f6f8fc'};if(colors[p]){document.documentElement.dataset.palette=p;const m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',colors[p])}}catch{}",
           }}
         />
       </head>

@@ -8,8 +8,10 @@
 -- statement = one implicit transaction = one MVCC snapshot across every table).
 --
 -- Scope, stated exactly:
---   INCLUDED  every base table in `public`, with all rows, full column types and
+--   INCLUDED  every ordinary base table in `public`, with all rows, full column types and
 --             NOT NULL/DEFAULT definitions, in a replayable INSERT form.
+--   REFUSED   partitioned tables, foreign tables and materialized views are catalog-counted;
+--             bundle validation fails closed until their replay semantics are implemented.
 --   INCLUDED  primary keys, unique constraints, check constraints, foreign keys.
 --   INCLUDED  views, matviews, sequences (with last_value), functions and
 --             procedures with full definitions, triggers with definitions and
@@ -30,8 +32,54 @@ select json_build_object(
   'database', current_database(),
   'server_version', current_setting('server_version'),
 
-  'schemas_included', array['public', 'supabase_migrations'],
+  'schemas_included', coalesce((
+    select array_agg(n.nspname order by n.nspname)
+      from pg_namespace n where n.nspname in ('public', 'supabase_migrations')
+  ), array[]::text[]),
+  'schemas', coalesce((
+    select json_agg(json_build_object(
+      'name', n.nspname, 'owner', pg_get_userbyid(n.nspowner)
+    ) order by n.nspname)
+      from pg_namespace n where n.nspname in ('public', 'supabase_migrations')
+  ), '[]'::json),
   'schemas_excluded', array['auth'],
+
+  -- Independent catalog inventory. The verifier compares these counts with the arrays
+  -- below; a narrowed capture therefore cannot certify itself as complete.
+  'capture_inventory', json_build_object(
+    'version', 1,
+    'schemas', (select count(*)::int from pg_namespace n
+                 where n.nspname in ('public', 'supabase_migrations')),
+    'tables', (select count(*)::int from pg_class c join pg_namespace n on n.oid=c.relnamespace
+                where n.nspname='public' and c.relkind='r'),
+    'partitioned_tables', (select count(*)::int from pg_class c join pg_namespace n on n.oid=c.relnamespace
+                            where n.nspname='public' and c.relkind='p'),
+    'foreign_tables', (select count(*)::int from pg_class c join pg_namespace n on n.oid=c.relnamespace
+                        where n.nspname='public' and c.relkind='f'),
+    'columns', (select count(*)::int from pg_attribute a
+                 join pg_class c on c.oid=a.attrelid join pg_namespace n on n.oid=c.relnamespace
+                where n.nspname='public' and c.relkind='r'
+                  and a.attnum > 0 and not a.attisdropped),
+    'sequences', (select count(*)::int from pg_class c join pg_namespace n on n.oid=c.relnamespace
+                   where n.nspname='public' and c.relkind='S'),
+    'views', (select count(*)::int from pg_class c join pg_namespace n on n.oid=c.relnamespace
+               where n.nspname='public' and c.relkind in ('v','m')),
+    'materialized_views', (select count(*)::int from pg_class c join pg_namespace n on n.oid=c.relnamespace
+                            where n.nspname='public' and c.relkind='m'),
+    'extensions', (select count(*)::int from pg_extension),
+    'functions', (select count(*)::int from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+                   where n.nspname='public'),
+    'triggers', (select count(*)::int from pg_trigger t join pg_class c on c.oid=t.tgrelid
+                   join pg_namespace n on n.oid=c.relnamespace
+                  where n.nspname='public' and not t.tgisinternal),
+    'indexes', (select count(*)::int from pg_indexes i where i.schemaname='public'),
+    'constraints', (select count(*)::int from pg_constraint con
+                     join pg_class c on c.oid=con.conrelid
+                     join pg_namespace n on n.oid=c.relnamespace where n.nspname='public'),
+    'policies', (select count(*)::int from pg_policies p where p.schemaname='public'),
+    'row_counts', (select count(*)::int from pg_class c join pg_namespace n on n.oid=c.relnamespace
+                    where n.nspname='public' and c.relkind='r')
+  ),
 
   'tables', coalesce((
     select json_agg(t order by t."schemaName", t."tableName") from (
@@ -106,6 +154,14 @@ select json_build_object(
            and d.refclassid = 'pg_class'::regclass and d.deptype in ('a','i')
          limit 1
       ), null),
+      'owned_schema', coalesce((
+        select dn.nspname from pg_depend d
+          join pg_class dc on dc.oid = d.refobjid
+          join pg_namespace dn on dn.oid = dc.relnamespace
+         where d.objid = c.oid and d.classid = 'pg_class'::regclass
+           and d.refclassid = 'pg_class'::regclass and d.deptype in ('a','i')
+         limit 1
+      ), null),
       'owned_column', coalesce((
         select a.attname from pg_depend d
           join pg_attribute a on a.attrelid = d.refobjid and a.attnum = d.refobjsubid
@@ -136,10 +192,11 @@ select json_build_object(
 
   'views', coalesce((
     select json_agg(json_build_object(
-      'schema', n.nspname, 'name', c.relname,
+      'schema', n.nspname, 'name', c.relname, 'owner', pg_get_userbyid(c.relowner),
       'kind', case c.relkind when 'v' then 'view' else 'materialized view' end,
       'definition', pg_get_viewdef(c.oid),
-      'options', c.reloptions
+      'options', c.reloptions,
+      'populated', case when c.relkind = 'm' then c.relispopulated else null end
     ) order by c.relname)
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'public' and c.relkind in ('v','m')
@@ -179,11 +236,25 @@ select json_build_object(
   'constraints', coalesce((
     select json_agg(json_build_object(
       'schema', n.nspname, 'table', c.relname, 'name', con.conname,
-      'type', con.contype, 'definition', pg_get_constraintdef(con.oid)
+      'type', con.contype, 'definition', pg_get_constraintdef(con.oid),
+      'source_columns', case when con.contype = 'f' then (
+        select coalesce(json_agg(attr.attname order by key.ordinality), '[]'::json)
+          from unnest(con.conkey) with ordinality as key(attnum, ordinality)
+          join pg_attribute attr on attr.attrelid = con.conrelid and attr.attnum = key.attnum
+      ) else null end,
+      'referenced_schema', ref_ns.nspname,
+      'referenced_table', ref.relname,
+      'referenced_columns', case when con.contype = 'f' then (
+        select coalesce(json_agg(attr.attname order by key.ordinality), '[]'::json)
+          from unnest(con.confkey) with ordinality as key(attnum, ordinality)
+          join pg_attribute attr on attr.attrelid = con.confrelid and attr.attnum = key.attnum
+      ) else null end
     ) order by c.relname, con.conname)
     from pg_constraint con
     join pg_class c on c.oid = con.conrelid
     join pg_namespace n on n.oid = c.relnamespace
+    left join pg_class ref on ref.oid = con.confrelid
+    left join pg_namespace ref_ns on ref_ns.oid = ref.relnamespace
     where n.nspname = 'public'
   ), '[]'::json),
 

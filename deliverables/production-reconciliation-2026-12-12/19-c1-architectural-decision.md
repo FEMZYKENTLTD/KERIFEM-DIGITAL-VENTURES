@@ -1,9 +1,12 @@
 # C1 — architectural decision: how non-JWT writes get an attributable actor
 
-**Date:** 2026-12-06 · **Status:** recommendation, not applied
-**Nothing in this document has been applied to production.** No DDL, DML, grant, revocation,
-migration, backup or data transfer was performed. Every claim is labelled with how it was
-established.
+**Design status:** Design B has been technically reviewed and is recommended by this record; a
+separate owner design approval is not established here. **Authorization status:** the latest owner
+instruction says D1–D8 remain unauthorized; any earlier repository statements to the contrary are
+superseded. **Execution status:** D1 has been applied only to a disposable local Supabase-shaped
+PostgreSQL 17 cluster for testing; it has not been applied to production. No production DDL, DML,
+grant, revocation, migration, backup, data transfer, credential change, or deployment has been
+performed. Every claim is labelled with how it was established.
 
 Ground truth for the defect itself is `13-c1-verification.md` (live read-only inspection +
 isolated reproduction). This document takes that defect as given and decides **how** to fix it.
@@ -14,11 +17,12 @@ isolated reproduction). This document takes that defect as given and decides **h
 
 Three table families refuse writes that arrive **without JWT claims in the session**:
 
-| Layer           | Object                                                                                          | Why it fails without a JWT                                                          |
-| --------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Column default  | `growth_evidence.created_by`, `growth_tasks.created_by` (`uuid not null default auth.uid()`)    | `auth.uid()` returns NULL → NOT NULL violation, **before any trigger runs**         |
-| Audit trigger   | `growth_prospect_audit`, `growth_evidence_audit`, `growth_tasks_audit` (all `SECURITY DEFINER`) | function inserts `auth.uid()` into `growth_activity.actor_id`, which is NOT NULL    |
-| Second-order FK | `growth_activity.actor_id → auth.users(id)` (`condeferrable = false`)                           | even a _valid_ actor fails if the `auth.users` row does not yet exist at check time |
+| Layer            | Object                                                                                          | Why it fails without a JWT                                                                                                                             |
+| ---------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Column default   | `growth_evidence.created_by`, `growth_tasks.created_by` (`uuid not null default auth.uid()`)    | `auth.uid()` returns NULL → NOT NULL violation, **before any trigger runs**                                                                            |
+| Audit trigger    | `growth_prospect_audit`, `growth_evidence_audit`, `growth_tasks_audit` (all `SECURITY DEFINER`) | function inserts `auth.uid()` into `growth_activity.actor_id`, which is NOT NULL                                                                       |
+| Assignment audit | `growth_task_assignment_audit` → `growth_audit_task_assignment()`                               | owner-only function requires JWT and inserts a user actor; D1 must preserve that human path while recording trusted maintenance assignment as `system` |
+| Second-order FK  | `growth_activity.actor_id → auth.users(id)` (`condeferrable = false`)                           | even a _valid_ actor fails if the `auth.users` row does not yet exist at check time                                                                    |
 
 The UI is **not** affected: `requireOwner()` uses the anon key plus the owner's cookies, so
 `auth.uid()` is populated. What fails is every **machine** context — SQL scripts, `psql`,
@@ -92,47 +96,69 @@ alter table public.growth_activity
 alter table public.growth_activity
   alter column actor_id drop not null;
 
--- attribution is required for a human, forbidden to dangle for a machine
+-- Attribution is required for a human, forbidden to dangle for a machine.
 alter table public.growth_activity
   add constraint growth_activity_actor_shape
   check ((actor_kind = 'user') = (actor_id is not null));
 
--- 2) The FK must not block restores that legitimately reference a not-yet-restored user.
+-- 2) Defer the FK so restore can create real-user placeholders in the same
+-- transaction. NO ACTION preserves human attribution on user deletion; SET NULL
+-- would violate the actor-shape constraint.
 alter table public.growth_activity
   drop constraint growth_activity_actor_id_fkey,
   add constraint growth_activity_actor_id_fkey
     foreign key (actor_id) references auth.users(id)
-    on delete set null deferrable initially deferred;
+    on delete no action deferrable initially deferred;
 
 -- 3) Column defaults stop hard-failing the machine path.
 alter table public.growth_evidence alter column created_by drop not null;
 alter table public.growth_tasks    alter column created_by drop not null;
 ```
 
-The audit functions change from `values (new.id, auth.uid(), …)` to deriving both components:
+The C1 prospect/evidence/task audit functions and the separate task-assignment trigger derive both
+components from the trusted execution context. A direct `growth_maintenance` login is always a
+system actor, even if a caller sets an `auth.uid()` claim; the human-owner assignment path remains
+user-attributed and owner-checked. Other sessions use `auth.uid()` when present:
 
 ```sql
-insert into public.growth_activity(prospect_id, actor_id, actor_kind, event, detail)
-values (new.id, auth.uid(),
-        case when auth.uid() is null then 'system' else 'user' end,
-        'created', 'Prospect added');
+-- Inside each SECURITY DEFINER trigger function:
+if session_user = 'growth_maintenance'
+   or current_setting('role', true) = 'growth_maintenance' then
+  actor_id := null;
+  actor_kind := 'system';
+else
+  actor_id := auth.uid();
+  actor_kind := case when actor_id is null then 'system' else 'user' end;
+end if;
 ```
 
-Grants for the new role are additive and specific — `usage` on the schema, `insert, update` on the
-three tables, `usage, select` on `growth_activity_id_seq`, `execute` on the three trigger functions.
-**No `BYPASSRLS`. No grant to `service_role`. No existing constraint is relaxed** — `actor_kind` is
-a new constraint, and the FK becomes `deferrable initially deferred` rather than being dropped.
+`growth_maintenance` is created as `NOLOGIN`, `NOINHERIT`, `NOSUPERUSER`, `NOCREATEDB`,
+`NOCREATEROLE`, `NOBYPASSRLS`; D2 later provisions a login only through secure secret handling.
+Its grants are limited to `USAGE` on `public`, `EXECUTE` on the SECURITY DEFINER actor helper,
+`INSERT` plus column-scoped `UPDATE` on prospects (excluding `id`), and `INSERT` plus column-scoped
+`UPDATE` on evidence/tasks (excluding `id` and `created_by`). Only the `id` columns are readable for
+row targeting. New machine evidence
+and task rows must have `created_by IS NULL`; existing creator values cannot be rewritten by this
+role. The maintenance role receives no direct access to `growth_activity`, its sequence, trigger
+functions, or the protected `auth` schema. Explicit RLS policies admit only the role-specific
+ID-read and write paths. Trigger functions write ledger rows under their definer; the migration
+keeps `service_role` grantless on all four tables.
 
-| Criterion                        | Assessment                                                                                                                                                                                                                                                                                     |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Privilege requirements**       | One new non-bypassing role with table-scoped grants. Does not touch `service_role`, so `20261123040000` stands intact.                                                                                                                                                                         |
-| **RLS behaviour**                | **Preserved.** The role is subject to RLS. Because `auth.uid()` is NULL for it, policies must allow the machine case explicitly (e.g. `using (auth.uid() is null or public.growth_is_owner())` on the maintenance path) — a visible, reviewable policy change rather than an invisible bypass. |
-| **`auth.uid()` behaviour**       | Explicitly modelled: NULL is no longer an error, it _means_ `actor_kind = 'system'`. The ambiguity that caused C1 becomes a documented value.                                                                                                                                                  |
-| **Audit integrity**              | **Strongest available.** A system write can never be mistaken for a lost user attribution, and a user write can never silently lose its actor (the check constraint forbids it). The ledger keeps one meaning per row.                                                                         |
-| **`auth.users` FK requirements** | Addressed: deferrable FK plus nullable actor for system rows means restore no longer needs a fabricated human. The placeholder-first step remains for rows that genuinely name a human.                                                                                                        |
-| **Application compatibility**    | No change. The UI keeps writing as the owner and produces `actor_kind = 'user'` exactly as today. Existing rows default to `'user'`, which is true of all of them (all four tables are empty in production).                                                                                   |
-| **Operational complexity**       | One role to provision, one secret to store, one migration. Scripts and restores use the maintenance role and get correct attribution by construction, with no GUC to remember.                                                                                                                 |
-| **Security implications**        | Contained: table-scoped, non-bypassing, `search_path` stays pinned to `''` in the definer functions, and the role cannot read `growth_prospects` beyond what it needs. A leaked key is bounded to these tables instead of the database.                                                        |
+This is a restricted runtime writer, not a full-history restore principal. Since it cannot access the
+audit ledger or set historical creator fields, a history-preserving restore must use the separately
+reviewed owner-controlled restore path, with the existing auth-placeholder procedure. The deferred
+actor FK supports that restore path; it does not grant the maintenance role broader rights.
+
+| Criterion                        | Assessment                                                                                                                                                                                                                                                                                                                             |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Privilege requirements**       | One new non-bypassing role with table-scoped grants. Does not touch `service_role`, so `20261123040000` stands intact.                                                                                                                                                                                                                 |
+| **RLS behaviour**                | **Preserved.** The role is subject to RLS. Role-specific policies admit only `growth_maintenance`; it reads only `id` columns, inserts prospects/evidence/tasks, updates prospects and non-identity evidence/task columns, and cannot access the audit ledger. No general `auth.uid() IS NULL` bypass is added.                        |
+| **`auth.uid()` behaviour**       | Explicitly modelled: a direct `growth_maintenance` login is `actor_kind = 'system'` even if it sets a JWT claim; other sessions use `auth.uid()` when present. The ambiguity that caused C1 becomes a documented value.                                                                                                                |
+| **Audit integrity**              | **Strongest available.** A system write can never be mistaken for a lost user attribution, and a user write can never silently lose its actor (the check constraint forbids it). The ledger keeps one meaning per row.                                                                                                                 |
+| **`auth.users` FK requirements** | Addressed: deferrable FK plus nullable actor for system rows means restore no longer needs a fabricated human. The placeholder-first step remains for rows that genuinely name a human.                                                                                                                                                |
+| **Application compatibility**    | No change. The UI keeps writing as the owner and produces `actor_kind = 'user'` exactly as today. Existing rows default to `'user'`, which is true of all of them (all four tables are empty in production).                                                                                                                           |
+| **Operational complexity**       | One runtime role to provision, one secret to store, one migration. Routine machine writes use the maintenance role and get correct attribution by construction, with no GUC to remember. Full-history restore remains a separate owner-controlled path because the runtime role cannot write the ledger or historical creator columns. |
+| **Security implications**        | Contained: table-scoped, non-bypassing, `search_path` stays pinned to `''` in the definer functions, and the role cannot read `growth_prospects` beyond what it needs. A leaked key is bounded to these tables instead of the database.                                                                                                |
 
 **Verdict: recommended.**
 
@@ -154,23 +180,33 @@ a ledger that answers the wrong question confidently.
 
 ---
 
-## 4. What this does not decide
+## 4. Authorization and execution boundary
 
-- **It does not authorise the migration.** This is a decision document. Applying it needs explicit
-  production DDL authorisation (item D1), which is outside this session's boundaries.
-- **It does not change the backup format or recovery architecture.** The backup still excludes
-  `auth.users`; the runbook's placeholder-first step stays. Option 3 makes restores _robust_ to the
-  exclusion, it does not remove the requirement.
+- **Design review, D1–D8 authorization, and execution are distinct.** This document recommends
+  Design B; it does not grant permission to apply it. The latest owner instruction says D1–D8 are
+  not authorized, superseding earlier repository statements that said otherwise. The canonical
+  register is `25-canonical-authorization-register.md`.
+- **Local verification is complete; production execution is not authorized or performed.** The
+  draft D1 migration applied and passed 40 assertions in a disposable local Supabase-shaped
+  PostgreSQL 17.12 cluster. Details are in
+  `evidence/c1-verification-2026-12-06/c1-applied-migration-results.md`. This is not a hosted
+  Supabase drill and did not change production. D3's real Supabase backup/restore drill and D5's
+  verified off-site production backup are also unperformed and unauthorized.
+- **The backup format is unchanged.** The backup still excludes `auth.users`; the runbook's
+  placeholder-first step stays. The deferred FK permits placeholders and related rows in one
+  transaction; it does not remove the requirement.
 - **It does not grant `service_role` anything.** No existing grant is widened and no constraint is
   weakened or dropped.
 - **It does not fix Gate A.** The archive path is separately verified; see `20-final-approval-package.md`.
 
 ## 5. Migration required — summary
 
-One migration, five statements of substance: add `actor_kind` + shape check, drop `NOT NULL` on
-`actor_id`, replace the FK as `deferrable initially deferred`, drop `NOT NULL` from two
-`created_by` columns, and update the audit functions to derive `actor_kind`. Plus role
-provisioning and the policy adjustment that lets the maintenance role through RLS explicitly.
+The draft migration adds the `actor_kind`/actor-shape invariant, permits nullable machine actors,
+sets a deferred `NO ACTION` FK, and makes evidence/task `created_by` nullable. It updates the
+prospect, evidence/task, and task-assignment audit trigger paths to record user/system attribution;
+creates the restricted maintenance role and ID-only RLS path; keeps `created_by` immutable to that
+runtime role; and revokes all direct `service_role` access to the four C1 tables. The production
+migration remains unapplied.
 
 Ordering matters: the function updates must precede any use of the new column, and the migration
 must run in a single transaction so a partially-patched trigger set is impossible.

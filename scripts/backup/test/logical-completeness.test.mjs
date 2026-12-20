@@ -21,6 +21,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { productionBase } from '../../db/production-fidelity.test.mjs';
 import { replayStructure, replayData } from '../lib/replay.mjs';
+import { compareRestore } from '../lib/verify-restore.mjs';
 import { buildManifest, compareManifest } from '../lib/data-manifest.mjs';
 import { runDataExport } from '../lib/export-runner.mjs';
 
@@ -100,6 +101,19 @@ await test('the export covers every table the catalog declares', async () => {
           .join(', ')}`,
     );
   }
+});
+
+await test('the independent catalog inventory catches a narrowed structure array', async () => {
+  if (!structure.capture_inventory) throw new Error('capture has no independent catalog inventory');
+  if (structure.triggers.length < 1) throw new Error('fixture has no trigger to remove');
+  const narrowed = structuredClone(structure);
+  narrowed.triggers.pop();
+  const comparison = compareRestore(narrowed, structure);
+  const failed = comparison.checks.find(
+    (check) => check.name === 'capture inventory source: triggers',
+  );
+  if (!failed || failed.ok)
+    throw new Error('missing trigger was not caught by the independent inventory');
 });
 
 await test('the independent manifest agrees with the bundle, table by table', async () => {

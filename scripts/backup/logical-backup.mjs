@@ -80,7 +80,7 @@ async function captureFrom(db, captureSql, dataSql) {
   return { structure, data, unknownSequenceState: unknown };
 }
 
-async function restoreDrill(bundle, { captureSql, dataSql, log }) {
+export async function restoreDrill(bundle, { captureSql, dataSql, log = () => {} }) {
   // Refuse to replay anything this reader does not understand or cannot verify.
   validateBundle(bundle);
 
@@ -91,13 +91,18 @@ async function restoreDrill(bundle, { captureSql, dataSql, log }) {
   // them. Skipping this is what made a restored database reject its first new row with a
   // duplicate primary key.
   const seqState = await restoreSequenceState(db, bundle.dump, { log, counts: inserted });
-  // A sequence whose state could not be restored leaves a database that looks correct and
-  // cannot accept a write. That is a failed restore, not a warning.
-  for (const problem of seqState.problems) {
-    comparison.checks.push({ name: `sequence state: ${problem}`, ok: false });
-  }
   const restored = await captureFrom(db, captureSql, dataSql);
   const comparison = compareRestore(bundle.dump, restored.structure);
+  // A sequence whose state could not be restored leaves a database that looks correct and
+  // cannot accept a write. Build the report first, so a forced sequence failure cannot
+  // throw a ReferenceError before the failure is recorded.
+  for (const problem of seqState.problems) {
+    comparison.checks.push({
+      name: `sequence state: ${problem}`,
+      ok: false,
+      detail: problem,
+    });
+  }
 
   // The replayer records statements it could not apply rather than throwing, so
   // that one bad object does not hide the rest. That makes an unasserted
@@ -321,7 +326,9 @@ async function main() {
   process.exit(drill.comparison.ok ? 0 : 1);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

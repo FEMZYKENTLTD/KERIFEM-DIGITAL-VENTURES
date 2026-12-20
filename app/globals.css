@@ -50,6 +50,7 @@
   --font-sans:
     'Poppins', 'Poppins Fallback', Inter, Lato, 'Liberation Sans', Arimo, ui-sans-serif, system-ui,
     -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --kv-sticky-nav-offset: 6rem;
 
   --brand-black: #080808;
   --brand-charcoal: #1c1c1c;
@@ -63,8 +64,8 @@
   html {
     -webkit-text-size-adjust: 100%;
     scroll-behavior: smooth;
-    /* Offset anchor jumps so section titles clear the sticky nav. */
-    scroll-padding-top: 5.5rem;
+    /* Keep in-page links clear of the sticky nav, including device safe areas. */
+    scroll-padding-top: calc(var(--kv-sticky-nav-offset) + env(safe-area-inset-top, 0px));
   }
 
   body {
@@ -301,6 +302,13 @@
   border-block-end: 1px solid #272522;
   background: #0b0b0b;
 }
+.kv-nav {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 100;
+  isolation: isolate;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+}
 .kv-nav-inner,
 .kv-strip .kv-wrap,
 .kv-footer-top,
@@ -312,6 +320,10 @@
 }
 .kv-nav-inner {
   min-height: 83px;
+}
+.kv-mobile-menu-trigger,
+.kv-mobile-menu-close {
+  display: none;
 }
 .kv-brand {
   display: flex;
@@ -653,22 +665,164 @@
   }
 }
 @media (max-width: 760px) {
+  :root {
+    --kv-sticky-nav-offset: 5rem;
+  }
   .kv-wrap {
     width: calc(100% - 32px);
   }
   .kv-nav-inner {
-    flex-wrap: wrap;
-    padding-block: 12px;
+    min-height: 68px;
+    flex-wrap: nowrap;
+    gap: 12px;
+    padding-block: 7px;
   }
-  .kv-nav nav {
+  .kv-nav .kv-desktop-nav,
+  .kv-nav .kv-nav-actions {
+    display: none;
+  }
+  .kv-mobile-menu-trigger {
+    display: grid;
+    place-items: center;
+    flex: 0 0 46px;
+    width: 46px;
+    height: 46px;
+    border: 1px solid var(--kv-line);
+    border-radius: 4px;
+    color: inherit;
+    background: var(--kv-surface);
+    cursor: pointer;
+  }
+  .kv-mobile-menu-trigger:hover,
+  .kv-mobile-menu-close:hover {
+    border-color: var(--kv-accent);
+    color: var(--kv-accent);
+  }
+  .kv-brand-logo {
+    width: min(46vw, 156px);
+  }
+  .kv-mobile-menu-dialog[open] {
+    display: block;
+  }
+  .kv-mobile-menu-dialog {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    color: inherit;
+    background: transparent;
+  }
+  @supports (height: 100dvh) {
+    .kv-mobile-menu-dialog {
+      height: 100dvh;
+    }
+  }
+  .kv-mobile-menu-dialog::backdrop {
+    background: rgb(2 5 15 / 0.68);
+    -webkit-backdrop-filter: blur(5px);
+    backdrop-filter: blur(5px);
+  }
+  .kv-mobile-menu-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    box-sizing: border-box;
     width: 100%;
-    gap: 14px;
+    height: 100%;
+    min-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: max(20px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px))
+      max(24px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
+    color: #f4f1ed;
+    background:
+      radial-gradient(ellipse 70% 45% at 100% 0%, rgb(0 229 255 / 0.09), transparent 75%),
+      var(--kv-surface);
   }
-  .kv-nav nav a {
-    display: inline-flex;
+  .kv-mobile-menu-header {
+    display: flex;
     align-items: center;
-    min-height: 44px;
-    padding-block: 10px;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .kv-mobile-menu-close {
+    display: grid;
+    place-items: center;
+    flex: 0 0 46px;
+    width: 46px;
+    height: 46px;
+    border: 1px solid var(--kv-line);
+    border-radius: 4px;
+    color: inherit;
+    background: var(--kv-surface);
+    cursor: pointer;
+  }
+  .kv-mobile-menu-title .kv-label {
+    margin-bottom: 10px;
+    color: var(--kv-accent);
+  }
+  .kv-mobile-menu-title h2 {
+    margin: 0;
+    color: inherit;
+    font-size: clamp(2rem, 10vw, 3.25rem);
+    line-height: 1;
+  }
+  .kv-nav nav.kv-mobile-menu-links {
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    overflow: visible;
+  }
+  .kv-mobile-menu-links a {
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr) 24px;
+    align-items: center;
+    gap: 10px;
+    min-height: 64px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--kv-line);
+    color: #f4f1ed;
+    font-size: clamp(1.15rem, 5vw, 1.45rem);
+  }
+  .kv-mobile-menu-links a:first-child {
+    border-top: 1px solid var(--kv-line);
+  }
+  .kv-mobile-menu-links a:hover {
+    color: var(--kv-accent);
+  }
+  .kv-mobile-menu-index {
+    color: var(--kv-accent);
+    font:
+      600 11px/1 ui-monospace,
+      SFMono-Regular,
+      Consolas,
+      monospace;
+    letter-spacing: 0.12em;
+  }
+  .kv-mobile-menu-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .kv-mobile-menu-actions .kv-palette {
+    min-height: 45px;
+    padding: 9px 11px;
+    color: inherit;
+  }
+  .kv-mobile-menu-note {
+    margin: auto 0 0;
+    color: #c7c3bd;
+    font-size: 12px;
+    line-height: 1.6;
   }
   .kv-hero,
   .kv-contact {
@@ -846,7 +1000,7 @@
   --kv-secondary-accent: #b29b75;
   --kv-ink: #15110a;
 }
-:root[data-palette='midnight'] {
+:root[data-palette='obsidian'] {
   --kv-bg: #0b1321;
   --kv-surface: #111c2d;
   --kv-panel: #162339;
@@ -4076,4 +4230,184 @@ body::after {
   letter-spacing: -0.045em;
   line-height: 1.02;
   font-weight: 400;
+}
+
+/* Daylight-friendly fourth palette: four soft stage lamps meet over a bright,
+   neutral canvas. The dark ink and deep gold are intentionally high contrast,
+   while the corner glows stay behind content rather than washing it out. */
+:root[data-palette='stage'] {
+  color-scheme: light;
+  --kv-bg: #f5f7fc;
+  --kv-surface: #ffffff;
+  --kv-panel: #ffffff;
+  --kv-line: #cbd5e1;
+  --kv-accent: #805500;
+  --kv-hover: #613f00;
+  --kv-secondary-accent: #253a5a;
+  --kv-ink: #ffffff;
+  --stage-text: #17243b;
+  --stage-muted: #43516a;
+  --brand-gold: #805500;
+}
+:root[data-palette='stage'] body.bg-ink {
+  color: var(--stage-text);
+  background-color: var(--kv-bg);
+  background-image:
+    radial-gradient(ellipse 42% 35% at 0% 0%, rgb(83 146 255 / 0.14), transparent 74%),
+    radial-gradient(ellipse 42% 35% at 100% 0%, rgb(255 190 71 / 0.18), transparent 74%),
+    radial-gradient(ellipse 44% 38% at 0% 100%, rgb(247 117 163 / 0.12), transparent 74%),
+    radial-gradient(ellipse 44% 38% at 100% 100%, rgb(54 185 177 / 0.13), transparent 74%),
+    linear-gradient(145deg, #ffffff 0%, #f4f7fc 62%, #fbfcff 100%);
+}
+:root[data-palette='stage'] #main {
+  color: var(--stage-text);
+  background-color: transparent;
+  background-image:
+    radial-gradient(ellipse 42% 26% at 0% 0%, rgb(70 132 242 / 0.11), transparent 78%),
+    radial-gradient(ellipse 42% 26% at 100% 0%, rgb(244 178 49 / 0.13), transparent 78%),
+    radial-gradient(ellipse 44% 30% at 0% 100%, rgb(224 86 143 / 0.09), transparent 78%),
+    radial-gradient(ellipse 44% 30% at 100% 100%, rgb(37 164 157 / 0.1), transparent 78%);
+}
+:root[data-palette='stage']
+  #main
+  :is(h1, h2, h3, h4, p, li, label, small, summary, figcaption, dt, dd),
+:root[data-palette='stage'] #main .text-white,
+:root[data-palette='stage'] #main [class*='text-gray-'],
+:root[data-palette='stage'] #main [class*='text-slate-'] {
+  color: var(--stage-text);
+}
+:root[data-palette='stage']
+  #main
+  :is(.kv-label, .kv-text-link, .footer-heading, .kv-service-tile > a) {
+  color: #704900;
+}
+:root[data-palette='stage'] #main :is(.kv-hero h1 em, .kv-faq summary, .kv-credential-grid h3) {
+  color: #344b71;
+}
+:root[data-palette='stage'] :is(.kv-nav, .kv-strip, .kv-footer) {
+  color: var(--stage-text);
+  background-color: rgb(255 255 255 / 0.94);
+  border-color: var(--kv-line);
+  box-shadow: 0 8px 26px rgb(23 36 59 / 0.09);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+}
+:root[data-palette='stage']
+  :is(.kv-nav nav a, .kv-links a, .kv-brand, .kv-brand small, .kv-footer p, .kv-footer-bottom) {
+  color: var(--stage-text);
+}
+:root[data-palette='stage']
+  :is(.kv-nav nav a:hover, .kv-links a:hover, .kv-footer-brand:hover strong) {
+  color: #704900;
+}
+:root[data-palette='stage']
+  :is(
+    .kv-card,
+    .kv-hero-figure,
+    .kv-credentials,
+    .kv-credential-grid article,
+    .kv-project figure,
+    .kv-contact .luxe-card,
+    .luxe-card,
+    .kv-service-tile,
+    .kv-portrait-board,
+    .kv-certificate,
+    .kv-panel,
+    .kv-guide-panel
+  ) {
+  color: var(--stage-text);
+  background-color: rgb(255 255 255 / 0.88);
+  border-color: var(--kv-line);
+  box-shadow: 0 16px 44px rgb(40 62 100 / 0.08);
+}
+:root[data-palette='stage']
+  :is(.kv-project-image, .kv-certificate, .kv-contact .field-base, .field-base) {
+  color: var(--stage-text);
+  background-color: #ffffff;
+  border-color: #aebbd0;
+}
+:root[data-palette='stage']
+  :is(
+    .kv-hero-figure figcaption,
+    .kv-project figcaption,
+    .kv-detail-hero > p:not(.kv-label),
+    .kv-service-tile > span:not([class]),
+    .kv-faq details p,
+    .kv-contact aside p
+  ) {
+  color: var(--stage-muted);
+}
+:root[data-palette='stage'] :is(.kv-button, .kv-nav .kv-button) {
+  color: #ffffff;
+  background-color: #805500;
+  border-color: #805500;
+}
+:root[data-palette='stage'] :is(.kv-button:hover, .kv-nav .kv-button:hover) {
+  color: #ffffff;
+  background-color: #613f00;
+  border-color: #613f00;
+}
+:root[data-palette='stage'] .kv-secondary {
+  color: #253a5a;
+  border-color: #7587a2;
+  background-color: rgb(255 255 255 / 0.82);
+}
+:root[data-palette='stage'] :is(.kv-secondary:hover, .kv-card:hover, .kv-service-tile:hover) {
+  border-color: #805500;
+}
+:root[data-palette='stage'] .kv-palette {
+  color: var(--stage-text);
+  background: rgb(255 255 255 / 0.88);
+  border-color: #aebbd0;
+}
+:root[data-palette='stage'] .kv-palette-swatch {
+  border-color: #66758f;
+  background:
+    radial-gradient(circle at 18% 22%, #568bf0 0 15%, transparent 18%),
+    radial-gradient(circle at 80% 20%, #f4bd55 0 15%, transparent 18%),
+    radial-gradient(circle at 19% 80%, #e77ba9 0 15%, transparent 18%),
+    radial-gradient(circle at 82% 80%, #4db8af 0 15%, transparent 18%), #f7f8fc;
+}
+:root[data-palette='stage'] .kv-mobile-menu-trigger,
+:root[data-palette='stage'] .kv-mobile-menu-close {
+  color: var(--stage-text);
+  background-color: rgb(255 255 255 / 0.9);
+  border-color: #aebbd0;
+}
+:root[data-palette='stage'] .kv-mobile-menu-panel {
+  color: var(--stage-text);
+  background:
+    radial-gradient(ellipse 58% 32% at 0% 0%, rgb(83 146 255 / 0.14), transparent 76%),
+    radial-gradient(ellipse 58% 32% at 100% 0%, rgb(255 190 71 / 0.16), transparent 76%),
+    radial-gradient(ellipse 58% 32% at 0% 100%, rgb(247 117 163 / 0.12), transparent 76%),
+    radial-gradient(ellipse 58% 32% at 100% 100%, rgb(54 185 177 / 0.13), transparent 76%), #ffffff;
+}
+:root[data-palette='stage'] .kv-mobile-menu-links a {
+  color: var(--stage-text);
+}
+:root[data-palette='stage'] .kv-mobile-menu-links a:hover {
+  color: #704900;
+}
+:root[data-palette='stage'] .kv-mobile-menu-note {
+  color: var(--stage-muted);
+}
+:root[data-palette='stage'] :is(.kv-contact .field-base, .field-base)::placeholder {
+  color: #52617a;
+  opacity: 1;
+}
+:root[data-palette='stage'] :is(.kv-contact .field-base, .field-base):focus {
+  border-color: #805500;
+  box-shadow: 0 0 0 3px rgb(128 85 0 / 0.18);
+}
+:root[data-palette='stage'] ::selection {
+  color: #ffffff;
+  background: #805500;
+}
+:root[data-palette='stage'] :focus-visible {
+  outline-color: #253a5a;
+}
+@media (max-width: 760px) {
+  :root[data-palette='stage'] .kv-nav {
+    background-color: rgb(255 255 255 / 0.97);
+  }
 }

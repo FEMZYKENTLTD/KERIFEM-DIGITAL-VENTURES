@@ -84,6 +84,67 @@ export function compareRestore(dump, restored) {
     );
   }
 
+  // New captures carry catalog counts computed independently of the JSON arrays.
+  // Comparing those counts with both the source dump and the re-capture catches a
+  // query accidentally narrowed in one place while the other still reports the
+  // full catalog. Older format-1 bundles without this additive field remain readable.
+  const checkInventory = (label, snapshot) => {
+    const inventory = snapshot?.capture_inventory;
+    if (!inventory || typeof inventory !== 'object') return;
+    const observed = {
+      schemas: Array.isArray(snapshot.schemas) ? snapshot.schemas.length : null,
+      tables: Array.isArray(snapshot.tables) ? snapshot.tables.length : null,
+      columns: Array.isArray(snapshot.tables)
+        ? snapshot.tables.reduce((count, table) => count + (table.columns?.length ?? 0), 0)
+        : null,
+      materialized_views: Array.isArray(snapshot.views)
+        ? snapshot.views.filter((view) => view.kind === 'materialized view').length
+        : null,
+      sequences: Array.isArray(snapshot.sequences) ? snapshot.sequences.length : null,
+      views: Array.isArray(snapshot.views) ? snapshot.views.length : null,
+      extensions: Array.isArray(snapshot.extensions) ? snapshot.extensions.length : null,
+      functions: Array.isArray(snapshot.functions) ? snapshot.functions.length : null,
+      triggers: Array.isArray(snapshot.triggers) ? snapshot.triggers.length : null,
+      indexes: Array.isArray(snapshot.indexes) ? snapshot.indexes.length : null,
+      constraints: Array.isArray(snapshot.constraints) ? snapshot.constraints.length : null,
+      policies: Array.isArray(snapshot.policies) ? snapshot.policies.length : null,
+      row_counts:
+        snapshot.row_counts && typeof snapshot.row_counts === 'object'
+          ? Object.keys(snapshot.row_counts).length
+          : null,
+    };
+    check(
+      `capture inventory ${label}: supported version`,
+      inventory.version === 1,
+      `expected inventory version 1, got ${String(inventory.version)}`,
+    );
+    for (const [key, actual] of Object.entries(observed)) {
+      const expected = inventory[key];
+      check(
+        `capture inventory ${label}: ${key}`,
+        Number.isInteger(expected) && actual === expected,
+        `catalog reports ${String(expected)}; capture contains ${String(actual)}`,
+      );
+    }
+    for (const field of ['partitioned_tables', 'foreign_tables', 'materialized_views']) {
+      const count = field === 'materialized_views' ? observed.materialized_views : inventory[field];
+      check(
+        `capture inventory ${label}: no unsupported ${field}`,
+        Number.isInteger(count) && count === 0,
+        `found ${String(count)} unsupported ${field}; this restore path cannot reproduce them`,
+      );
+    }
+  };
+  checkInventory('source', dump);
+  checkInventory('restored', restored);
+  if (dump?.capture_inventory && !restored?.capture_inventory) {
+    check(
+      'capture inventory restored',
+      false,
+      'source includes an independent catalog inventory but the restored capture does not',
+    );
+  }
+
   // --- tables and columns -------------------------------------------------
   const dumpTables = keyed(dump.tables, (t) => `${t.schemaName}.${t.tableName}`);
   const restoredTables = keyed(restored.tables, (t) => `${t.schemaName}.${t.tableName}`);

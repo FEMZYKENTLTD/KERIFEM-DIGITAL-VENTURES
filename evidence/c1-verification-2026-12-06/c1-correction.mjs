@@ -125,8 +125,18 @@ psql(
    create role authenticated nologin;
    create role service_role nologin bypassrls;
    create schema auth;
+   create schema storage;
    create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz);
+   create table storage.buckets (
+     id text primary key, name text, public boolean default false,
+     file_size_limit bigint, allowed_mime_types text[]
+   );
+   create table storage.objects (
+     id uuid primary key default gen_random_uuid(), bucket_id text, name text,
+     owner uuid, created_at timestamptz default now(), updated_at timestamptz
+   );
    grant usage on schema auth to anon, authenticated, service_role, postgres;
+   grant usage on schema storage to anon, authenticated, service_role, postgres;
    create function auth.uid() returns uuid language sql stable as $$
      select coalesce(
        nullif(current_setting('request.jwt.claim.sub', true), ''),
@@ -137,8 +147,9 @@ psql(
 );
 
 // The repository's own migrations, in order.
+// This is the pre-remediation reproduction; intentionally stop before the D1 fix migration.
 const files = readdirSync(path.join(ROOT, 'supabase/migrations'))
-  .filter((f) => f.endsWith('.sql'))
+  .filter((f) => f.endsWith('.sql') && f !== '20261206000000_growthos_c1_actor_kind.sql')
   .sort();
 const skipped = [];
 for (const f of files) {
@@ -200,8 +211,8 @@ const tg = psql(
   .trim()
   .split('\n');
 check(
-  'all five audit/touch triggers present and enabled',
-  tg.length === 5 && tg.every((r) => r.endsWith('=O')),
+  'all six audit/touch/assignment triggers present and enabled',
+  tg.length === 6 && tg.every((r) => r.endsWith('=O')),
   tg.join(' '),
 );
 const nu = psql(

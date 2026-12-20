@@ -182,6 +182,22 @@ set local app.uid = 'c4bc43b2-d5bd-448e-bac8-02f87df9dcc8';
 do $$ begin
   if not public.growth_lifecycle_audit_ready() then raise exception 'readiness gate false for owner'; end if;
 end $$;
+-- The gate must fail closed for a disabled trigger in the middle of the set,
+-- not just for the first trigger it used to check.
+reset role;
+alter table public.growth_evidence disable trigger growth_evidence_audit;
+set local role authenticated;
+set local app.uid = 'c4bc43b2-d5bd-448e-bac8-02f87df9dcc8';
+do $$ begin
+  if public.growth_lifecycle_audit_ready() then raise exception 'readiness gate true with disabled evidence trigger'; end if;
+end $$;
+reset role;
+alter table public.growth_evidence enable trigger growth_evidence_audit;
+set local role authenticated;
+set local app.uid = 'c4bc43b2-d5bd-448e-bac8-02f87df9dcc8';
+do $$ begin
+  if not public.growth_lifecycle_audit_ready() then raise exception 'readiness gate false after evidence trigger re-enabled'; end if;
+end $$;
 set local app.uid = '';
 do $$ begin
   if public.growth_lifecycle_audit_ready() then raise exception 'readiness gate true without session'; end if;

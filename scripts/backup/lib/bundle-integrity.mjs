@@ -88,6 +88,64 @@ export function validateBundle(bundle, { expectVersion } = {}) {
   if (!Array.isArray(dump.tables))
     throw new BackupIntegrityError('NO_TABLES', 'backup bundle structure has no tables array');
 
+  // New captures include independent catalog counts. Refuse unsupported relation
+  // kinds before replay rather than quietly omitting their rows or changing their
+  // semantics (for example, turning a materialized view into a regular view).
+  if (dump.capture_inventory !== undefined) {
+    const inventory = dump.capture_inventory;
+    if (!inventory || typeof inventory !== 'object' || Array.isArray(inventory))
+      throw new BackupIntegrityError(
+        'BAD_CAPTURE_INVENTORY',
+        'capture_inventory must be an object of catalog counts',
+      );
+    if (inventory.version !== 1)
+      throw new BackupIntegrityError(
+        'BAD_CAPTURE_INVENTORY',
+        `unsupported capture_inventory version ${String(inventory.version)}`,
+      );
+    const inventoryFields = [
+      'schemas',
+      'tables',
+      'partitioned_tables',
+      'foreign_tables',
+      'columns',
+      'sequences',
+      'views',
+      'materialized_views',
+      'extensions',
+      'functions',
+      'triggers',
+      'indexes',
+      'constraints',
+      'policies',
+      'row_counts',
+    ];
+    for (const field of inventoryFields) {
+      if (!Number.isInteger(inventory[field]) || inventory[field] < 0)
+        throw new BackupIntegrityError(
+          'BAD_CAPTURE_INVENTORY',
+          `capture_inventory.${field} must be a non-negative integer`,
+          { field, value: inventory[field] },
+        );
+    }
+    const unsupported = Object.fromEntries(
+      ['partitioned_tables', 'foreign_tables', 'materialized_views']
+        .map((field) => [field, inventory[field]])
+        .filter(([, count]) => count > 0),
+    );
+    if (Object.keys(unsupported).length) {
+      throw new BackupIntegrityError(
+        'UNSUPPORTED_RELATION_KIND',
+        `backup contains relation kinds this restore path cannot reproduce: ${Object.entries(
+          unsupported,
+        )
+          .map(([kind, count]) => `${kind}=${count}`)
+          .join(', ')}; refusing to omit data or alter their semantics`,
+        unsupported,
+      );
+    }
+  }
+
   // A structure that claims tables but has no row counts cannot be verified; a
   // restore would report success with the verifier comparing nothing.
   if (dump.tables.length > 0 && !dump.row_counts)

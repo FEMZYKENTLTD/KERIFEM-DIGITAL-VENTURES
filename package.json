@@ -78,7 +78,8 @@
     "test:restore-real-pg": "node evidence/remediation-2026-12-06/real-postgres-verify.mjs",
     "test:fixture-parity-mutation": "node evidence/remediation-2026-12-06/fixture-parity-mutation.mjs",
     "test:pg-compat": "node scripts/backup/test/pg-compat.test.mjs",
-    "test:authorization-register": "node scripts/docs/check-authorization-register.mjs"
+    "test:authorization-register": "node scripts/docs/check-authorization-register.mjs",
+    "test:c1:applied-migration": "node evidence/c1-verification-2026-12-06/c1-applied-migration.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "5.2.2",

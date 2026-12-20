@@ -1,178 +1,93 @@
-# 09 — Backup & DR: isolated restore evidence, and two gaps it exposed
+# 09 — Backup & DR: isolated restore evidence and remaining production gates
 
-**Date:** 2026-12-12 (drill added 2026-12-13)
-**Scope:** Priority 7. Isolated restore evidence only. **No production backup was taken and
-no data was transferred.** Those remain BLOCKED on owner authorisation.
+**Updated:** 2026-12-06 (active PR branch verification)
 
-This document deliberately separates **isolated restore evidence** from **production
-recovery evidence**. They are not the same thing and nothing here should be read as the second.
+**Scope:** Synthetic, isolated test databases only. **No production backup was taken, no production data was transferred, and no production migration or deployment was performed.**
+
+This report distinguishes tested restore mechanics from production recovery evidence. A passing isolated drill is not proof that a production backup exists or that production can be recovered within a stated RPO/RTO.
 
 ---
 
-## 1. What was measured, and how
+## 1. Current isolated evidence
 
-`npm` has no script for this yet; run it directly:
+The logical export is now generated from the catalog rather than naming a single table. `scripts/backup/lib/data-export.sql` emits one row-export query per ordinary table in `public`; the runner assembles those results into the data bundle. The capture also records an independent catalog inventory. Restore comparison checks that inventory against both the source dump and the restored capture, and fails on unknown sequence state or unapplied structure.
+
+The export still has explicit boundaries: it is not a `pg_dump` replacement, does not include `auth` credentials, physical/WAL state, cluster roles/passwords, or Storage object bytes, and applies a 100,000-row-per-table cap which must be surfaced if reached. Partitioned tables, foreign tables and materialized views are counted by the catalog inventory and refused before replay until their restore semantics are implemented.
+
+The tests use PGlite's embedded PostgreSQL. The native `pg_dump`/`pg_restore` integration job was not run in this sandbox because the required PostgreSQL server binaries are not installed; this is a remaining validation boundary, not a production error.
+
+### Five-iteration isolated drill
+
+Command:
 
 ```bash
-node scripts/backup/dr-drill.mjs --iterations 5
+node scripts/backup/dr-drill.mjs --iterations 5 --json
 ```
 
-The drill:
+Result on this branch: **PASS**, all five iterations verified.
 
-1. builds a **production-shaped** replica (28 tables, 15 policies, 15 functions — the same
-   fixture `test:production-fidelity` uses) and seeds it to production's data volume
-   (318 analytics rows, 4 enquiries);
-2. **captures** it with the repository's own `lib/logical-dump.sql` and
-   `lib/data-export.sql`;
-3. **replays** into a fresh target using the repository's own `lib/replay.mjs`;
-4. re-captures and **compares** structure, then censuses rows table by table.
+| Measure                               |    p50 |    p95 |
+| ------------------------------------- | -----: | -----: |
+| Capture                               |  83 ms | 137 ms |
+| Replay (structure + rows + sequences) | 384 ms | 438 ms |
+| End-to-end drill                      | 1.92 s | 2.19 s |
 
-### Results (VERIFIED IN ISOLATED TEST, 5 iterations)
+The synthetic fixture contained **28 public tables** and **322 rows** (318 synthetic analytics events plus 4 synthetic enquiries). The export covered 28/28 catalog tables; 0 rows were missing; catalog/export table sets matched; no structure statements were skipped. These are fixture values, not a current production census.
 
-| Stage                     | p50         | p95     |
-| ------------------------- | ----------- | ------- |
-| capture                   | 27 ms       | 58 ms   |
-| replay (structure + data) | 272 ms      | 274 ms  |
-| **end-to-end**            | **~1.76 s** | ~1.82 s |
+Additional current-branch checks:
 
-Structure replay is **complete and verified** on the tables it covers. Every table, policy,
-function, trigger, index and constraint in the dump is recreated; the comparison reports no
-missing objects when the export's data coverage is not in play.
+- `npm run test:logical-completeness` — **18/18**; independently compared the catalog manifest and exported rows, including an inventory mutation check. Its separate fixture contained 28 tables and 326 synthetic rows.
+- `npm run test:backup:scenarios` — **16/16**; includes fail-closed coverage for excluded-schema foreign keys, partitioned tables, materialized views and unknown sequence state.
+- `npm run test:backup:logical` — **56/56** restore self-checks; the verifier was also mutated and did fail as expected.
+- `npm run test:restore-usability` — **43/43**; `npm run test:mutation-b1-b4` — all eight restore-fix mutations were detected.
+- `npm run test:backup` — **14/14** backup component checks.
+- `npm run test:production-fidelity` — **7/7**; applies pending migrations in a disposable PGlite database and verifies the audit-readiness gates.
+- `npm run test:migrations` — all **23** migrations applied on a fresh disposable database; security and readiness checks passed.
+- `scripts/growthos/audit-integrity-check.sql` and `document-identity-check.sql` — both passed against a synthetic PGlite production-shaped fixture after the migration set; the audit check also reapplied its migration twice to verify idempotence. Psql-only meta-commands were stripped/resolved for this in-process run, so this is not native-server evidence.
 
-> **These numbers are not a production RTO and must never be quoted as one.** They measure a
-> 14 MB database replaying into an in-process WASM Postgres on the same machine. A real
-> restore is dominated by provisioning a project, retrieving credentials, transferring the
-> bundle, and repointing clients — none of which is measured here. The previous plan's
-> "RTO ≤ 4 h, estimated" still stands as the planning figure for a production restore; what
-> this drill adds is a measured **lower bound** on the mechanical part.
+These tests run against disposable databases in this repository's test harness. The 5-iteration timings are not a production RTO and must not be quoted as one. A real recovery is dominated by project provisioning, credential recovery, transfer, and client repointing, none of which was measured.
 
 ---
 
-## 2. Finding A — the logical export covers ONE table's rows, not 28
+## 2. Correction to the earlier one-table finding
 
-**Severity: HIGH for the logical backup path. VERIFIED IN ISOLATED TEST.**
+An earlier version of this report described `data-export.sql` as exporting only `public.enquiries`, and recommended replacing that query with a catalog generator. That description is **stale**: the active branch already contains the catalog-driven generator. The current 28-table completeness and DR tests verify that behavior, including rows from `site_analytics_events`.
 
-`scripts/backup/lib/data-export.sql` captures rows for exactly one table:
-
-```sql
-'public.enquiries', (select coalesce(json_agg(to_jsonb(e)), '[]'::json)
-                       from (select * from public.enquiries ...) e)
-```
-
-Nothing else. A restore from this path therefore rebuilds all 28 tables and their structure,
-then restores **enquiries rows only**.
-
-The drill states this precisely rather than approximately:
-
-```
-tables_in_schema:                28
-tables_covered_by_export:         1
-rows_in_source:                 322
-rows_not_restored:              318
-tables_with_rows_but_not_exported:
-  [("site_analytics_events", 318)]
-```
-
-In the seeded replica that is 318 of 322 rows. In production the same gap applies to every
-table outside `enquiries` — and production's `site_analytics_events` holds 318 rows while
-`enquiries` holds 4, so this is not a contrived result.
-
-### Why this had not been noticed
-
-**This is the important part, and it is a test-design lesson, not an oversight by whoever
-wrote the export.**
-
-`verify-restore.mjs` compares a **structure** capture against a restored **structure**
-capture. Its row-count check compares the bundle's own manifest to the restore — and the
-manifest is derived from the same one-table export, so it agrees with itself. The drill's
-first version inherited that check and reported `"row counts match the manifest"` as passing
-while 318 rows were gone.
-
-A test that verifies a restore against the backup's own description of itself can never find
-a missing table. It can only find a restore that failed to apply what the backup contained.
-
-### What this does and does not affect
-
-- **`backup.mjs` (the production path) is NOT affected.** It uses `pg_dump`, which captures
-  every table. This gap is specific to the logical export.
-- **`logical-backup.mjs` IS affected**, and it is the only backup implementation that can run
-  in this environment. It is described in its own header as "a strongly-verified logical
-  export, not a pg_dump replacement … unsuitable as the sole recovery point for a production
-  incident". That self-description is **accurate**, and this measurement is the first
-  quantified confirmation of it.
-- The export is still useful as **schema** recovery evidence. It is not data recovery.
-
-### Recommended fix (not applied)
-
-`data-export.sql` should enumerate tables from the catalog rather than name one, e.g. build
-the JSON from `pg_class` for `relkind='r'` in `public`, honouring row-count limits. That is a
-contained change to one SQL file plus the replayer's table list. It was **not** made here
-because it changes backup behaviour, and this workstream's boundary is repository work that
-does not alter recovery tooling without review. It is written up as an owner decision.
+The historical one-table defect is therefore **resolved in the repository's logical-export code**. It is not evidence that a production backup was taken, nor does it remove the logical export's stated exclusions and row cap.
 
 ---
 
-## 3. Finding B — a restore target must already be a Supabase project
+## 3. Restore preconditions and limits
 
-**Severity: MEDIUM, operational. VERIFIED IN ISOLATED TEST.**
+A restore target must provide the required Supabase cluster floor before repository objects are replayed, including the relevant schemas and roles (`auth`, `storage`, `extensions`, `public`, `supabase_migrations`; `postgres`, `anon`, `authenticated`, `service_role`) and referenced `auth.users` identities. The restore must not be pointed at a non-empty production database; destructive wipe options remain for disposable targets only.
 
-The drill's first run built its restore target the obvious way — an empty database plus the
-`anon`/`authenticated`/`service_role` roles — and **failed with 100+ skipped statements**:
+The logical bundle deliberately excludes the `auth` schema and credentials under the standing owner decision. A reference from an included table to an object outside the captured scope is not silently certified: the replayer records a failed structure step and the atomic restore aborts. Storage object bytes are outside this logical export; only the available metadata/configuration path is represented.
 
-- `schema "auth" does not exist` — foreign keys into `auth.users` could not be created;
-- `role "postgres" does not exist` — every explicit grant failed;
-- `relation "public.growth_evidence" does not exist` — dependent objects cascaded.
-
-This is not a defect in the drill. `restore.mjs` runs:
-
-```
-pg_restore --no-owner --schema=public --single-transaction --dbname <target> database.dump
-```
-
-`--schema=public` scopes the restore to `public` and `--no-owner` skips ownership, both of
-which **assume the target already has** the Supabase schemas, roles and extension objects.
-Restoring into a bare Postgres cluster does not fail loudly — the replayer records each
-unappliable statement and continues, so the operator gets a half-built database plus a long
-skip list rather than an error.
-
-The precondition is now stated once, in `scripts/backup/lib/shaped-db.mjs` as
-`CLUSTER_FLOOR`, and the drill exercises it.
-
-### Operator checklist this implies
-
-Before any restore, confirm the target has:
-
-- [ ] schemas `auth`, `storage`, `extensions`, `public`, `supabase_migrations`
-- [ ] roles `postgres`, `anon`, `authenticated`, `service_role`
-- [ ] an `auth.users` table (referenced by foreign keys and `growth_is_owner()`)
-- [ ] **zero user tables in `public`** — `restore.mjs` refuses a non-empty target unless
-      `--wipe-target` is given, and that flag must only ever be used on a disposable project
+The logical exporter caps each table at 100,000 rows. The runner records truncation and the independent row manifest must fail if a table's full source count is not represented. Production tables beyond that cap require the `pg_dump` path or an explicitly reviewed alternative.
 
 ---
 
-## 4. What remains genuinely unmeasured
+## 4. Production recovery remains unverified / blocked
 
-| Thing                               | Status            | Why                                                                                                           |
-| ----------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------- |
-| Production restore time             | **BLOCKED**       | requires taking a production backup, then restoring it into a scratch project — both owner-authorised actions |
-| RPO                                 | **BLOCKED**       | a property of the backup _schedule_; the schedule itself is unverified                                        |
-| Whether a production backup exists  | **BLOCKED**       | earlier finding: zero off-site bytes confirmed; no backup destination was reachable                           |
-| PITR availability                   | **UNVERIFIED**    | a platform setting; no tool available here exposes it                                                         |
-| `auth` schema / credential recovery | **EXCLUDED**      | standing owner decision; excluded from every export by design                                                 |
-| Physical/WAL recovery               | **NOT ATTEMPTED** | no tool in this environment can observe it                                                                    |
+| Item                                       | Status           | Evidence boundary                                                                 |
+| ------------------------------------------ | ---------------- | --------------------------------------------------------------------------------- |
+| Production backup artifact exists off-site | **UNVERIFIED**   | No production destination or artifact was inspected in this work.                 |
+| Production backup + restore drill          | **BLOCKED**      | Requires separate owner-authorized production backup and scratch-project restore. |
+| RPO / schedule                             | **UNVERIFIED**   | A schedule was not observed or tested.                                            |
+| PITR availability                          | **UNVERIFIED**   | No production setting was read.                                                   |
+| `auth` / credential recovery               | **EXCLUDED**     | Remains outside this logical bundle by the standing owner decision.               |
+| Storage object-byte recovery               | **NOT TESTED**   | Logical export does not carry object bytes.                                       |
+| Production RTO                             | **NOT MEASURED** | Isolated WASM/Postgres timings do not represent production operations.            |
 
-**RPO/RTO remain subject to owner approval.** The drill does not change the approved figures;
-it replaces "no restore has ever been timed" with a measured lower bound for the part that
-can be timed without touching production.
+The latest owner instruction explicitly says D1–D8 remain unauthorized; earlier repository claims of authorization or D7 ratification are superseded. D1 has passed 40/40 checks on a disposable local Supabase-shaped PostgreSQL 17.12 cluster, but that is not authorization or production execution. No production backup, data transfer, migration, deployment, production DDL/DML, credential change, or remote operation has been performed. The project was last observed healthy. D3's hosted Supabase drill and D5's off-site destination setup remain unperformed and unauthorized.
 
 ---
 
-## 5. Standing statement
+## 5. Standing conclusion
 
-- Isolated restore of the **schema**: **VERIFIED IN ISOLATED TEST**, end-to-end in ~1.8 s.
-- Isolated restore of the **data**: **NOT VERIFIED for 27 of 28 tables** — Finding A.
-- Production recovery: **NOT TESTED, BLOCKED.**
-- No production backup was taken. No data left this environment.
+- Isolated restore of the supported schema and synthetic rows: **VERIFIED IN TEST**, including full table/row coverage for the current fixture.
+- Production backup existence and recoverability: **NOT VERIFIED**.
+- Production RPO/RTO: **NOT MEASURED**.
+- Production changes: **NONE**.
 
-This is restore evidence from an isolated environment. It is **not** production recovery
-evidence and must not be presented as an achieved production RTO.
+This is isolated restore evidence only. It must not be presented as proof of production recovery or an achieved production RTO.

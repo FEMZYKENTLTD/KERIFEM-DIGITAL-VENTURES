@@ -30,8 +30,10 @@
 -- ORDER: every column is named in the `order by`, so the export is deterministic and a
 -- row-for-row diff between two exports is meaningful.
 --
--- PARTITIONS: excluded as parents-of-rows (`relispartition = false` is a filter, not an
--- assumption). Partitions of a partitioned table are exported through their parent.
+-- RELATION SCOPE: only ordinary tables are emitted. The independent catalog inventory marks
+-- partitioned tables, foreign tables and materialized views, and bundle validation refuses
+-- those until the replay path can recreate them faithfully. In particular, a partition child
+-- is never silently mistaken for an ordinary table export.
 --
 -- LIMIT: 100000 rows per table. A guard against an unbounded read, reported when hit so a
 -- truncated table is visible rather than silent.

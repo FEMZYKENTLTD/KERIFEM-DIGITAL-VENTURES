@@ -1,8 +1,9 @@
-# Restore-path architecture: two implementations, one canonical recovery path
+# Restore-path architecture: two implementations, Path A recommended
 
-**Date:** 2026-12-06 · **Status:** recommendation for D7 — nothing deleted, disabled or merged.
-Both implementations remain present, tested and runnable. This document exists so the ambiguity is
-decided by the owner rather than left to be discovered during an incident.
+**Record date:** 2026-12-06 (carried forward; not approval evidence). **Status:** the latest owner
+instruction says D7 remains unauthorized and unratified. Path A is the technical recommendation for
+recovery; Path B remains a verification instrument. This is not a governance ratification. Nothing
+has been deleted, disabled or merged; both implementations remain present and runnable.
 
 ---
 
@@ -120,10 +121,12 @@ Neither has evidence that would justify it, and both are approved-by-existence i
 
 The recovery runbook must state that a second path exists and must not be used for recovery. See
 `docs/backup-recovery-runbook-2026-12-01.md` §0a. It states, in the place an operator reads first:
-which path is canonical, what the other is for, and that the two do not carry the same guarantees.
+which path is technically recommended, what the other is for, and that the two do not carry the
+same guarantees. The current runbook also records that D7 has not been authorized or ratified.
 
-## 7. Decision required
+## 7. Technical recommendation; owner decision pending
 
-**D7 — ratify Path A as the canonical recovery path and Path B as a verification instrument.**
-This is a documentation and governance decision, not a code change. No implementation is deleted or
-disabled either way.
+**D7 is not authorized or ratified** under the latest owner instruction. The technical recommendation
+is Path A (`pg_dump` / `.kern`) for recovery, with Path B (logical capture and replay) used as a
+verification instrument. This recommendation is not a governance decision and does not make Path A
+canonical. Both implementations remain present and runnable; neither is deleted or disabled.

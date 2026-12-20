@@ -270,16 +270,50 @@ drop trigger if exists growth_task_assignment_audit on public.growth_tasks;
 create trigger growth_task_assignment_audit after update of assignee on public.growth_tasks
   for each row execute function public.growth_audit_task_assignment();
 
--- 6. Fail-closed feature gate for the application: document/CRM audit
--- readiness is observable without exposing internals.
+-- 6. Fail-closed feature gate for the application. Readiness is the conjunction
+-- of the complete audit trigger set, enabled trigger state and a read-only audit
+-- ledger for client roles. Checking one trigger was insufficient: an owner could
+-- still write CRM rows while a sibling audit trigger was absent or disabled.
 create or replace function public.growth_lifecycle_audit_ready() returns boolean
 language sql stable security definer set search_path = '' as $$
+  with expected(table_name, trigger_name, function_name) as (
+    values
+      ('growth_prospects', 'growth_prospect_audit', 'public.growth_log_prospect()'),
+      ('growth_evidence', 'growth_evidence_audit', 'public.growth_log_intelligence()'),
+      ('growth_tasks', 'growth_tasks_audit', 'public.growth_log_intelligence()'),
+      ('growth_contacts', 'growth_contacts_audit', 'public.growth_audit_lifecycle()'),
+      ('growth_communications', 'growth_communications_audit', 'public.growth_audit_lifecycle()'),
+      ('growth_notes', 'growth_notes_audit', 'public.growth_audit_lifecycle()'),
+      ('growth_opportunities', 'growth_opportunities_audit', 'public.growth_audit_lifecycle()'),
+      ('growth_proposals', 'growth_proposals_audit', 'public.growth_audit_lifecycle()'),
+      ('growth_projects', 'growth_projects_audit', 'public.growth_audit_lifecycle()'),
+      ('growth_milestones', 'growth_milestones_audit', 'public.growth_audit_lifecycle()'),
+      ('growth_project_tasks', 'growth_project_tasks_audit', 'public.growth_audit_lifecycle()'),
+      ('growth_onboarding_checklist', 'growth_onboarding_checklist_audit', 'public.growth_audit_lifecycle()'),
+      ('growth_retention_reviews', 'growth_retention_reviews_audit', 'public.growth_audit_lifecycle()'),
+      ('growth_documents', 'growth_documents_activity_audit', 'public.growth_audit_lifecycle()'),
+      ('growth_tasks', 'growth_task_assignment_audit', 'public.growth_audit_task_assignment()')
+  )
   select coalesce(public.growth_is_owner(), false)
-    and exists (select 1 from pg_catalog.pg_trigger t
-      where t.tgrelid = 'public.growth_contacts'::pg_catalog.regclass
-        and t.tgname = 'growth_contacts_audit' and not t.tgisinternal
-        and t.tgfoid = 'public.growth_audit_lifecycle()'::pg_catalog.regprocedure)
-    and not pg_catalog.has_table_privilege('authenticated', 'public.growth_activity', 'INSERT');
+    and not exists (
+      select 1 from expected e
+       where not exists (
+         select 1
+           from pg_catalog.pg_trigger t
+           join pg_catalog.pg_class c on c.oid = t.tgrelid
+           join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+          where n.nspname = 'public' and c.relname = e.table_name
+            and t.tgname = e.trigger_name and not t.tgisinternal
+            and t.tgenabled in ('O', 'A')
+            and t.tgfoid = pg_catalog.to_regprocedure(e.function_name)
+       )
+    )
+    and not pg_catalog.has_table_privilege('authenticated', 'public.growth_activity', 'INSERT')
+    and not pg_catalog.has_table_privilege('authenticated', 'public.growth_activity', 'UPDATE')
+    and not pg_catalog.has_table_privilege('authenticated', 'public.growth_activity', 'DELETE')
+    and not pg_catalog.has_table_privilege('authenticated', 'public.growth_activity', 'TRUNCATE')
+    and not pg_catalog.has_sequence_privilege('authenticated', 'public.growth_activity_id_seq', 'USAGE')
+    and not pg_catalog.has_sequence_privilege('authenticated', 'public.growth_activity_id_seq', 'UPDATE');
 $$;
 revoke all on function public.growth_lifecycle_audit_ready()
   from public, anon, authenticated, service_role;

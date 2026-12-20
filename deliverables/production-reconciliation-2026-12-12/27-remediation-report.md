@@ -1,10 +1,18 @@
 # Remediation report — register, PostgreSQL compatibility, Gate B
 
-**Date:** 2026-12-06 · **Commit:** `e744957` · **PR #37:** `OPEN`, **draft**, base `main`
+**Report date (prior version; not approval evidence):** 2026-12-06 · **Commit:** `e744957` · **PR #37:** `OPEN`, **draft**, base `main`
 **Register status:** this report **restates, and does not replace,** the canonical authorization
 register in `25-canonical-authorization-register.md`, which remains authoritative.
-**Scope:** repository-only. No merge, no draft change, no deploy, no migration, no grant, no backup,
-no recovery. `supabase/` is byte-identical to `1d2cd1e`.
+**Scope at report cutoff:** repository-only. No merge, no draft change, no deploy, no migration, no grant, no backup,
+no recovery. At that cutoff, `supabase/` was byte-identical to `1d2cd1e`.
+
+**Current owner instruction:** D1–D8 remain **NOT AUTHORIZED**. This supersedes earlier repository
+statements or tables that described those decisions as authorized or D7 as ratified; the old
+`2026-12-06` authorization-date claim is withdrawn. The register separates technical design review,
+owner approval/authorization, and execution. D1 has passed the local disposable Supabase-shaped
+PostgreSQL 17.12 test (40/40 assertions), but that does not authorize production use. Production
+backup, data transfer, migration, DDL/DML, credentials, and deployment remain unperformed. Hosted
+Supabase drill, destination setup, and secure credential handling also remain unperformed.
 
 ---
 
@@ -56,8 +64,8 @@ criteria).
 Publishing a register in one file would not have fixed this, so the fix is four-part:
 
 1. **`25-canonical-authorization-register.md`** — the single authority. D1–D8 plus merge gate **M-1**,
-   each with canonical meaning, required authorization, owner, closing evidence and status.
-   **Status of every one of D1–D8: NOT AUTHORISED.**
+   each with canonical meaning, required authorization, owner, closing evidence and status. At the
+   report cutoff, none had yet been authorized; the post-report update above records current status.
 2. **Supersession banners** on `12`, `15`, `20`, `21`, `23`, `24` — each names the canonical file and
    states that nothing in the document is current authorization.
 3. **The orphaned D9** restated in `17`/`18` as merge gate **M-1**.
@@ -65,17 +73,17 @@ Publishing a register in one file would not have fixed this, so the fix is four-
 
 ### Canonical register
 
-| ID  | Canonical meaning                                                                  | Required authorization     | Status                        |
-| --- | ---------------------------------------------------------------------------------- | -------------------------- | ----------------------------- |
-| D1  | Apply the C1 migration (Design B)                                                  | production DDL             | NOT AUTHORISED                |
-| D2  | Provision `growth_maintenance` credentials                                         | credential change          | NOT AUTHORISED                |
-| D3  | Disposable project: real backup→restore drill                                      | creates/destroys a project | NOT AUTHORISED                |
-| D4  | Rotate the legacy `service_role` key                                               | credential change          | NOT AUTHORISED                |
-| D5  | First off-site production backup                                                   | production read + write    | NOT AUTHORISED                |
-| D6  | Merge PR #37, end DRAFT                                                            | merge                      | NOT AUTHORISED                |
-| D7  | Ratify Path A (`pg_dump`) as canonical recovery, Path B as verification instrument | governance only            | NOT AUTHORISED                |
-| D8  | Apply the ten unapplied migrations                                                 | production DDL             | NOT AUTHORISED                |
-| M-1 | Merge gate: fixture-parity + C1 decided                                            | none — a condition         | limb 1 satisfied; limb 2 = D1 |
+| ID  | Canonical meaning                                                                  | Required authorization     | Current owner/design status                     | Execution state                                                                                        |
+| --- | ---------------------------------------------------------------------------------- | -------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| D1  | Apply the C1 migration (Design B)                                                  | production DDL             | NOT AUTHORIZED; design approval not established | Local disposable Supabase-shaped PostgreSQL 17.12: 40/40 checks pass; production migration not applied |
+| D2  | Provision `growth_maintenance` credentials                                         | credential change          | NOT AUTHORIZED                                  | No production LOGIN/password/secret provisioned                                                        |
+| D3  | Disposable project: real backup→restore drill                                      | creates/destroys a project | NOT AUTHORIZED                                  | No hosted disposable Supabase project or real Supabase backup→restore drill                            |
+| D4  | Rotate the legacy `service_role` key                                               | credential change          | NOT AUTHORIZED                                  | Key not rotated                                                                                        |
+| D5  | First off-site production backup                                                   | production read + write    | NOT AUTHORIZED                                  | Backup not taken; destination setup not verified                                                       |
+| D6  | Merge PR #37, end DRAFT                                                            | merge                      | NOT AUTHORIZED                                  | Last observed OPEN/draft; not merged                                                                   |
+| D7  | Ratify Path A (`pg_dump`) as canonical recovery, Path B as verification instrument | governance only            | NOT AUTHORIZED; not ratified                    | No canonical-path ratification; no implementation changed                                              |
+| D8  | Apply the ten unapplied migrations                                                 | production DDL             | NOT AUTHORIZED                                  | Ten unapplied migrations not applied                                                                   |
+| M-1 | Merge gate: fixture-parity + C1 decided                                            | none — a condition         | C1 owner decision not established               | Fixture-parity passed; C1 decision limb unsatisfied, so merge remains blocked                          |
 
 Never to be re-granted, under any identifier: any `service_role` privilege on the four GrowthOS
 tables; `migration repair`; re-baselining onto a new project.
@@ -222,8 +230,9 @@ failure mode already found twice in this review.
 
 ### Architectural changes
 
-1. **Two restore implementations, one canonical** — `backup.mjs`/`restore.mjs` (pg_dump) is the
-   recovery path; `logical-backup.mjs`/`replay.mjs` is a verification instrument.
+1. **Two restore implementations; Path A is technically recommended, D7 not ratified** —
+   `backup.mjs`/`restore.mjs` (pg_dump) is the recommended recovery path; `logical-backup.mjs`/`replay.mjs`
+   is a verification instrument. Owner ratification remains unauthorized.
 2. **DR completeness made independent of the manifest** — catalog-vs-export census plus a
    fail-closed guard.
 3. **Gate A as its own job** with real binaries and `exit 42` when it cannot run.
@@ -290,7 +299,7 @@ fails at `stage=compat` before dumping.
 
 | #            | Finding                                                        | Blocks merge? | Blocks prod readiness? | Status                                                                                                       |
 | ------------ | -------------------------------------------------------------- | ------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------ |
-| H1           | Restore paths previously undocumented                          | No            | No                     | **Resolved** (runbook §0a, `22`); needs **D7**                                                               |
+| H1           | Restore paths previously undocumented                          | No            | No                     | **Resolved** (runbook §0a, `22`); D7's formal owner ratification remains unauthorized                        |
 | H2           | Recovery never executed against real Supabase                  | No            | **Yes**                | **Open** — needs **D3**                                                                                      |
 | H3           | PG 17.12 vs 16.2 toolchain                                     | No            | **Yes**                | **Mitigated** — predicate + `stage=compat` + CI 16/17 matrix. Cannot be closed without a 17.x drill (**D3**) |
 | H4           | Conflicting `D`-number registers                               | No            | No                     | **Resolved** — canonical register + mechanical check; mutation-proven                                        |
@@ -298,7 +307,7 @@ fails at `stage=compat` before dumping.
 | M2           | `restore.mjs` not atomic across calls                          | No            | No                     | Open — documented; prints `INCOMPLETE:`                                                                      |
 | M3           | `--no-owner` divergence                                        | No            | No                     | Open — documented                                                                                            |
 | M4           | Gate A fixture ≠ production shape                              | No            | No                     | Open — documented in `22` §2                                                                                 |
-| M5           | C1 attribution ambiguity                                       | No            | **Yes**                | Open — **D1**                                                                                                |
+| M5           | C1 attribution ambiguity                                       | No            | **Yes**                | Local D1 verification green; production application remains pending under D1                                 |
 | **M6 (new)** | 161 image assets (~81 MB) + ~1,100 lines UI unrelated to scope | **No**        | No                     | **Accepted as-is** — referenced and functional; splitting needs your approval                                |
 | **M7 (new)** | PG17 CI leg depends on the PGDG repository                     | No            | No                     | **Unverified from sandbox** — next CI run is the test; the leg fails loudly rather than silently testing 16  |
 
@@ -319,24 +328,30 @@ empty artifact — but it has still never been exercised with 17.x client binari
 
 ---
 
-## 10. Actions requiring your authorization
+## 10. Authorization record and execution state
 
-None performed. **D1–D8 are all unauthorised**, per §2. Nothing in this phase constitutes approval of
-any of them, and D6 (merge) is yours alone.
+At this report's cutoff, none of D1–D8 had been performed. The latest owner instruction explicitly
+states that D1–D8 remain unauthorized; earlier repository claims of authorization and D7 ratification
+are superseded. D1 is verified only in a disposable local PostgreSQL 17.12 cluster. No production
+backup, data transfer, migration, DDL/DML, credentials, merge, or deployment was performed.
 
 ---
 
 ## 11. Verdict
 
-**READY WITH EXPLICITLY ACCEPTABLE DOCUMENTATION RISKS.**
+**LOCAL D1 VERIFICATION GREEN; D1–D8 UNAUTHORIZED; PRODUCTION OPERATIONS UNPERFORMED.**
 
-The three items you raised are remediated and each is backed by a test that fails when the fix is
-removed: the register by a 6-check mechanical invariant, the version predicate by 14 tests and two
-mutations, Gate B by a definition rather than a fake gate. No migration, grant, DDL, DML or production
-operation was performed; `supabase/` is untouched.
+The report's original register, version predicate, and Gate B claims remain backed by their recorded
+checks. In this continuation the actual D1 draft was applied twice in a disposable local
+Supabase-shaped PostgreSQL 17.12 cluster and passed **40/40** assertions (see
+`evidence/c1-verification-2026-12-06/c1-applied-migration-results.md`), including trigger attribution,
+the maintenance RLS/column-grant boundary, actor FK/shape, and `service_role` denial. This did not
+touch a hosted or production project. `supabase/` now contains the unapplied D1 draft;
+no production migration, grant, DDL, DML, backup, credential change, merge, or deployment occurred.
 
-The residual risks are explicit rather than hidden: H2/H3/M5 are production-readiness blockers
-requiring D1 and D3, M6 accepts an out-of-scope asset payload into the merge, and M7 leaves the PG17
-CI leg's PGDG install unverified until the next run.
+All D1–D8 remain unauthorized. No D2 credentials, D3 hosted Supabase backup/restore drill, D4 key
+rotation, D5 off-site backup, D6 merge, or D8 production migration has occurred. M6 remains an
+accepted out-of-scope asset payload, and M7's PG17 CI install remains unverified until the next run.
 
-PR #37 stays **OPEN** and **DRAFT**. Awaiting your explicit approval.
+PR #37 was last observed **OPEN** and **DRAFT**. D6 remains unauthorized and no merge was performed
+in this turn.

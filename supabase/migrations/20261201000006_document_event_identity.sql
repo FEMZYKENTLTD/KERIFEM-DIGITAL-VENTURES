@@ -85,16 +85,34 @@ begin
 end; $$;
 revoke all on function public.growth_authorize_document_access(uuid) from public, anon, authenticated, service_role;
 grant execute on function public.growth_authorize_document_access(uuid) to authenticated;
--- Fail-closed feature gate for app/database rollout skew.
+-- Fail-closed feature gate for app/database rollout skew. Both document ledgers
+-- are required: this table's event history and the lifecycle activity entry. A
+-- single surviving trigger is not a fully audited document change.
 create or replace function public.growth_document_audit_ready() returns boolean
 language sql stable security definer set search_path = '' as $$
   select coalesce(public.growth_is_owner(), false)
-    and exists (select 1 from pg_catalog.pg_trigger t
-      where t.tgrelid = 'public.growth_documents'::pg_catalog.regclass
-        and t.tgname = 'growth_document_audit_change' and not t.tgisinternal
-        and t.tgenabled in ('O', 'A')
-        and t.tgfoid = 'public.growth_document_audit_change()'::pg_catalog.regprocedure)
-    and not pg_catalog.has_table_privilege('authenticated', 'public.growth_document_events', 'INSERT');
+    and exists (
+      select 1 from pg_catalog.pg_trigger t
+        join pg_catalog.pg_class c on c.oid = t.tgrelid
+        join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relname = 'growth_documents'
+         and t.tgname = 'growth_document_audit_change' and not t.tgisinternal
+         and t.tgenabled in ('O', 'A')
+         and t.tgfoid = pg_catalog.to_regprocedure('public.growth_document_audit_change()')
+    )
+    and exists (
+      select 1 from pg_catalog.pg_trigger t
+        join pg_catalog.pg_class c on c.oid = t.tgrelid
+        join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+       where n.nspname = 'public' and c.relname = 'growth_documents'
+         and t.tgname = 'growth_documents_activity_audit' and not t.tgisinternal
+         and t.tgenabled in ('O', 'A')
+         and t.tgfoid = pg_catalog.to_regprocedure('public.growth_audit_lifecycle()')
+    )
+    and not pg_catalog.has_table_privilege('authenticated', 'public.growth_document_events', 'INSERT')
+    and not pg_catalog.has_table_privilege('authenticated', 'public.growth_document_events', 'UPDATE')
+    and not pg_catalog.has_table_privilege('authenticated', 'public.growth_document_events', 'DELETE')
+    and not pg_catalog.has_table_privilege('authenticated', 'public.growth_document_events', 'TRUNCATE');
 $$;
 revoke all on function public.growth_document_audit_ready() from public, anon, authenticated, service_role;
 grant execute on function public.growth_document_audit_ready() to authenticated;

@@ -262,6 +262,77 @@ if (isMain) {
     );
   });
 
+  await test('audit readiness requires every enabled lifecycle and document trigger', async () => {
+    const { db, failures } = await productionPlusPending();
+    try {
+      assert.deepEqual(failures, [], 'the readiness fixture migrations must apply cleanly');
+      await db.exec(`
+        insert into auth.users(id,email,email_confirmed_at)
+        values ('c4bc43b2-d5bd-448e-bac8-02f87df9dcc8','femzykenterprisesltd@gmail.com',now())
+        on conflict (id) do nothing;
+        set role authenticated;
+        select set_config('request.jwt.claim.sub','c4bc43b2-d5bd-448e-bac8-02f87df9dcc8',false);
+      `);
+      assert.equal(
+        (await db.query('select public.growth_lifecycle_audit_ready() as ready')).rows[0].ready,
+        true,
+        'complete lifecycle trigger set should be ready for the owner',
+      );
+      assert.equal(
+        (await db.query('select public.growth_document_audit_ready() as ready')).rows[0].ready,
+        true,
+        'both document audit ledgers should be ready for the owner',
+      );
+
+      await db.exec(
+        'reset role; alter table public.growth_evidence disable trigger growth_evidence_audit;',
+      );
+      await db.exec(
+        `set role authenticated; select set_config('request.jwt.claim.sub','c4bc43b2-d5bd-448e-bac8-02f87df9dcc8',false);`,
+      );
+      assert.equal(
+        (await db.query('select public.growth_lifecycle_audit_ready() as ready')).rows[0].ready,
+        false,
+        'a disabled trigger anywhere in the lifecycle set must fail readiness',
+      );
+      await db.exec(
+        'reset role; alter table public.growth_evidence enable trigger growth_evidence_audit;',
+      );
+
+      await db.exec(
+        'alter table public.growth_documents disable trigger growth_document_audit_change;',
+      );
+      await db.exec(
+        `set role authenticated; select set_config('request.jwt.claim.sub','c4bc43b2-d5bd-448e-bac8-02f87df9dcc8',false);`,
+      );
+      assert.equal(
+        (await db.query('select public.growth_document_audit_ready() as ready')).rows[0].ready,
+        false,
+        'disabled document-event trigger must fail readiness',
+      );
+      await db.exec(
+        'reset role; alter table public.growth_documents enable trigger growth_document_audit_change;',
+      );
+
+      await db.exec(
+        'alter table public.growth_documents disable trigger growth_documents_activity_audit;',
+      );
+      await db.exec(
+        `set role authenticated; select set_config('request.jwt.claim.sub','c4bc43b2-d5bd-448e-bac8-02f87df9dcc8',false);`,
+      );
+      assert.equal(
+        (await db.query('select public.growth_document_audit_ready() as ready')).rows[0].ready,
+        false,
+        'disabled lifecycle document trigger must fail readiness',
+      );
+      await db.exec(
+        'reset role; alter table public.growth_documents enable trigger growth_documents_activity_audit;',
+      );
+    } finally {
+      await db.close();
+    }
+  });
+
   await test('applying 06 before 03 fails, proving the ordering constraint is real', async () => {
     // 06 depends on growth_document_events, which 03 creates. If this passes, the
     // ordering claim in the reconciliation report is not actually a constraint.
