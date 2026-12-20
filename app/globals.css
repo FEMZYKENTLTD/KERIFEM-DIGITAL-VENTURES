@@ -4024,7 +4024,8 @@ body::after {
 .graphics-lightbox {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  /* Sit above the sticky corporate navigation (z-index: 100). */
+  z-index: 110;
   display: grid;
   place-items: center;
   background: rgba(0, 0, 0, 0.78);
