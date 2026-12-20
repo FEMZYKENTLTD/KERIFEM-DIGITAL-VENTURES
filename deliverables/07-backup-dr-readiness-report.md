@@ -1,8 +1,10 @@
 # KERIFEM DIGITAL VENTURES — Backup and Disaster-Recovery Readiness Report
 
-**Generated:** 2026-12-02 (UTC) · Evidence-labelled per `deliverables/01-executive-technical-status.md` · Workstream G.
+**Generated:** 2026-12-02 (UTC) · Historical Workstream G snapshot.
 
-> **Bottom line: NOT production-ready for backup/DR. Zero off-site bytes. No verified restore. `growth_backup_runs` ledger (000005) not applied. Destination not provisioned. Cron suspended.** All backup claims below distinguish tested-local vs simulated vs not-proven.
+> **Superseded migration-status note:** at this report's cutoff, migration 000005 was not applied. The current 28-row ledger now contains its row; see `docs/production-migration-execution-2026-12-06.md`. This report is not a current backup-settings or off-site-bytes audit. Its backup/restore findings describe the 2026-12-02 snapshot only; no backup, restore, or production change was performed in the current read-only investigation.
+
+> **Historical bottom line:** backup/DR was not production-ready at the 2026-12-02 cutoff. All claims below distinguish that snapshot's tested-local vs simulated vs not-proven evidence.
 
 ---
 
@@ -16,7 +18,7 @@
 | Destination safety gate F9 (fail-closed: repo alias, PAT shape, private check, unauthenticated asset fetch → revoked)                                                | **Implemented + unit-tested (mocked, 8 scenarios)**                                       | `[LOCAL] github-releases.test.mjs PASS`; `scripts/backup/lib/destinations.mjs` `assertBackupRepoSafe()`                                 |
 | pg_dump / pg_restore (`--exclude-schema=auth`, tar-member confinement, `--no-same-owner`, `--single-transaction`, restore refuses production ref / non-empty target) | **Implemented** (not executed against production)                                         | `[SRC] backup.mjs, restore.mjs`                                                                                                         |
 | Retention (daily 7 / weekly 4 / monthly 12; F4 no-known-verified ⇒ deletes refused)                                                                                  | **Implemented + unit-tested**                                                             | `[LOCAL] retention.test.mjs PASS`                                                                                                       |
-| `growth_backup_runs` ledger (migration 000005)                                                                                                                       | **NOT applied** — table absent remotely                                                   | `[PROD-RO: storage/table absent] [SRC: 000005.sql]`                                                                                     |
+| `growth_backup_runs` ledger (migration 000005)                                                                                                                       | **At 2026-12-02 cutoff: NOT applied** — superseded by current ledger row                  | `[PROD-RO: storage/table absent at report cutoff] [SRC: 000005.sql]`; see current execution report |
 | `/admin/backup` dashboard (3-state done/pending/unknown)                                                                                                             | **Implemented** — degrades honestly when ledger absent                                    | `[SRC] app/admin/backup/*`                                                                                                              |
 | Local PG16 end-to-end drill                                                                                                                                          | **PASSED locally** (34/34 tables, row counts, unicode, RLS non-owner 0 rows, anon denied) | `[LOCAL: scripts/backup/test/local-pg-integration.sh — ALL STAGES PASSED]` — **local only, not off-site, not Supabase, not production** |
 

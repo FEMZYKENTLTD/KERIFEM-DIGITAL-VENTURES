@@ -1,6 +1,14 @@
 # Migration review package — PR #35 (2026-12-01)
 
-_For the owner (femzykenterprisesltd@gmail.com). Everything in this document is a proposal. **No migration has been applied to production.** PR #35 is open, the Vercel preview is live, and CI is green at the head of this branch. Nothing merges, promotes, applies, emails, or spends without your explicit approval._
+> **Historical proposal and production snapshot.** Its “not applied” and approval-pending statements
+> describe the state at the 2026-12-01 review cutoff, not current production. The later owner
+> instruction authorized D1/D8; earlier execution records, current ledger presence, and catalog
+> checks support application. Stored statement comments for 000001–000009 still say proposed/not
+> applied, while the repository source headers are neutral; neither set of comments is execution
+> metadata. Exact chronology needs Supabase audit confirmation. See
+> `docs/production-migration-execution-2026-12-06.md`.
+
+_At the 2026-12-01 review cutoff, the migrations were proposals and had not been applied. PR #35, Vercel preview, and CI status below are also historical observations. This file is not current approval or execution guidance; use the canonical authorization register and current production report. Nothing in this proposal authorizes a new migration, production action, merge, email, or spend._
 
 _Owner's stated priority: a secure, genuinely operational GrowthOS — not a green CI pipeline. This package exists so you can approve or reject each of the four migrations independently, with full SQL, rollback procedures, dependencies, and honest evidence._
 

@@ -19,6 +19,14 @@
  * Fixture-only state that cannot exist on Supabase (or vice versa) is declared
  * explicitly so it cannot masquerade as parity.
  *
+ * IMPORTANT: the checked-in baseline is stamped 2026-12-10 and encodes a pre-hardening
+ * state. The current production report records 28 ledger entries and post-migration catalog
+ * observations, but the report/session date, database clock, and generated ledger versions
+ * conflict, so this file does not infer the baseline's exact timing relative to execution.
+ * This is a historical-baseline regression test, NOT a live or current-schema parity check.
+ * See docs/production-migration-execution-2026-12-06.md; do not infer current production
+ * differences from this snapshot without a fresh, separately approved capture.
+ *
  * Run: npm run test:fixture-parity
  */
 import { readFileSync } from 'node:fs';
@@ -40,20 +48,21 @@ const INTENTIONAL = {
     'The fixture has no Supabase platform roles (authenticator, dashboard_user, ' +
     'pgbouncer, supabase_*, etl). PGlite requires its bootstrap postgres role to remain ' +
     'SUPERUSER, while production postgres is NOSUPERUSER; BYPASSRLS still matches. The ' +
-    'fixture also includes growth_maintenance, a repository-only NOLOGIN role created by ' +
-    'the unauthorized C1 draft; production does not have that role.',
+    'fixture also includes growth_maintenance, a NOLOGIN role created by C1. The 2026-12-10 ' +
+    'baseline predates C1, so this role was absent from that snapshot; it now exists in production.',
   defaultPrivileges:
-    'Production carries the same default privileges under TWO grantors, postgres and ' +
-    'supabase_admin, because Supabase provisions both. The fixture reproduces the ' +
-    'postgres set, which is the one that produces the vulnerability. The supabase_admin ' +
-    'set is redundant for every assertion here and would require a role the fixture ' +
-    'does not model.',
+    'The 2026-12-10 production baseline carried defaults under TWO grantors, postgres and ' +
+    'supabase_admin, because Supabase provisions both. This fixture reproduces the baseline ' +
+    'postgres set; it does not model supabase_admin. The current live defaults are different ' +
+    'after migration 000010 and are recorded in the production execution report.',
   objects:
-    'The fixture builds the repository migration set, including the unauthorized C1 ' +
-    'draft. Production additionally has the five enquiry_* migrations that exist only in ' +
-    'the hosted project, reconstructed in the fixture from supabase/enquiries.sql. ' +
-    'Objects that differ between fixture and production are listed as KNOWN_GAPS below ' +
-    'rather than hidden.',
+    'The fixture builds the repository migration set, including C1. The baseline encodes a ' +
+    'pre-C1/pre-hardening object state; separate current production evidence records the ' +
+    'later ledger and catalog observations. This fixture does not establish live parity or ' +
+    'execution chronology. Production also has the five enquiry_* migrations that exist ' +
+    'only in the hosted project, reconstructed in the fixture from supabase/enquiries.sql. ' +
+    'Objects that differ from the captured baseline are listed as KNOWN_GAPS below rather ' +
+    'than hidden.',
   forceRls: 'Neither side uses FORCE ROW LEVEL SECURITY; asserted equal, not assumed.',
 };
 
@@ -80,9 +89,9 @@ check('fixture builds without errors', failures.length === 0, failures.join('; '
   // A comparison against an empty fixture passes trivially. Require the fixture to
   // actually contain the production function set before comparing anything.
   check(
-    'fixture actually contains the production function set',
+    'fixture actually contains the captured-baseline function set',
     n.n >= baseline.privilege_facts.functions_total,
-    `fixture has ${n.n} public functions, production has ${baseline.privilege_facts.functions_total}`,
+    `fixture has ${n.n} public functions, baseline has ${baseline.privilege_facts.functions_total}`,
   );
 }
 
@@ -102,20 +111,20 @@ for (const role of ['anon', 'authenticated', 'service_role']) {
   const fx = fxRoles.find((r) => r.startsWith(`${role}:`));
   const prod = prodRoles.find((r) => r.startsWith(`${role}:`));
   check(
-    `role ${role} matches production exactly`,
+    `role ${role} matches the captured production baseline exactly`,
     fx === prod,
-    `fixture ${fx ?? 'MISSING'} vs production ${prod ?? 'MISSING'}`,
+    `fixture ${fx ?? 'MISSING'} vs captured baseline ${prod ?? 'MISSING'}`,
   );
 }
 const fxPostgres = fxRoles.find((r) => r.startsWith('postgres:'));
 const prodPostgres = prodRoles.find((r) => r.startsWith('postgres:'));
 check(
-  'role postgres keeps the production BYPASSRLS attribute',
+  'role postgres keeps the captured-baseline BYPASSRLS attribute',
   /:bypass=true$/.test(fxPostgres ?? '') && /:bypass=true$/.test(prodPostgres ?? ''),
   `fixture ${fxPostgres ?? 'MISSING'} vs production ${prodPostgres ?? 'MISSING'}`,
 );
 check(
-  'postgres superuser mismatch is the documented PGlite bootstrap limitation',
+  'postgres superuser mismatch vs the captured baseline is the documented PGlite bootstrap limitation',
   fxPostgres === 'postgres:super=true:bypass=true' &&
     prodPostgres === 'postgres:super=false:bypass=true',
   `fixture ${fxPostgres ?? 'MISSING'} vs production ${prodPostgres ?? 'MISSING'}`,
@@ -128,7 +137,7 @@ const declared = (r) =>
   /^web_user:/.test(r) ||
   r === 'growth_maintenance:super=false:bypass=false';
 check(
-  'fixture has no undeclared role that production lacks',
+  'fixture has no undeclared role absent from the captured baseline',
   fxRoles.every(declared),
   `undeclared fixture roles: ${fxRoles.filter((r) => !declared(r)).join(', ')}`,
 );
@@ -162,9 +171,9 @@ for (const t of ['r', 'S', 'f']) {
   const fx = fxDef.find((d) => d.includes(`:${t}:`));
   const prod = prodDef.find((d) => d.includes(`:${t}:`));
   check(
-    `default privileges for object type ${t} match production`,
+    `default privileges for object type ${t} match the captured production baseline`,
     Boolean(fx) && Boolean(prod),
-    `fixture ${fx ?? 'MISSING'} vs production ${prod ?? 'MISSING'}`,
+    `fixture ${fx ?? 'MISSING'} vs captured baseline ${prod ?? 'MISSING'}`,
   );
 }
 
@@ -204,19 +213,19 @@ const fxRevoked = (
 ).rows.map((r) => r.relname);
 const prodRevoked = [...(baseline.privilege_facts.service_role_revoked_tables ?? [])].sort();
 check(
-  'service_role is revoked on exactly the same relations as production',
+  'service_role is revoked on exactly the same relations as the captured baseline',
   JSON.stringify(fxRevoked) === JSON.stringify(prodRevoked),
   `fixture-only: ${fxRevoked.filter((t) => !prodRevoked.includes(t)).join(', ') || 'none'}; production-only: ${prodRevoked.filter((t) => !fxRevoked.includes(t)).join(', ') || 'none'}`,
 );
 check(
-  'the vulnerability reproduces: anon holds TRUNCATE pre-fix',
+  'the vulnerability reproduces: anon held TRUNCATE in the pre-fix baseline',
   facts.anon_trunc > 0 && baseline.privilege_facts.anon_holds_truncate_on_tables > 0,
-  `fixture ${facts.anon_trunc} tables, production ${baseline.privilege_facts.anon_holds_truncate_on_tables}`,
+  `fixture ${facts.anon_trunc} tables, baseline ${baseline.privilege_facts.anon_holds_truncate_on_tables}`,
 );
 check(
-  'authenticated holds TRUNCATE pre-fix on both sides',
+  'authenticated held TRUNCATE pre-fix in fixture and captured baseline',
   facts.auth_trunc > 0 && baseline.privilege_facts.authenticated_holds_truncate_on_tables > 0,
-  `fixture ${facts.auth_trunc}, production ${baseline.privilege_facts.authenticated_holds_truncate_on_tables}`,
+  `fixture ${facts.auth_trunc}, baseline ${baseline.privilege_facts.authenticated_holds_truncate_on_tables}`,
 );
 
 // --- 4. function security settings ---------------------------------------
@@ -226,15 +235,15 @@ const purge = (
   )
 )[0];
 check(
-  'purge_site_analytics is SECURITY DEFINER on both sides',
+  'purge_site_analytics is SECURITY DEFINER in fixture and captured baseline',
   purge?.prosecdef === true &&
     baseline.privilege_facts.purge_site_analytics_security_definer === true,
 );
 check(
-  'purge_site_analytics search_path is unpinned pre-fix on both sides',
+  'purge_site_analytics search_path is unpinned pre-fix in fixture and captured baseline',
   /search_path=public/.test(purge?.cfg ?? '') &&
     /NOT pinned/.test(baseline.privilege_facts.purge_site_analytics_search_path),
-  `fixture "${purge?.cfg}", production "${baseline.privilege_facts.purge_site_analytics_search_path}"`,
+  `fixture "${purge?.cfg}", baseline "${baseline.privilege_facts.purge_site_analytics_search_path}"`,
 );
 // Compare the SET of pinned function names, not a count: a count can match while the
 // membership differs, which is exactly the kind of false parity this file exists to
@@ -243,14 +252,15 @@ check(
 // search_path as `search_path=""`, and inside a JS template that quote pairing is easy
 // to get wrong -- an earlier version of this line silently matched nothing and
 // reported every pinned function as missing.
-// The fixture is the repository set, which INCLUDES the nine December migrations that
-// production has not applied. Functions they create are therefore expected to be
-// fixture-only; everything else must match production exactly.
+// This fixture intentionally represents the 2026-12-10 pre-hardening baseline by
+// applying the repository set with applySecurity:false. Functions absent from that
+// captured baseline are therefore fixture-only here; this does not describe the current
+// production schema.
 const prodOnlyExpected = ['enquiry_metrics'];
 const fixtureOnlyExpected = [
   ...(baseline.privilege_facts.functions_created_by_unapplied_december_migrations ?? []),
-  // D1's C1 migration is a repository draft and is absent from production. Its helper is
-  // expected in this full-repository fixture only; this does not imply authorization.
+  // C1 was absent from the 2026-12-10 baseline; this historical fixture contains it.
+  // Current production has since applied C1 (see the execution report).
   'growth_c1_actor_id',
 ];
 
@@ -294,7 +304,7 @@ const owners = (
 `)
 ).map((r) => r.o);
 check(
-  'every public relation and function is owned by postgres, as in production',
+  'every public relation and function is owned by postgres, as in the captured baseline',
   owners.length === 1 && owners[0] === 'postgres',
   `owners: ${owners.join(', ')}`,
 );
@@ -308,12 +318,12 @@ const rls = (
 `)
 )[0];
 check(
-  'every table has RLS enabled and none forces it, as in production',
+  'every table has RLS enabled and none forces it, as in the captured baseline',
   rls.on_ === rls.total && rls.forced === 0,
-  `fixture ${rls.on_}/${rls.total} on, ${rls.forced} forced; production 28/28 on, 0 forced`,
+  `fixture ${rls.on_}/${rls.total} on, ${rls.forced} forced; baseline 28/28 on, 0 forced`,
 );
 check(
-  'production also has zero FORCE RLS (declared, not assumed)',
+  'captured baseline also has zero FORCE RLS (declared, not assumed)',
   baseline.privilege_facts.relations_with_force_rls === 0 &&
     baseline.privilege_facts.enquiries_force_rls === false,
 );
@@ -326,9 +336,9 @@ check(
  */
 const KNOWN_GAPS = [
   {
-    what: 'Production carries default privileges under both postgres and supabase_admin; the fixture only under postgres.',
+    what: 'The 2026-12-10 baseline carried default privileges under both postgres and supabase_admin; the fixture only models postgres.',
     impact:
-      'none for these assertions: both grantors produce the same open privileges on new objects.',
+      'this records the difference between the historical baseline and the current live catalog in the execution report; this test does not establish when migration 000010 executed.',
   },
   {
     what: 'Production has 15 platform roles the fixture does not model.',
@@ -345,9 +355,9 @@ const KNOWN_GAPS = [
       'a table-by-table ACL comparison differs by design; parity is asserted on the default-privilege MECHANISM, role attributes, ownership, RLS posture and the vulnerable function, not on the already-tightened grants.',
   },
   {
-    what: 'The unauthorized C1 Design B draft creates growth_maintenance and growth_c1_actor_id, neither of which exists in production.',
+    what: 'The 2026-12-10 baseline predates C1; this historical fixture includes growth_maintenance and growth_c1_actor_id, which were absent from that snapshot.',
     impact:
-      'these objects are present only in the repository fixture; D1–D8 remain unauthorized, and no production application is claimed.',
+      'this is a fixture-versus-historical-baseline difference only. The owner decision recorded 2026-12-06 authorized C1, and separate execution/catalog evidence supports application; this test does not establish event timing or live production parity.',
   },
   {
     what: 'enquiry_metrics is reconstructed from the prod-only migration rather than reproduced from its file, which is not in this repository.',

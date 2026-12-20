@@ -1,232 +1,111 @@
-# `MIGRATIONS_FAILED` — root cause and safe recovery
+# `MIGRATIONS_FAILED` — archived hypothesis; current diagnosis unresolved
 
-**Date:** 2026-12-12 · **Status:** explained. **Nothing was retried, repaired, marked applied,
-or changed.** All inspection was read-only.
+> **Current status:** Supabase still reports default branch `main`, UUID
+> `f4737ec7-8e51-473c-8774-30bc814038ae`, as `MIGRATIONS_FAILED`. The cause and whether the
+> status is stale or active/reproducible remain **UNVERIFIED**. Healthy project/service results
+> do not clear this branch status. Available management tools do not expose the replay/build-log
+> body. Do not use this historical file as a diagnosis, recovery procedure, or authorization.
+>
+> **Chronology:** this archived artifact is stored under a `2026-12-12` path while the current
+> report/session is dated `2026-12-06`; a read-only database clock query returned
+> `2026-12-20 13:54:46.161446+00` (UTC). The chronology is unresolved. Current evidence and the
+> copy-ready support request are in `docs/production-migration-execution-2026-12-06.md` and
+> `docs/supabase-support-escalation-2026-12-06.md`; the conditional plan is
+> `docs/supabase-post-support-remediation-plan-2026-12-06.md`.
 
-Evidence classes: **VERIFIED LIVE**, **VERIFIED IN ISOLATED TEST**, **REPOSITORY-VERIFIED**,
-**OFFICIAL DOCUMENTATION**, **UNVERIFIED**, **BLOCKED**.
+**No production reset, migration replay/push/repair, ledger edit, DDL/DML, ACL change, or other
+production change was performed in the read-only continuation.** No Support case is claimed open.
 
----
+## Current evidence, not diagnosis
 
-## 1. Root cause
+- The branch API returns `main` as the default branch, `MIGRATIONS_FAILED`, with
+  `created_at=updated_at=2026-11-23T19:20:55.619482+00:00`; equal timestamps do **not** establish
+  when the failure occurred or whether it remains active.
+- Project and listed services report `ACTIVE_HEALTHY`. Those statuses do not explain or resolve
+  the branch result. Realtime's auxiliary connection/region fields remain unverified.
+- The migration-list endpoint and read-only `supabase_migrations.schema_migrations` query each
+  return 28 rows. The current read-only reconciliation maps five historical Enquiries rows and
+  23 repository-mapped rows. Of those 23 stored bodies, 21 normalized text comparisons match,
+  one Gmail body differs by statement grouping (the earlier catalog-equivalence claim was not
+  repeated against production), and `20261220130230` differs by the missing trigger-enabled
+  predicate documented in the current report. These differences are replay-fidelity evidence,
+  **not a proven branch-failure cause**.
+- No available connector result exposed the failing replay statement, SQLSTATE/error, job ID,
+  or branch audit history. The exact failed operation and stale-versus-active state therefore
+  remain unknown. No root-cause ranking is supported by the available evidence.
+- Database version strings and timestamps need provider-side chronology confirmation. The
+  migration table has no `applied_at` column; do not infer execution time from generated version
+  strings, branch timestamps, repository headers, or archived report dates.
 
-**The status is a control-plane label, not a database state.** It records the outcome of the
-last preview-branch build attempt, not whether the database is sound.
+## Stored SQL status comments and repository-source provenance
 
-**VERIFIED LIVE** — the decisive evidence:
+A fresh read-only query inspected comment lines inside the stored `statements` arrays. It
+returned nine stored SQL comments that say “PROPOSED — NOT APPLIED” or “Proposed for owner
+review only.” The earlier draft of this repository reconciliation had added comment-only
+`Production status: APPLIED` headers; those status claims have been replaced with neutral source-
+provenance notes because SQL comments do not establish execution state. C1's source header is also
+neutral. The exact stored comments remain evidence of what was captured, not proof of application
+or non-application:
 
-| Observation                | Value                              |
-| -------------------------- | ---------------------------------- |
-| Branch `main` `created_at` | `2026-11-23T19:20:55.619482+00:00` |
-| Branch `main` `updated_at` | `2026-11-23T19:20:55.619482+00:00` |
-| Branch `is_default`        | `true`                             |
-| Branch project status      | `ACTIVE_HEALTHY`                   |
-| Production Postgres        | **ACTIVE_HEALTHY**, PG 17.12       |
+| Stored ledger version | Repository migration                                   | Stored statement comment                                                          |
+|---|---|---|
+| `20261220124909`      | `20261201000001_attribution_view_service_role.sql`     | `PROPOSED — NOT APPLIED. Owner approval required (PR #35 review).`                |
+| `20261220124951`      | `20261201000002_task_assignment_notifications.sql`     | `PROPOSED — NOT APPLIED. Owner approval required (PR #35 review).`                |
+| `20261220125007`      | `20261201000003_document_management.sql`               | `PROPOSED — NOT APPLIED. Owner approval required (PR #35 review).`                |
+| `20261220125021`      | `20261201000004_growthos_lifecycle_owner_policies.sql` | `PROPOSED — NOT APPLIED. Owner approval required (PR #35 review).`                |
+| `20261220130215`      | `20261201000005_backup_runs.sql`                       | `2026-12-01 (PROPOSED — NOT APPLIED. Apply only after owner approval.)`           |
+| `20261220130230`      | `20261201000006_document_event_identity.sql`           | `Proposed for owner review only. Requires 000003; do not apply to production`     |
+| `20261220130253`      | `20261201000007_audit_event_integrity.sql`             | `PROPOSED — NOT APPLIED. Owner approval required. Requires 20261201000002/03/04.` |
+| `20261220130311`      | `20261201000008_site_analytics_purge_hardening.sql`    | `PROPOSED — NOT APPLIED. Owner approval required before production execution.`    |
+| `20261220130325`      | `20261201000009_anon_privilege_hardening.sql`          | `PROPOSED — NOT APPLIED. Owner approval required before production execution.`    |
 
-`created_at == updated_at`. The status string has **not been recomputed since the branch
-record was first written**. Whatever produced `MIGRATIONS_FAILED` did so on or before
-2026-11-23 and the platform has not revisited the record.
+Two nearby comments are not application-status evidence: the stored `20261220130352`
+(`20261201000010_default_privilege_hardening`) statement has a rollback-section comment
+“not applied; copy into a new migration if a revert is ever required,” which describes the
+rollback SQL, not the migration's status; the stored C1 statement had no matching proposal/not-
+applied comment in this scan.
 
-**OFFICIAL DOCUMENTATION.** Supabase's branching documentation states that a branch is built
-by _replaying the migration history against a fresh database_, and that when that replay fails
-the branch is left empty or partial with status `MIGRATIONS_FAILED`. It further states that
-this _"almost always means the migration history on main is out of sync with its actual live
-schema, commonly because a change was made directly in the SQL Editor... that was never
-captured as a migration file."_
+**Resolution of the apparent conflict:** SQL comments are not execution metadata. They neither
+prove that a migration was applied nor prove that it was not. Prior authorized Supabase
+`create_migration` invocations are recorded as successful, and the earlier execution report
+records post-run live catalog checks; the present ledger and catalog evidence corroborate the
+recorded application state. The current 28 ledger rows alone establish ledger presence, not an
+independently timestamped execution event. Supabase must reconcile the stored comments with its
+migration/run audit and authoritative timestamps. The text normalizer used for the 21 SQL
+matches strips line comments, so those normalized matches do **not** resolve this provenance
+conflict. No stored comment was edited, and no ledger row was changed or repaired.
 
-**REPOSITORY-VERIFIED — this is exactly the condition that exists here.**
+## Historical conclusions explicitly withdrawn
 
-Every migration in the ledger was applied through a mechanism that stored SQL in
-`supabase_migrations.schema_migrations.statements`, and **all resulting objects are owned by
-`postgres`** (`enquiries`, `enquiry_metrics()`, `growth_prospects`,
-`site_analytics_events` — **VERIFIED LIVE**). The repository also carries five loose
-`supabase/*.sql` files that correspond to production ledger entries:
+The earlier version of this report advanced a stale-label/replay-divergence explanation as
+root cause. That diagnosis is withdrawn. In particular, do not rely on its statements that:
 
-| Production ledger entry (version · name)              | Repo file                                  | Relation                                                   |
-| ----------------------------------------------------- | ------------------------------------------ | ---------------------------------------------------------- |
-| `20261121150119` · `create_private_enquiries`         | `supabase/enquiries.sql`                   | repo file is **newer** (+404 chars): adds policies/columns |
-| `20261121174336` · `enquiry_admin_and_metrics`        | `supabase/enquiry-admin.sql`               | repo file is a **fragment** (−1146)                        |
-| `20261122135550` · `enquiry_notification_diagnostics` | `supabase/enquiry-notification-detail.sql` | **identical modulo letter case**                           |
-| `20261123055948` · `enquiry_workflow_and_recycle_bin` | `supabase/enquiry-workflow.sql`            | repo file is a **fragment** (−1177)                        |
-| `20261123060651` · `enquiry_metrics_orders_months`    | `supabase/enquiry-metrics.sql`             | **identical modulo letter case**                           |
+- unchanged branch timestamps prove the status was not recomputed or prove it is stale;
+- repository/production divergence or the five historical Enquiries rows caused this branch
+  status;
+- later migration entries establish the branch pipeline is no longer failing;
+- ten migrations remain unapplied, their objects are absent, or partial application did not
+  occur; those were older 17-row-snapshot claims and are superseded by the current 28-row ledger
+  and live relation checks;
+- the previous recovery table's suggested branch recreation, migration repair, or migration
+  reconciliation is a current or approved procedure.
 
-So production contains work that was applied as migration history but whose repository
-counterparts are incomplete or superseded. A branch replaying _this repository's_ history
-would not reconstruct production — which is precisely the failure mode the documentation
-describes.
+The older report's 17-row ledger, ten-unapplied count, “no trace” object table, and related
+2026-12-12 probe claims are historical artifacts, not current evidence. For current counts,
+row-level fingerprints, normalization method, ACL inventory, and limitations, use the current
+read-only capture JSON referenced above.
 
-**Conclusion:** `MIGRATIONS_FAILED` is a **stale label** recording a branch-replay divergence
-that arose around 2026-11-23. It is a real signal about repository/production fidelity. It is
-**not** evidence that production is broken.
+## Required next evidence and guardrails
 
----
+Ask the registered organization owner to submit the prepared escalation through the
+authenticated Supabase Dashboard. Request the replay/build job ID, exact failing step and SQL
+error, branch-status audit history, the provider's migration execution/audit events (including
+how the stored proposal comments were retained), authoritative UTC timestamps, and a supported
+non-destructive status diagnosis. Preserve the existing unsent Gmail draft; submit only from the
+registered account as instructed in the escalation document.
 
-## 2. The five questions, answered
-
-### Q1 — What exact migration or operation caused the status?
-
-**Not established with certainty — and cannot be from the available access.** The failure
-detail lives in the branch **creation workflow logs**, which are not exposed by any available
-tool (the Management API branch-list endpoint returns metadata only; there is no log-body
-endpoint reachable here). To retrieve it, someone with dashboard access must open
-**Branches → View logs** on `main`.
-
-What _is_ established: the record was written at 2026-11-23T19:20:55Z and never updated. The
-most likely trigger, per the documented failure mode, is the replay divergence in §1. That is
-a **supported inference**, not a proven specific statement.
-
-**Status: UNVERIFIED (specific statement) / VERIFIED LIVE (timing and metadata).**
-
-### Q2 — Historical or still active?
-
-**Historical, with a caveat.** `updated_at` is 2026-11-23; nothing has touched the record
-since. Production has since received migrations (`site_analytics` and `growthos_lifecycle` on
-2026-11-30) that are newer than the failure timestamp, and those applied cleanly. A currently
-_failing_ migration pipeline would not have accepted two more migrations four days later.
-
-The caveat: a status that is never recomputed is also not _re-verified_. The system is not
-re-checking. It is stale, not resolved.
-
-**Status: VERIFIED LIVE.**
-
-### Q3 — Does the Supabase migration system consider the database inconsistent?
-
-**On the evidence available: no.** Every consistency probe returns clean
-(**VERIFIED LIVE**, 2026-12-12):
-
-| Probe                                                   | Result                                                                                          |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Tables with zero columns (mid-`create table` signature) | **0**                                                                                           |
-| Invalid indexes in `public`                             | **0**                                                                                           |
-| Unvalidated constraints in `public`                     | **0**                                                                                           |
-| Orphaned (non-internal) triggers                        | **0**                                                                                           |
-| Tables with no owner                                    | **0**                                                                                           |
-| `FORCE ROW LEVEL SECURITY` on 28 RLS tables             | 0 — **by design**, not a defect                                                                 |
-| Relations                                               | 28 tables + 1 view + 6 sequences                                                                |
-| RLS                                                     | 28 of 28 tables enabled                                                                         |
-| Triggers                                                | 5                                                                                               |
-| Unvalidated constraints anywhere                        | **1** — `realtime.messages.messages_payload_exclusive`, a **platform-managed** schema, not ours |
-
-The one unvalidated constraint deserves its sentence: it is in `realtime`, created by the
-platform, and `NOT VALID` there is a platform implementation detail. It is **not** a signature
-of a failed application migration.
-
-**Status: VERIFIED LIVE** for the probes; the platform's internal opinion is **UNVERIFIED**
-because no tool exposes it.
-
-### Q4 — Related to the 9 version mismatches, production-only entries, or something else?
-
-**Related to the production-only entries, and _not_ to the version mismatches — which turn out
-to be far less serious than previously reported.**
-
-This required re-deriving, and the earlier framing was wrong:
-
-- **Version mismatch is bookkeeping.** Production records _application_ timestamps
-  (`20261123185421`); the repository uses _authored_ timestamps (`20261123000000`). Comparing
-  the SQL production actually stored against the repository files: **11 of 12 are
-  byte-identical** after removing the `begin;`/`commit;` wrapper the CLI strips, and the 12th
-  (gmail) is proven equivalent by executing both variants and diffing catalog state.
-  See `evidence/production-ledger-sql-2026-12-12.json` and `npm run verify:ledger-sql`.
-  **A branch cannot fail on version numbers.** It fails on _statements_.
-- **Production-only entries are the real gap.** Those five have no complete repository
-  migration, so a replay cannot reproduce them. Two are identical modulo letter case; two are
-  fragments; one is superseded by a newer file.
-
-**Status: VERIFIED IN ISOLATED TEST / REPOSITORY-VERIFIED.**
-
-### Q5 — Is any migration partially applied?
-
-**No.** The ten unapplied migrations have left **no trace** — the objects only they create are
-absent (**VERIFIED LIVE**):
-
-| Object                                        | Expected from    | Present    |
-| --------------------------------------------- | ---------------- | ---------- |
-| `growth_documents`                            | `20261201000003` | **absent** |
-| `growth_document_events`                      | `20261201000003` | **absent** |
-| `backup_runs`                                 | `20261201000005` | **absent** |
-| `growth_backup_runs`                          | `20261201000005` | **absent** |
-| `growth_task_assignments`                     | `20261201000002` | **absent** |
-| `growth_authorize_document_access(uuid,uuid)` | `20261201000003` | **absent** |
-
-Partial application would show some of these present. None are. The unapplied set is
-**unstarted**, which is the safe state.
-
-**Status: VERIFIED LIVE.** Encoded as a probe with a negative control in
-`scripts/db/migrations-failed-probe.mjs` — injecting `growth_documents` flips the verdict to
-`FAIL (partial application)`.
-
----
-
-## 3. Does a supported recovery mechanism exist?
-
-**Yes, but none of it should be used yet, and one documented step must not be followed
-blindly.**
-
-**OFFICIAL DOCUMENTATION** — the documented recovery is:
-
-1. Branch → **View logs** to find the failing step.
-2. Postgres logs: entries beginning `execute <unnamed>:` are replayed statements; the one
-   marked error is the cause.
-3. `supabase migration fetch` to compare recorded migrations against the live schema.
-4. Correct the migration file, then `supabase migration repair <timestamp> --status applied`.
-5. Recreate or rebase the branch.
-
-**The hazard.** Step 4 — `migration repair --status applied` — **writes to the migration
-ledger.** It is precisely the kind of production mutation the standing constraints prohibit
-without explicit approval. Worse, applied here on a wrong guess it would permanently record
-that work happened, destroying the evidence needed to fix it properly. It also may not even be
-needed: the ledger already agrees with production's schema (17 rows, matching objects).
-
-**Branches cannot be reset or deleted here either**: `reset_branch` and `delete_branch` both
-refuse the default branch, by design.
-
-**What is therefore recommended:**
-
-- **Do not repair the ledger.** Nothing is broken in it, and repair would overwrite the only
-  record of what was actually applied.
-- **The status does not block production work.** It is a stale label; migrations can still be
-  applied by the mechanism that has been applying them.
-- **Retrieve the branch log** (human, dashboard) to confirm or replace the inference in §2 Q1.
-  That is the one piece of evidence still missing, and it is unavailable to any tool here.
-- **Then, if a clean branch is ever wanted**, the documented path is: make the repository
-  history reproduce production, recreate the branch, and let the status recompute on its own.
-  That is a repository-side fix, not a production mutation — which makes it the only route
-  that respects the constraints.
-
----
-
-## 4. Safe recovery proposal
-
-Ordered, with authorisation boundaries marked.
-
-| #   | Action                                                                                  | Requires approval?                                            | Risk                                  |
-| --- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------- |
-| R1  | Open **Branches → View logs** on `main`; read the failing step                          | **No** — read-only, human, dashboard                          | none                                  |
-| R2  | Capture the Postgres log entries beginning `execute <unnamed>:`                         | **No** — read-only                                            | none                                  |
-| R3  | Record findings in this document; update §2 Q1 from inference to fact                   | No                                                            | none                                  |
-| R4  | Decide the reconciliation strategy for the 5 production-only entries (priority 3 work)  | No                                                            | none                                  |
-| R5  | Make repo history reproduce production; prove with `test:migrations` on a disposable DB | No                                                            | none                                  |
-| R6  | Recreate/rebase the branch so the status recomputes                                     | **YES** — creates a Supabase project resource, may incur cost | low, reversible                       |
-| R7  | Only if R1/R2 prove a genuine ledger fault: `supabase migration repair`                 | **YES** — writes the migration ledger                         | **high — destroys evidence if wrong** |
-
-**R1–R5 are all repository/dashboard read work and can proceed without production mutation.**
-R6 costs money and creates infrastructure. R7 is the only step that writes to production
-metadata, and the recommendation is **not to do it** unless R1/R2 prove it necessary.
-
----
-
-## 5. What this changes
-
-- `MIGRATIONS_FAILED` should **stop being described as a release blocker on the database**. It
-  is a stale control-plane label about _branch replay fidelity_, and production is healthy and
-  internally consistent.
-- It should **remain a flag on repository fidelity** — which is the same thing priority 3
-  (migration reconciliation) exists to fix.
-- The severity of "9 version mismatches" drops substantially: they are filing conventions, and
-  11 of 12 stored SQL bodies are byte-identical to the repository.
-- The genuine remaining gap is the **5 production-only entries**, and that is now priority 3's
-  problem rather than an unexplained platform failure.
-
-One residual honesty note: **the specific failing statement is still unknown.** The branch
-workflow log is not reachable from here, and this report does not pretend the inference in §1
-is a measurement. R1 closes that, and it needs a human with dashboard access.
+Keep production frozen. No reset/recreation, migration push/replay/repair, ledger manipulation,
+DDL/DML, ACL change, role escalation, speculative repair, or other production write is
+authorized by this historical report. Any proposed production action requires Supabase-supported
+guidance, verified backup/restore prerequisites where applicable, independent post-change
+verification, and separate explicit owner approval for the exact action.

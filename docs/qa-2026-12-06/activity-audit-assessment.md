@@ -1,6 +1,12 @@
 # GrowthOS audit assessment — 2026-12-06
 
-**PARTIALLY VERIFIED; critical defect remains open. No production modification.**
+**Historical assessment snapshot:** the following findings describe the production state at the time
+of this pre-application review. The owner instruction recorded 2026-12-06 authorized D1 (C1) and
+D8 (migrations `20261201000001`–`20261201000010`). Earlier execution records, current ledger rows,
+and post-run catalog checks support application; exact execution chronology remains unverified.
+For the current read-only evidence, see `docs/production-migration-execution-2026-12-06.md`.
+
+**At assessment time:** PARTIALLY VERIFIED; critical defect remained open. No production modification.
 
 ## Root cause and write path
 
@@ -37,7 +43,14 @@ The trigger is enabled on INSERT as well as changed assignment, so its initial a
 
 ## Document identity correction — repository implementation
 
-**PARTIALLY VERIFIED; not applied to production.** `supabase/migrations/20261201000006_document_event_identity.sql` removes direct authenticated/service event writes and replaces the all-purpose event policy with owner SELECT. A fixed-search-path security-definer trigger derives the event actor from `auth.uid()` after checking `growth_is_owner()`, validates uploader/deleter and parent on insertion, and inserts upload/soft-delete/restoration events in the same transaction as the document row. The download RPC is owner-only, has no actor parameter, and records `download_authorized`: this records authorization, not proof of downloaded bytes. A caller with an owner session can invoke that narrow RPC directly without obtaining a signed URL, so it is not a tamper-proof access-consumption log. Table owners/superusers and compromised privileged database credentials can still modify audit rows; document deletion cascades remain a retention limitation.
+**At assessment time: PARTIALLY VERIFIED; not applied to production.** The reviewed
+`supabase/migrations/20261201000006_document_event_identity.sql` removes direct
+authenticated/service event writes and replaces the all-purpose event policy with owner SELECT.
+Earlier production execution records and later catalog checks support application; the exact
+execution chronology remains unverified. See the current production execution report. A
+fixed-search-path security-definer trigger derives the event actor from `auth.uid()` after checking
+`growth_is_owner()`, validates uploader/deleter and parent on insertion, and inserts
+upload/soft-delete/restoration events in the same transaction as the document row. The download RPC is owner-only, has no actor parameter, and records `download_authorized`: this records authorization, not proof of downloaded bytes. A caller with an owner session can invoke that narrow RPC directly without obtaining a signed URL, so it is not a tamper-proof access-consumption log. Table owners/superusers and compromised privileged database credentials can still modify audit rows; document deletion cascades remain a retention limitation.
 
 The application checks migration readiness before upload and deletion; the download action checks the RPC error before releasing the signed URL. With migration absent these operations fail closed. Storage upload and metadata insert are not one transaction: an upload followed by a failed row write invokes best-effort cleanup, which can fail or leave an orphan. Do not represent this as an atomic Storage transaction. The former direct writes to `growth_activity` for prospect documents were removed; those activity events are **not currently implemented** by this correction. Task and CRM direct audit paths remain uncorrected. Document-event history is a separate ledger.
 
