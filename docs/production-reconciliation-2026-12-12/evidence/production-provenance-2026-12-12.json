@@ -1,0 +1,53 @@
+{
+  "_source": "Read-only catalog queries + repository file scan, 2026-12-12. No writes.",
+  "_purpose": "Single place that records, for every schema object, where its definition actually comes from and whether that source is authoritative. The inventory script derives counts from the filesystem; this file records the JUDGEMENT that the counts cannot express.",
+  "loose_sql_classification": [
+    {
+      "file": "supabase/enquiry-admin.sql",
+      "objects": 0,
+      "definition": "`grant delete on public.enquiries to service_role;`",
+      "class": "SUPERSEDED_BY_BASELINE",
+      "authoritative": false,
+      "why": "Its only effect (the delete grant) is contained in the baseline migration, and the baseline additionally reflects every later entry. Retained only as provenance. It defines no schema object, which is why the inventory counts it as 0."
+    },
+    {
+      "file": "supabase/enquiry-metrics.sql",
+      "objects": 1,
+      "definition": "public.enquiry_metrics() \u2014 final Africa/Lagos + orders + months body",
+      "class": "DUPLICATED_IN_BASELINE_IDENTICAL_CONTENT",
+      "authoritative": false,
+      "why": "Byte-equivalent in effect to the final function body in the baseline migration and in evidence entry 20261123060651. The migration is authoritative; this file is a copy."
+    },
+    {
+      "file": "supabase/enquiry-notification-detail.sql",
+      "objects": 0,
+      "definition": "adds notification_detail + notification_message_id, widens notification CHECK",
+      "class": "SUPERSEDED_BY_BASELINE",
+      "authoritative": false,
+      "why": "Column/constraint changes folded into the baseline's net schema. Defines no object the inventory counts separately, so it contributes 0."
+    },
+    {
+      "file": "supabase/enquiry-workflow.sql",
+      "objects": 2,
+      "definition": "workflow_status + deleted_at columns and their two indexes",
+      "class": "DUPLICATED_IN_BASELINE_IDENTICAL_CONTENT",
+      "authoritative": false,
+      "why": "The two indexes appear both here and in the baseline migration \u2014 the only reason these two objects are AMBIGUOUS_BOTH. The baseline is authoritative."
+    },
+    {
+      "file": "supabase/staged/manager_access.sql",
+      "objects": 14,
+      "definition": "workspace staff-authorisation model: 2 tables, 4 functions, 6 policies, 1 trigger, 1 audit table",
+      "class": "STAGED_NOT_APPLIED",
+      "authoritative": false,
+      "verified_absent_from_production": true,
+      "why": "Deliberately unapplied. Verified absent from production on 2026-12-12. Its 6 policies share names with migration-owned objects, so applying it as-is would silently replace definitions the migrations own. This is the single largest repository asset that is NOT part of the production schema, and must not be applied without an owner decision."
+    }
+  ],
+  "authoritative_definition": {
+    "path": "supabase/migrations/20261121000000_enquiries_baseline.sql",
+    "why": "The only file that establishes public.enquiries and its dependants for a reconstruction."
+  },
+  "retention_decision": "The four loose enquiries files are kept, not deleted. They are superseded, but they are the historical record of how production reached its current shape and their content is captured verbatim in production-only-entries-2026-12-12.json. Deleting them would destroy provenance without simplifying anything: the single-source guard already prevents them from being treated as a second definition. A future owner may delete them once the evidence file is accepted as the record.",
+  "known_drift_if_loose_files_edited": "Nothing currently stops someone editing supabase/enquiry-metrics.sql without touching the baseline, which would make two files disagree. src/test:loose-sql-not-authoritative detects that by comparing the object SETS the two files define; it does not compare bodies."
+}

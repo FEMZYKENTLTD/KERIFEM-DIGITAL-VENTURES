@@ -1,0 +1,46 @@
+=== Schema source inventory ===
+
+migration files:      22
+loose SQL files:      5
+staged SQL files:     1
+distinct objects:     152
+by status:            {"AMBIGUOUS_BOTH":6,"LOOSE_ONLY":5,"MIGRATION_ONLY":127,"STAGED_ONLY":14}
+
+reconstructable from migrations alone: NO
+
+--- Objects NOT established by the migration chain ---
+  function  enquiry_metrics                         LOOSE_ONLY  <- supabase/enquiry-metrics.sql
+  index     enquiries_created_at_idx                LOOSE_ONLY  <- supabase/enquiries.sql
+  index     enquiries_deleted_at_idx                LOOSE_ONLY  <- supabase/enquiries.sql, supabase/enquiry-workflow.sql
+  index     enquiries_workflow_status_idx           LOOSE_ONLY  <- supabase/enquiries.sql, supabase/enquiry-workflow.sql
+  table     enquiries                               LOOSE_ONLY  <- supabase/enquiries.sql
+  function  workspace_guard_task_identity           STAGED_ONLY  <- supabase/staged/manager_access.sql
+  function  workspace_is_staff                      STAGED_ONLY  <- supabase/staged/manager_access.sql
+  function  workspace_role                          STAGED_ONLY  <- supabase/staged/manager_access.sql
+  function  workspace_set_manager                   STAGED_ONLY  <- supabase/staged/manager_access.sql
+  policy    growth_activity_staff                   STAGED_ONLY  <- supabase/staged/manager_access.sql
+  policy    growth_prospects_staff_insert           STAGED_ONLY  <- supabase/staged/manager_access.sql
+  policy    growth_prospects_staff_select           STAGED_ONLY  <- supabase/staged/manager_access.sql
+  policy    growth_prospects_staff_update           STAGED_ONLY  <- supabase/staged/manager_access.sql
+  policy    growth_tasks_insert                     STAGED_ONLY  <- supabase/staged/manager_access.sql
+  policy    growth_tasks_staff                      STAGED_ONLY  <- supabase/staged/manager_access.sql
+  policy    growth_tasks_update                     STAGED_ONLY  <- supabase/staged/manager_access.sql
+  table     workspace_manager_audit                 STAGED_ONLY  <- supabase/staged/manager_access.sql
+  table     workspace_managers                      STAGED_ONLY  <- supabase/staged/manager_access.sql
+  trigger   workspace_guard_task_identity           STAGED_ONLY  <- supabase/staged/manager_access.sql
+
+--- Objects defined BOTH in a migration and outside it ---
+  function  growth_begin_match                      supabase/migrations/20261123010000_growthos_intelligence.sql | supabase/staged/manager_access.sql
+  function  growth_finish_match                     supabase/migrations/20261123010000_growthos_intelligence.sql | supabase/staged/manager_access.sql
+  function  growth_import_prospects                 supabase/migrations/20261123020000_growthos_csv_import.sql | supabase/staged/manager_access.sql
+  policy    growth_agent_runs_read                  supabase/migrations/20261123010000_growthos_intelligence.sql | supabase/staged/manager_access.sql
+  policy    growth_evidence_insert                  supabase/migrations/20261123010000_growthos_intelligence.sql | supabase/staged/manager_access.sql
+  policy    growth_evidence_read                    supabase/migrations/20261123010000_growthos_intelligence.sql | supabase/staged/manager_access.sql
+
+--- Files ---
+  supabase/enquiries.sql                          loose (not a migration)           4 objects
+  supabase/enquiry-admin.sql                      loose (not a migration)           0 objects
+  supabase/enquiry-metrics.sql                    loose (not a migration)           1 objects
+  supabase/enquiry-notification-detail.sql        loose (not a migration)           0 objects
+  supabase/enquiry-workflow.sql                   loose (not a migration)           2 objects
+  supabase/staged/manager_access.sql              staged (not applied by any script)20 objects

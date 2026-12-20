@@ -1,0 +1,94 @@
+{
+  "generated_at": "2026-12-12T00:00:00.000Z",
+  "provenance": "VERIFIED LIVE (read-only catalog) + OFFICIAL DOCUMENTATION (Supabase branching semantics)",
+  "production_mutated": false,
+  "ledger_modified": false,
+  "branch": {
+    "id": "f4737ec7-8e51-473c-8774-30bc814038ae",
+    "name": "main",
+    "is_default": true,
+    "status": "MIGRATIONS_FAILED",
+    "created_at": "2026-11-23T19:20:55.619482+00:00",
+    "updated_at": "2026-11-23T19:20:55.619482+00:00",
+    "preview_project_status": "ACTIVE_HEALTHY",
+    "finding": "created_at == updated_at: the status has never been recomputed since the branch record was written"
+  },
+  "project_status": "ACTIVE_HEALTHY",
+  "postgres": "17.12.0.000",
+  "consistency_probes": {
+    "zero_column_tables": 0,
+    "invalid_indexes": 0,
+    "orphaned_triggers": 0,
+    "tables_without_owner": 0,
+    "unvalidated_constraints_in_public": 0,
+    "unvalidated_constraints_elsewhere": [
+      {
+        "conname": "messages_payload_exclusive",
+        "table": "realtime.messages",
+        "note": "platform-managed schema; not a signature of a failed application migration"
+      }
+    ],
+    "relations": {
+      "tables": 28,
+      "views": 1,
+      "sequences": 6
+    },
+    "rls_enabled": 28,
+    "rls_forced": 0,
+    "triggers": 5
+  },
+  "partial_application": {
+    "verdict": "NONE",
+    "objects_only_unapplied_create": {
+      "growth_documents": false,
+      "growth_document_events": false,
+      "backup_runs": false,
+      "growth_backup_runs": false,
+      "growth_task_assignments": false,
+      "growth_authorize_document_access(uuid,uuid)": false
+    }
+  },
+  "produce_only_entries": [
+    {
+      "version": "20261121150119",
+      "name": "create_private_enquiries",
+      "repo_file": "supabase/enquiries.sql",
+      "relation": "repo file is newer (+404): adds policies/columns"
+    },
+    {
+      "version": "20261121174336",
+      "name": "enquiry_admin_and_metrics",
+      "repo_file": "supabase/enquiry-admin.sql",
+      "relation": "repo file is a fragment (-1146)"
+    },
+    {
+      "version": "20261122135550",
+      "name": "enquiry_notification_diagnostics",
+      "repo_file": "supabase/enquiry-notification-detail.sql",
+      "relation": "identical modulo letter case"
+    },
+    {
+      "version": "20261123055948",
+      "name": "enquiry_workflow_and_recycle_bin",
+      "repo_file": "supabase/enquiry-workflow.sql",
+      "relation": "repo file is a fragment (-1177)"
+    },
+    {
+      "version": "20261123060651",
+      "name": "enquiry_metrics_orders_months",
+      "repo_file": "supabase/enquiry-metrics.sql",
+      "relation": "identical modulo letter case"
+    }
+  ],
+  "root_cause_assessment": {
+    "conclusion": "Stale control-plane label recording a branch-replay divergence around 2026-11-23, caused by production-only migration history that the repository cannot reproduce. Not a database fault.",
+    "specific_failing_statement": "UNKNOWN - branch workflow log not reachable by any available tool",
+    "next_evidence_step": "Branches -> View logs on main, read-only, human, dashboard"
+  },
+  "recovery": {
+    "documented_mechanism": "view branch logs, identify failing statement, correct file, supabase migration repair, recreate branch",
+    "hazard": "migration repair writes the ledger and would destroy evidence if applied on a guess; ledger currently agrees with production (17 rows) so it is not indicated",
+    "default_branch_ops": "reset_branch and delete_branch both refuse the default branch by design",
+    "recommendation": "do NOT repair. Retrieve the log (read-only). Fix repository fidelity, then recreate the branch so the status recomputes on its own."
+  }
+}

@@ -2,13 +2,21 @@
 
 import { useEffect, useState } from 'react';
 
-const PALETTES = ['luminous', 'obsidian', 'champagne'] as const;
+const PALETTES = ['luminous', 'obsidian', 'champagne', 'stage'] as const;
 type Palette = (typeof PALETTES)[number];
 
 const LABELS: Record<Palette, string> = {
   luminous: 'Luminous',
   obsidian: 'Obsidian',
   champagne: 'Champagne',
+  stage: 'Daylight',
+};
+
+const THEME_COLORS: Record<Palette, string> = {
+  luminous: '#05081a',
+  obsidian: '#0b1321',
+  champagne: '#191207',
+  stage: '#f6f8fc',
 };
 
 export default function ThemeToggle() {
@@ -16,15 +24,29 @@ export default function ThemeToggle() {
 
   useEffect(() => {
     const current = document.documentElement.dataset.palette;
-    if (current === 'obsidian' || current === 'champagne') {
-      setPalette(current);
-    }
+    if (PALETTES.includes(current as Palette)) setPalette(current as Palette);
   }, []);
+
+  useEffect(() => {
+    const syncPalette = (event: Event) => {
+      const next = (event as CustomEvent<Palette>).detail;
+      if (PALETTES.includes(next)) setPalette(next);
+    };
+    window.addEventListener('kerifem-palette-change', syncPalette);
+    return () => window.removeEventListener('kerifem-palette-change', syncPalette);
+  }, []);
+
+  useEffect(() => {
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', THEME_COLORS[palette]);
+  }, [palette]);
 
   function cycle() {
     const next = PALETTES[(PALETTES.indexOf(palette) + 1) % PALETTES.length];
     document.documentElement.dataset.palette = next;
     setPalette(next);
+    window.dispatchEvent(new CustomEvent('kerifem-palette-change', { detail: next }));
     try {
       localStorage.setItem('kerifem-palette-v3', next);
     } catch {

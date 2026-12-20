@@ -1,3 +1,4 @@
+begin;
 -- Atomic, owner-only CSV import. Never overwrites existing records.
 create function public.growth_import_prospects(p_rows jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -28,3 +29,5 @@ begin
 end; $$;
 revoke all on function public.growth_import_prospects(jsonb) from public;
 grant execute on function public.growth_import_prospects(jsonb) to authenticated;
+
+commit;

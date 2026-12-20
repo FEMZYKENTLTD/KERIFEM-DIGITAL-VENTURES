@@ -16,6 +16,7 @@
  *   node scripts/backup/backup.mjs --destination local
  */
 import { execFileSync } from 'node:child_process';
+import { checkCompatibility, readClientVersion, readServerVersion } from './lib/pg-compat.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -160,6 +161,40 @@ function psqlProbe(sql) {
   }
 }
 
+// -------------------------------------------------- version compatibility
+// Production runs PostgreSQL 17.12. A pg_dump older than the server's major version does not
+// degrade gracefully -- it aborts and writes a 0-byte file. Detecting that here fails the run
+// before anything is dumped, instead of at recovery time or against production. See
+// lib/pg-compat.mjs and evidence/pg-compat-2026-12-06/ for the measured matrix.
+{
+  let sourceServer = null;
+  let dumpClient = null;
+  try {
+    sourceServer = readServerVersion(psql, dbUrl);
+    dumpClient = readClientVersion(pgDump);
+  } catch (err) {
+    log('stage=compat could not read versions:', err.message);
+  }
+  if (sourceServer && dumpClient) {
+    const compat = checkCompatibility({ sourceServer, dumpClient });
+    for (const w of compat.warnings) log('stage=compat warning:', w);
+    if (!compat.ok) {
+      await fail(
+        'compat',
+        `pg_dump/pg_restore are not compatible with this server: ${compat.failures.join('; ')}`,
+        {
+          destination: DESTINATION,
+        },
+      );
+    }
+    log(
+      `stage=compat ok server=${sourceServer.major}.${sourceServer.minor} pg_dump=${dumpClient.major}.${dumpClient.minor}`,
+    );
+  } else {
+    log('stage=compat skipped (could not determine both versions)');
+  }
+}
+
 // ---------------------------------------------------------------- database
 log('stage=database pg_dump →', staging);
 try {
@@ -192,6 +227,8 @@ try {
 }
 
 dbEvidence.serverVersion = psqlProbe('show server_version;');
+const pgDumpVersion = readClientVersion(pgDump);
+dbEvidence.pgDumpVersion = pgDumpVersion ? `${pgDumpVersion.major}.${pgDumpVersion.minor}` : null;
 dbEvidence.rlsEnabledTables = Number(
   psqlProbe(
     "select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and c.relrowsecurity;",

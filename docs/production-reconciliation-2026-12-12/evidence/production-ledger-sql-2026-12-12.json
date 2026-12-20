@@ -1,0 +1,155 @@
+{
+  "generated_at": "2026-12-12T00:00:00.000Z",
+  "provenance": "VERIFIED LIVE (production ledger read-only) + VERIFIED IN ISOLATED TEST (semantic equivalence)",
+  "production_mutated": false,
+  "project": "enhvqlqsuulfjyvmqxxv",
+  "purpose": "Captures the SQL text production actually recorded, so repo/production equivalence can be re-proved offline without touching production.",
+  "normalisation": "Strip -- line comments and /* */ block comments (quote-aware), collapse all whitespace to single spaces, remove a leading begin; and a trailing commit;, drop one trailing semicolon.",
+  "finding": "The CLI stores statements without the transaction wrapper the file carries, so a naive comparison of all 12 files shows a uniform +15 character delta. After removing the wrapper, 11 of 12 are byte-identical.",
+  "exact_matches": {
+    "growthos_gmail_connection": "no - see catalog_equivalence",
+    "note": "The three EXACT ledger matches (growthos_gmail_connection/limiter/contacts versions) refer to ledger version equality for CLI-created files."
+  },
+  "gmail_version": "20261128164319",
+  "entries": {
+    "20261123185421": {
+      "name": "growthos_foundation",
+      "repo_file": "20261123000000_growthos_foundation.sql",
+      "raw_md5": "7e5535b106a7ff5e40ccc7221f238d4e",
+      "raw_len": 3877,
+      "repo_version": "20261123000000",
+      "normalised_md5": "b58e207356ff8270f872dc00fde54f18",
+      "normalised_len": 3876,
+      "repo_normalised_len": 3876,
+      "repo_normalised_md5": "b58e207356ff8270f872dc00fde54f18"
+    },
+    "20261123185452": {
+      "name": "growthos_intelligence",
+      "repo_file": "20261123010000_growthos_intelligence.sql",
+      "raw_md5": "fd7bad7c2367dc75c19a10e6a01486b4",
+      "raw_len": 8349,
+      "repo_version": "20261123010000",
+      "normalised_md5": "563bc27f239620c23cfc57ec5fdf45b2",
+      "normalised_len": 8348,
+      "repo_normalised_len": 8348,
+      "repo_normalised_md5": "563bc27f239620c23cfc57ec5fdf45b2"
+    },
+    "20261123185503": {
+      "name": "growthos_csv_import",
+      "repo_file": "20261123020000_growthos_csv_import.sql",
+      "raw_md5": "1f1a78a9d782089484d8f4548f5640ca",
+      "raw_len": 2059,
+      "repo_version": "20261123020000",
+      "normalised_md5": "b7d2ac350406c9086eeece00f13070fc",
+      "normalised_len": 2058,
+      "repo_normalised_len": 2058,
+      "repo_normalised_md5": "b7d2ac350406c9086eeece00f13070fc"
+    },
+    "20261123185719": {
+      "name": "growthos_function_privileges",
+      "repo_file": "20261123030000_growthos_function_privileges.sql",
+      "raw_md5": "cd5c9b8c4c0847f935341ea6ed987a9d",
+      "raw_len": 987,
+      "repo_version": "20261123030000",
+      "normalised_md5": "3f61123059d0f9b98e0226c82f7b8b63",
+      "normalised_len": 986,
+      "repo_normalised_len": 986,
+      "repo_normalised_md5": "3f61123059d0f9b98e0226c82f7b8b63"
+    },
+    "20261123190625": {
+      "name": "growthos_restrict_service_role",
+      "repo_file": "20261123040000_growthos_restrict_service_role.sql",
+      "raw_md5": "357f7ea3c8e54169112eabde90a3c95d",
+      "raw_len": 771,
+      "repo_version": "20261123040000",
+      "normalised_md5": "cb7d8386fa13b9bf46492a28d7a1b82d",
+      "normalised_len": 769,
+      "repo_normalised_len": 769,
+      "repo_normalised_md5": "cb7d8386fa13b9bf46492a28d7a1b82d"
+    },
+    "20261123222646": {
+      "name": "growthos_delete_prospect",
+      "repo_file": "20261123050000_growthos_delete_prospect.sql",
+      "raw_md5": "12c6d1e56aff2b43842afd86ed032331",
+      "raw_len": 1405,
+      "repo_version": "20261123050000",
+      "normalised_md5": "2e09b73b0070cba52ca7fc4aab15c61d",
+      "normalised_len": 1404,
+      "repo_normalised_len": 1404,
+      "repo_normalised_md5": "2e09b73b0070cba52ca7fc4aab15c61d"
+    },
+    "20261128164319": {
+      "name": "growthos_gmail_connection",
+      "repo_file": "20261128164319_growthos_gmail_connection.sql",
+      "raw_md5": "9482ff55aaecd40ab4ce1d38819a9127",
+      "raw_len": 2793,
+      "repo_version": "20261128164319",
+      "normalised_md5": "1a61c4b109d8db889fdf981f53336191",
+      "normalised_len": 2791,
+      "repo_normalised_len": 2904,
+      "repo_normalised_md5": "6c5652692bd8f83f68b0190a437d2ce5",
+      "sql": "create table public.growth_gmail_connection (\n  singleton boolean primary key default true check (singleton),\n  encrypted_refresh_token text not null check (length(encrypted_refresh_token) between 30 and 16000),\n  connected_by uuid not null references auth.users(id),\n  updated_at timestamptz not null default now()\n);\ncreate table public.growth_gmail_connection_audit (\n  id bigint generated always as identity primary key,\n  actor_id uuid not null references auth.users(id),\n  action text not null check (action in ('connected','disconnected')),\n  created_at timestamptz not null default now()\n);\nalter table public.growth_gmail_connection enable row level security;\nalter table public.growth_gmail_connection_audit enable row level security;\nrevoke all on public.growth_gmail_connection, public.growth_gmail_connection_audit from public, anon, authenticated, service_role;\nrevoke all on sequence public.growth_gmail_connection_audit_id_seq from public, anon, authenticated, service_role;\ncreate function public.growth_connect_gmail(p_encrypted text) returns boolean\nlanguage plpgsql security definer set search_path = '' as $$\nbegin\n  if not public.growth_is_owner() then raise exception 'not authorized'; end if;\n  if p_encrypted is null or length(p_encrypted) not between 30 and 16000 or p_encrypted !~ '^v1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$' then raise exception 'invalid credential'; end if;\n  insert into public.growth_gmail_connection(singleton,encrypted_refresh_token,connected_by) values(true,p_encrypted,auth.uid())\n    on conflict(singleton) do update set encrypted_refresh_token=excluded.encrypted_refresh_token,connected_by=excluded.connected_by,updated_at=now();\n  insert into public.growth_gmail_connection_audit(actor_id,action) values(auth.uid(),'connected');\n  return true;\nend; $$;\ncreate function public.growth_disconnect_gmail() returns boolean\nlanguage plpgsql security definer set search_path = '' as $$\nbegin\n  if not public.growth_is_owner() then raise exception 'not authorized'; end if;\n  delete from public.growth_gmail_connection where singleton;\n  insert into public.growth_gmail_connection_audit(actor_id,action) values(auth.uid(),'disconnected');\n  return true;\nend; $$;\ncreate function public.growth_gmail_status() returns boolean\nlanguage plpgsql stable security definer set search_path = '' as $$\nbegin\n  if not public.growth_is_owner() then raise exception 'not authorized'; end if;\n  return exists(select 1 from public.growth_gmail_connection where singleton);\nend; $$;\nrevoke all on function public.growth_connect_gmail(text), public.growth_disconnect_gmail(), public.growth_gmail_status() from public, anon, authenticated, service_role;\ngrant execute on function public.growth_connect_gmail(text), public.growth_disconnect_gmail(), public.growth_gmail_status() to authenticated;\n",
+      "catalog_equivalence": {
+        "method": "Executed both variants (repo file and the production-stored SQL) against identical fresh databases built from the migrations preceding this one, then compared pg_get_functiondef and pg_proc.proacl for growth_connect_gmail, growth_disconnect_gmail and growth_gmail_status.",
+        "acl_equal": true,
+        "definition_equal": true,
+        "reason_for_text_difference": "Production stores a consolidated multi-target REVOKE/GRANT covering all three functions; the repository file groups growth_gmail_status privileges after its own definition. Same privileges, same bodies, different statement grouping."
+      }
+    },
+    "20261128182200": {
+      "name": "growthos_hunter_discovery_limiter",
+      "repo_file": "20261128182200_growthos_hunter_discovery_limiter.sql",
+      "raw_md5": "139127fcd19e4779229937ff7fe57720",
+      "raw_len": 1712,
+      "repo_version": "20261128182200",
+      "normalised_md5": "2ba29604e20109e5e2da22f6e1643e2b",
+      "normalised_len": 1710,
+      "repo_normalised_len": 1710,
+      "repo_normalised_md5": "2ba29604e20109e5e2da22f6e1643e2b"
+    },
+    "20261128184655": {
+      "name": "growthos_hunter_contacts",
+      "repo_file": "20261128184655_growthos_hunter_contacts.sql",
+      "raw_md5": "d5bb2257ec42c2a6d328c9464df7c86f",
+      "raw_len": 3721,
+      "repo_version": "20261128184655",
+      "normalised_md5": "cfda4ebec4b460007a424569d8201ae8",
+      "normalised_len": 3719,
+      "repo_normalised_len": 3719,
+      "repo_normalised_md5": "cfda4ebec4b460007a424569d8201ae8"
+    },
+    "20261128194439": {
+      "name": "growthos_campaigns",
+      "repo_file": "20261128090000_growthos_campaigns.sql",
+      "raw_md5": "d4f558290cfa4da771892e606ab11254",
+      "raw_len": 2244,
+      "repo_version": "20261128090000",
+      "normalised_md5": "701f47df2957e634d182909b4fe55979",
+      "normalised_len": 2243,
+      "repo_normalised_len": 2243,
+      "repo_normalised_md5": "701f47df2957e634d182909b4fe55979"
+    },
+    "20261130173227": {
+      "name": "site_analytics",
+      "repo_file": "20261130000000_site_analytics.sql",
+      "raw_md5": "9605a97c01f0af677e026243c8b215c1",
+      "raw_len": 3197,
+      "repo_version": "20261130000000",
+      "normalised_md5": "42a4f68ff856baab5acf6db4f8e0665f",
+      "normalised_len": 3180,
+      "repo_normalised_len": 3180,
+      "repo_normalised_md5": "42a4f68ff856baab5acf6db4f8e0665f"
+    },
+    "20261130173246": {
+      "name": "growthos_lifecycle",
+      "repo_file": "20261130000001_growthos_lifecycle.sql",
+      "raw_md5": "671ff72f3c9077e13580a86a14a44688",
+      "raw_len": 9928,
+      "repo_version": "20261130000001",
+      "normalised_md5": "cd6aa247f326f7547fa6d2b1845bf1bf",
+      "normalised_len": 9911,
+      "repo_normalised_len": 9911,
+      "repo_normalised_md5": "cd6aa247f326f7547fa6d2b1845bf1bf"
+    }
+  }
+}

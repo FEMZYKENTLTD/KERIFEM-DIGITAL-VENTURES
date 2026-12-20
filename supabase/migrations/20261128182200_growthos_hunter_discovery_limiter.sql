@@ -1,3 +1,4 @@
+begin;
 -- Applied to production; protects company discovery with a conservative rolling limit.
 -- Stores no search term or provider result; protects quota across application instances.
 create table public.growth_discovery_requests (
@@ -25,3 +26,5 @@ begin
 end; $$;
 revoke all on function public.growth_begin_discovery() from public, anon, authenticated, service_role;
 grant execute on function public.growth_begin_discovery() to authenticated;
+
+commit;

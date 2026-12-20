@@ -3,13 +3,54 @@
 @tailwind utilities;
 
 /* -------------------------------------------------------------------------- */
+/* Metric-matched fallback faces                                               */
+/* -------------------------------------------------------------------------- */
+/* The webfonts are injected after hydration (components/DeferredFonts.tsx) so  */
+/* they never block first paint, which means they always arrive late. The swap   */
+/* reflowed every line of text - traced at ~2.2s, a single 115px jump across the */
+/* whole document - and cost 0.17 CLS on mobile. These faces are rescaled to the */
+/* webfonts' own metrics so the swap moves nothing; the numbers come from real   */
+/* font tables via `npm run fonts:fallback` (scripts/site/font-fallback.mjs) and */
+/* are checked in here so no build step is required. Do not hand-edit: regenerate. */
+/*                                                                              */
+/* The local() sources are ordered so a Linux container resolves something:      */
+/* Playwright's runner has Liberation Sans/Serif, not Arial or Georgia. A         */
+/* @font-face with no resolvable source is skipped silently, which is exactly how */
+/* the first version of this failed - it looked correct and did nothing.          */
+@font-face {
+  font-family: 'Playfair Display Fallback';
+  src: local('Times New Roman'), local('Liberation Serif'), local('Tinos');
+  size-adjust: 111.26%;
+  ascent-override: 97.25%;
+  descent-override: 22.56%;
+  line-gap-override: 0%;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Poppins Fallback';
+  src: local('Arial'), local('Helvetica'), local('Liberation Sans'), local('Arimo');
+  size-adjust: 112.16%;
+  ascent-override: 93.62%;
+  descent-override: 31.21%;
+  line-gap-override: 8.92%;
+  font-display: swap;
+}
+
+/* -------------------------------------------------------------------------- */
 /* Tokens                                                                      */
 /* -------------------------------------------------------------------------- */
 :root {
-  --font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  /* The Fallback face must be the second entry: it is what renders before the
+     webfont arrives, and it is the thing metric-matched to the webfont. Georgia and
+     Helvetica Neue come after it, not before, or the browser would pick them first
+     and the matching would never apply. */
+  --font-display:
+    'Playfair Display', 'Playfair Display Fallback', 'Times New Roman', 'Liberation Serif', Georgia,
+    serif;
   --font-sans:
-    'Poppins', Inter, Lato, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
-    'Helvetica Neue', Arial, sans-serif;
+    'Poppins', 'Poppins Fallback', Inter, Lato, 'Liberation Sans', Arimo, ui-sans-serif, system-ui,
+    -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --kv-sticky-nav-offset: 6rem;
 
   --brand-black: #080808;
   --brand-charcoal: #1c1c1c;
@@ -23,8 +64,8 @@
   html {
     -webkit-text-size-adjust: 100%;
     scroll-behavior: smooth;
-    /* Offset anchor jumps so section titles clear the sticky nav. */
-    scroll-padding-top: 5.5rem;
+    /* Keep in-page links clear of the sticky nav, including device safe areas. */
+    scroll-padding-top: calc(var(--kv-sticky-nav-offset) + env(safe-area-inset-top, 0px));
   }
 
   body {
@@ -261,6 +302,13 @@
   border-block-end: 1px solid #272522;
   background: #0b0b0b;
 }
+.kv-nav {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 100;
+  isolation: isolate;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+}
 .kv-nav-inner,
 .kv-strip .kv-wrap,
 .kv-footer-top,
@@ -272,6 +320,10 @@
 }
 .kv-nav-inner {
   min-height: 83px;
+}
+.kv-mobile-menu-trigger,
+.kv-mobile-menu-close {
+  display: none;
 }
 .kv-brand {
   display: flex;
@@ -297,7 +349,7 @@
   height: 38px;
   border: 1px solid #b99b58;
   color: #e3c775;
-  font-family: Georgia, serif;
+  font-family: var(--font-display);
   font-size: 24px;
 }
 .kv-nav nav,
@@ -384,7 +436,7 @@
 .kv-intro h1,
 .kv-section h2,
 .kv-story h2 {
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--font-display);
   letter-spacing: -0.045em;
   line-height: 1.02;
   font-weight: 400;
@@ -613,22 +665,164 @@
   }
 }
 @media (max-width: 760px) {
+  :root {
+    --kv-sticky-nav-offset: 5rem;
+  }
   .kv-wrap {
     width: calc(100% - 32px);
   }
   .kv-nav-inner {
-    flex-wrap: wrap;
-    padding-block: 12px;
+    min-height: 68px;
+    flex-wrap: nowrap;
+    gap: 12px;
+    padding-block: 7px;
   }
-  .kv-nav nav {
+  .kv-nav .kv-desktop-nav,
+  .kv-nav .kv-nav-actions {
+    display: none;
+  }
+  .kv-mobile-menu-trigger {
+    display: grid;
+    place-items: center;
+    flex: 0 0 46px;
+    width: 46px;
+    height: 46px;
+    border: 1px solid var(--kv-line);
+    border-radius: 4px;
+    color: inherit;
+    background: var(--kv-surface);
+    cursor: pointer;
+  }
+  .kv-mobile-menu-trigger:hover,
+  .kv-mobile-menu-close:hover {
+    border-color: var(--kv-accent);
+    color: var(--kv-accent);
+  }
+  .kv-brand-logo {
+    width: min(46vw, 156px);
+  }
+  .kv-mobile-menu-dialog[open] {
+    display: block;
+  }
+  .kv-mobile-menu-dialog {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    color: inherit;
+    background: transparent;
+  }
+  @supports (height: 100dvh) {
+    .kv-mobile-menu-dialog {
+      height: 100dvh;
+    }
+  }
+  .kv-mobile-menu-dialog::backdrop {
+    background: rgb(2 5 15 / 0.68);
+    -webkit-backdrop-filter: blur(5px);
+    backdrop-filter: blur(5px);
+  }
+  .kv-mobile-menu-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    box-sizing: border-box;
     width: 100%;
-    gap: 14px;
+    height: 100%;
+    min-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: max(20px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px))
+      max(24px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
+    color: #f4f1ed;
+    background:
+      radial-gradient(ellipse 70% 45% at 100% 0%, rgb(0 229 255 / 0.09), transparent 75%),
+      var(--kv-surface);
   }
-  .kv-nav nav a {
-    display: inline-flex;
+  .kv-mobile-menu-header {
+    display: flex;
     align-items: center;
-    min-height: 44px;
-    padding-block: 10px;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .kv-mobile-menu-close {
+    display: grid;
+    place-items: center;
+    flex: 0 0 46px;
+    width: 46px;
+    height: 46px;
+    border: 1px solid var(--kv-line);
+    border-radius: 4px;
+    color: inherit;
+    background: var(--kv-surface);
+    cursor: pointer;
+  }
+  .kv-mobile-menu-title .kv-label {
+    margin-bottom: 10px;
+    color: var(--kv-accent);
+  }
+  .kv-mobile-menu-title h2 {
+    margin: 0;
+    color: inherit;
+    font-size: clamp(2rem, 10vw, 3.25rem);
+    line-height: 1;
+  }
+  .kv-nav nav.kv-mobile-menu-links {
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    overflow: visible;
+  }
+  .kv-mobile-menu-links a {
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr) 24px;
+    align-items: center;
+    gap: 10px;
+    min-height: 64px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--kv-line);
+    color: #f4f1ed;
+    font-size: clamp(1.15rem, 5vw, 1.45rem);
+  }
+  .kv-mobile-menu-links a:first-child {
+    border-top: 1px solid var(--kv-line);
+  }
+  .kv-mobile-menu-links a:hover {
+    color: var(--kv-accent);
+  }
+  .kv-mobile-menu-index {
+    color: var(--kv-accent);
+    font:
+      600 11px/1 ui-monospace,
+      SFMono-Regular,
+      Consolas,
+      monospace;
+    letter-spacing: 0.12em;
+  }
+  .kv-mobile-menu-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .kv-mobile-menu-actions .kv-palette {
+    min-height: 45px;
+    padding: 9px 11px;
+    color: inherit;
+  }
+  .kv-mobile-menu-note {
+    margin: auto 0 0;
+    color: #c7c3bd;
+    font-size: 12px;
+    line-height: 1.6;
   }
   .kv-hero,
   .kv-contact {
@@ -806,7 +1000,7 @@
   --kv-secondary-accent: #b29b75;
   --kv-ink: #15110a;
 }
-:root[data-palette='midnight'] {
+:root[data-palette='obsidian'] {
   --kv-bg: #0b1321;
   --kv-surface: #111c2d;
   --kv-panel: #162339;
@@ -1150,7 +1344,7 @@ body.bg-ink {
   align-items: center;
 }
 .kv-receipt-hero h2 {
-  font-family: Georgia, serif;
+  font-family: var(--font-display);
   font-size: clamp(2rem, 5vw, 4rem);
   line-height: 1.1;
   margin: 12px 0;
@@ -2403,7 +2597,7 @@ html[data-motion-paused='true'] #main * {
   text-shadow: 0 0 18px rgba(0, 229, 255, 0.5);
 }
 .studio-hero-title {
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--font-display);
   font-weight: 400;
   letter-spacing: -0.04em;
   line-height: 1.04;
@@ -2422,8 +2616,13 @@ html[data-motion-paused='true'] #main * {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: lum-gradient-flow 9s ease-in-out infinite;
   filter: drop-shadow(0 0 26px rgba(52, 120, 255, 0.35));
+  /* Deliberately NOT animated. This span is the LCP element; continuously
+     animating background-position made the browser re-report it as the largest
+     paint on every frame, which measured 3.8s LCP on the homepage against a
+     ~1s first paint elsewhere. The gradient is identical, just still. The
+     `lum-gradient-flow` keyframes remain in use for decorative, non-LCP
+     elements where the motion costs nothing. */
 }
 @keyframes lum-gradient-flow {
   0%,
@@ -2887,6 +3086,17 @@ html[data-motion-paused='true'] #main * {
     filter 0.7s cubic-bezier(0.22, 1, 0.36, 1);
   transition-delay: var(--reveal-delay, 0ms);
 }
+/* Hero/above-the-fold opt-out: never hide paint-critical content behind the
+   reveal animation, and never let the reveal classes apply to its descendants. */
+html.reveal-ready [data-no-reveal],
+html.reveal-ready [data-no-reveal] [data-reveal],
+[data-no-reveal] [data-reveal] {
+  opacity: 1 !important;
+  transform: none !important;
+  filter: none !important;
+  transition: none !important;
+}
+
 html.reveal-ready [data-reveal]:not(.reveal-visible) {
   opacity: 0;
   transform: translate3d(0, 34px, 0);
@@ -3532,6 +3742,7 @@ body::after {
 .graphics-gallery-wrap {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -3544,9 +3755,9 @@ body::after {
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
   -webkit-overflow-scrolling: touch;
-  touch-action: pan-y;
+  touch-action: auto;
 }
 
 .graphics-viewport::-webkit-scrollbar {
@@ -3555,48 +3766,31 @@ body::after {
 
 .graphics-track {
   display: flex;
-  gap: 16px;
-  padding: 0 4px;
+  gap: 20px;
+  /* Vertical breathing room so the hover lift and focus ring are never clipped. */
+  padding: 14px 6px;
   list-style: none;
   margin: 0;
   align-items: center;
 }
 
-/* Auto-scroll animation (disabled for reduced motion). */
-@media (prefers-reduced-motion: no-preference) {
-  .graphics-track {
-    animation: graphics-marquee 50s linear infinite;
-  }
-  .graphics-gallery-wrap:hover .graphics-track,
-  .graphics-gallery-wrap:focus-within .graphics-track {
-    animation-play-state: paused;
-  }
-}
-
-@keyframes graphics-marquee {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(-50%, 0, 0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .graphics-track {
-    animation: none;
-  }
-}
-
 .graphics-item {
   flex: 0 0 auto;
+  /* Frame height is fixed so the strip is visually even; width follows each
+     artwork's own aspect ratio, so nothing is stretched or cropped. */
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .graphics-card {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   position: relative;
   width: 100%;
   height: 100%;
+  min-width: 0;
   background: transparent;
   border: none;
   padding: 0;
@@ -3621,8 +3815,11 @@ body::after {
 
 .graphics-frame {
   position: relative;
+  /* Fixed height with width derived from each artwork's ratio (set inline on the
+     item) keeps the strip even without cropping or stretching anything. */
+  flex: none;
   width: 100%;
-  height: 100%;
+  height: 210px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 10px;
   overflow: hidden;
@@ -3644,17 +3841,7 @@ body::after {
 }
 
 .graphics-overlay {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    to top,
-    rgba(0, 0, 0, 0.55) 0%,
-    rgba(0, 0, 0, 0) 55%,
-    transparent 100%
-  );
-  opacity: 0;
-  transition: opacity 0.25s ease;
-  pointer-events: none;
+  display: none;
 }
 
 .graphics-card:focus-visible .graphics-overlay,
@@ -3663,23 +3850,27 @@ body::after {
 }
 
 .graphics-title {
-  position: absolute;
-  inset: auto 12px 12px;
   margin: 0;
   font:
-    600 11px/1.4 ui-monospace,
+    600 11px/1.35 ui-monospace,
     SFMono-Regular,
     Consolas,
     monospace;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #f4f1ed;
+  color: #cfcac2;
   display: -webkit-box;
-  -webkit-line-clamp: 1;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
   pointer-events: none;
   z-index: 2;
+  transition: color 0.2s ease;
+}
+
+.graphics-card:hover .graphics-title,
+.graphics-card:focus-visible .graphics-title {
+  color: #f4f1ed;
 }
 
 .graphics-nav {
@@ -3730,8 +3921,97 @@ body::after {
   margin-right: 2px;
 }
 
+.graphics-toggle {
+  flex: none;
+  align-self: center;
+  margin-left: 10px;
+  padding: 7px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: #10100f;
+  color: #f4f1ed;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.graphics-toggle:hover {
+  border-color: var(--brand-gold, #d4af37);
+  color: var(--brand-gold, #d4af37);
+}
+
+.graphics-toggle:focus-visible {
+  outline: 2px solid var(--brand-gold, #d4af37);
+  outline-offset: 2px;
+}
+
+@media (max-width: 759px) {
+  /* On narrow screens the arrows would eat the strip's width, so they become
+     translucent overlays on the artwork and the gallery keeps the full width. */
+  .graphics-viewport {
+    order: 1;
+    /* `flex: 1` sets flex-basis:0%, so it must be restated to claim the full row. */
+    flex: 1 0 100%;
+  }
+  .graphics-nav {
+    position: absolute;
+    top: 105px;
+    z-index: 5;
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+    background: rgba(8, 8, 8, 0.72);
+    backdrop-filter: blur(4px);
+  }
+  .graphics-prev {
+    left: -2px;
+    margin-left: 0;
+  }
+  .graphics-next {
+    right: -2px;
+    margin-right: 0;
+  }
+  .graphics-toggle {
+    order: 2;
+    margin-left: auto;
+  }
+  .graphics-frame {
+    height: 230px;
+  }
+}
+
+@media (min-width: 900px) {
+  /* Keep the control cluster tight instead of pushing Pause to the far edge. */
+  .graphics-gallery-wrap {
+    justify-content: flex-start;
+  }
+  .graphics-viewport {
+    order: 2;
+  }
+  .graphics-prev {
+    order: 1;
+  }
+  .graphics-next {
+    order: 3;
+  }
+  .graphics-toggle {
+    order: 4;
+  }
+  .graphics-reduced-motion {
+    order: 5;
+  }
+}
+
 .graphics-reduced-motion {
-  margin-top: 8px;
+  flex-basis: 100%;
+  order: 9;
+  margin-top: 2px;
   font-size: 11px;
   color: #8a8a8a;
   text-align: center;
@@ -3744,7 +4024,8 @@ body::after {
 .graphics-lightbox {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  /* Sit above the sticky corporate navigation (z-index: 100). */
+  z-index: 110;
   display: grid;
   place-items: center;
   background: rgba(0, 0, 0, 0.78);
@@ -3946,8 +4227,188 @@ body::after {
 /* Section title tweak: keep the Graphics section consistent with portfolio. */
 /* -------------------------------------------------------------------------- */
 #graphics-gallery .kv-section-title h2 {
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--font-display);
   letter-spacing: -0.045em;
   line-height: 1.02;
   font-weight: 400;
+}
+
+/* Daylight-friendly fourth palette: four soft stage lamps meet over a bright,
+   neutral canvas. The dark ink and deep gold are intentionally high contrast,
+   while the corner glows stay behind content rather than washing it out. */
+:root[data-palette='stage'] {
+  color-scheme: light;
+  --kv-bg: #f5f7fc;
+  --kv-surface: #ffffff;
+  --kv-panel: #ffffff;
+  --kv-line: #cbd5e1;
+  --kv-accent: #805500;
+  --kv-hover: #613f00;
+  --kv-secondary-accent: #253a5a;
+  --kv-ink: #ffffff;
+  --stage-text: #17243b;
+  --stage-muted: #43516a;
+  --brand-gold: #805500;
+}
+:root[data-palette='stage'] body.bg-ink {
+  color: var(--stage-text);
+  background-color: var(--kv-bg);
+  background-image:
+    radial-gradient(ellipse 42% 35% at 0% 0%, rgb(83 146 255 / 0.14), transparent 74%),
+    radial-gradient(ellipse 42% 35% at 100% 0%, rgb(255 190 71 / 0.18), transparent 74%),
+    radial-gradient(ellipse 44% 38% at 0% 100%, rgb(247 117 163 / 0.12), transparent 74%),
+    radial-gradient(ellipse 44% 38% at 100% 100%, rgb(54 185 177 / 0.13), transparent 74%),
+    linear-gradient(145deg, #ffffff 0%, #f4f7fc 62%, #fbfcff 100%);
+}
+:root[data-palette='stage'] #main {
+  color: var(--stage-text);
+  background-color: transparent;
+  background-image:
+    radial-gradient(ellipse 42% 26% at 0% 0%, rgb(70 132 242 / 0.11), transparent 78%),
+    radial-gradient(ellipse 42% 26% at 100% 0%, rgb(244 178 49 / 0.13), transparent 78%),
+    radial-gradient(ellipse 44% 30% at 0% 100%, rgb(224 86 143 / 0.09), transparent 78%),
+    radial-gradient(ellipse 44% 30% at 100% 100%, rgb(37 164 157 / 0.1), transparent 78%);
+}
+:root[data-palette='stage']
+  #main
+  :is(h1, h2, h3, h4, p, li, label, small, summary, figcaption, dt, dd),
+:root[data-palette='stage'] #main .text-white,
+:root[data-palette='stage'] #main [class*='text-gray-'],
+:root[data-palette='stage'] #main [class*='text-slate-'] {
+  color: var(--stage-text);
+}
+:root[data-palette='stage']
+  #main
+  :is(.kv-label, .kv-text-link, .footer-heading, .kv-service-tile > a) {
+  color: #704900;
+}
+:root[data-palette='stage'] #main :is(.kv-hero h1 em, .kv-faq summary, .kv-credential-grid h3) {
+  color: #344b71;
+}
+:root[data-palette='stage'] :is(.kv-nav, .kv-strip, .kv-footer) {
+  color: var(--stage-text);
+  background-color: rgb(255 255 255 / 0.94);
+  border-color: var(--kv-line);
+  box-shadow: 0 8px 26px rgb(23 36 59 / 0.09);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+}
+:root[data-palette='stage']
+  :is(.kv-nav nav a, .kv-links a, .kv-brand, .kv-brand small, .kv-footer p, .kv-footer-bottom) {
+  color: var(--stage-text);
+}
+:root[data-palette='stage']
+  :is(.kv-nav nav a:hover, .kv-links a:hover, .kv-footer-brand:hover strong) {
+  color: #704900;
+}
+:root[data-palette='stage']
+  :is(
+    .kv-card,
+    .kv-hero-figure,
+    .kv-credentials,
+    .kv-credential-grid article,
+    .kv-project figure,
+    .kv-contact .luxe-card,
+    .luxe-card,
+    .kv-service-tile,
+    .kv-portrait-board,
+    .kv-certificate,
+    .kv-panel,
+    .kv-guide-panel
+  ) {
+  color: var(--stage-text);
+  background-color: rgb(255 255 255 / 0.88);
+  border-color: var(--kv-line);
+  box-shadow: 0 16px 44px rgb(40 62 100 / 0.08);
+}
+:root[data-palette='stage']
+  :is(.kv-project-image, .kv-certificate, .kv-contact .field-base, .field-base) {
+  color: var(--stage-text);
+  background-color: #ffffff;
+  border-color: #aebbd0;
+}
+:root[data-palette='stage']
+  :is(
+    .kv-hero-figure figcaption,
+    .kv-project figcaption,
+    .kv-detail-hero > p:not(.kv-label),
+    .kv-service-tile > span:not([class]),
+    .kv-faq details p,
+    .kv-contact aside p
+  ) {
+  color: var(--stage-muted);
+}
+:root[data-palette='stage'] :is(.kv-button, .kv-nav .kv-button) {
+  color: #ffffff;
+  background-color: #805500;
+  border-color: #805500;
+}
+:root[data-palette='stage'] :is(.kv-button:hover, .kv-nav .kv-button:hover) {
+  color: #ffffff;
+  background-color: #613f00;
+  border-color: #613f00;
+}
+:root[data-palette='stage'] .kv-secondary {
+  color: #253a5a;
+  border-color: #7587a2;
+  background-color: rgb(255 255 255 / 0.82);
+}
+:root[data-palette='stage'] :is(.kv-secondary:hover, .kv-card:hover, .kv-service-tile:hover) {
+  border-color: #805500;
+}
+:root[data-palette='stage'] .kv-palette {
+  color: var(--stage-text);
+  background: rgb(255 255 255 / 0.88);
+  border-color: #aebbd0;
+}
+:root[data-palette='stage'] .kv-palette-swatch {
+  border-color: #66758f;
+  background:
+    radial-gradient(circle at 18% 22%, #568bf0 0 15%, transparent 18%),
+    radial-gradient(circle at 80% 20%, #f4bd55 0 15%, transparent 18%),
+    radial-gradient(circle at 19% 80%, #e77ba9 0 15%, transparent 18%),
+    radial-gradient(circle at 82% 80%, #4db8af 0 15%, transparent 18%), #f7f8fc;
+}
+:root[data-palette='stage'] .kv-mobile-menu-trigger,
+:root[data-palette='stage'] .kv-mobile-menu-close {
+  color: var(--stage-text);
+  background-color: rgb(255 255 255 / 0.9);
+  border-color: #aebbd0;
+}
+:root[data-palette='stage'] .kv-mobile-menu-panel {
+  color: var(--stage-text);
+  background:
+    radial-gradient(ellipse 58% 32% at 0% 0%, rgb(83 146 255 / 0.14), transparent 76%),
+    radial-gradient(ellipse 58% 32% at 100% 0%, rgb(255 190 71 / 0.16), transparent 76%),
+    radial-gradient(ellipse 58% 32% at 0% 100%, rgb(247 117 163 / 0.12), transparent 76%),
+    radial-gradient(ellipse 58% 32% at 100% 100%, rgb(54 185 177 / 0.13), transparent 76%), #ffffff;
+}
+:root[data-palette='stage'] .kv-mobile-menu-links a {
+  color: var(--stage-text);
+}
+:root[data-palette='stage'] .kv-mobile-menu-links a:hover {
+  color: #704900;
+}
+:root[data-palette='stage'] .kv-mobile-menu-note {
+  color: var(--stage-muted);
+}
+:root[data-palette='stage'] :is(.kv-contact .field-base, .field-base)::placeholder {
+  color: #52617a;
+  opacity: 1;
+}
+:root[data-palette='stage'] :is(.kv-contact .field-base, .field-base):focus {
+  border-color: #805500;
+  box-shadow: 0 0 0 3px rgb(128 85 0 / 0.18);
+}
+:root[data-palette='stage'] ::selection {
+  color: #ffffff;
+  background: #805500;
+}
+:root[data-palette='stage'] :focus-visible {
+  outline-color: #253a5a;
+}
+@media (max-width: 760px) {
+  :root[data-palette='stage'] .kv-nav {
+    background-color: rgb(255 255 255 / 0.97);
+  }
 }

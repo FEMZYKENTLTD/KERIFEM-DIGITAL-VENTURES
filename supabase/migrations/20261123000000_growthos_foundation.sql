@@ -1,3 +1,4 @@
+begin;
 -- GrowthOS foundation. Independent of the public enquiries table.
 create table public.growth_prospects (
   id uuid primary key default gen_random_uuid(),
@@ -70,3 +71,5 @@ language plpgsql set search_path = '' as $$
 begin new.updated_at := now(); return new; end; $$;
 create trigger growth_prospect_touch before update on public.growth_prospects
 for each row execute function public.growth_touch_prospect();
+
+commit;

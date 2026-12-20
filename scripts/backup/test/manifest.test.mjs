@@ -50,6 +50,36 @@ const wrongSha = verifyManifestAgainstFiles(manifest, {
 });
 assert.equal(wrongSha.ok, false);
 
+// Incomplete or ambiguous metadata must never be considered verified.
+for (const entry of [
+  { path: 'database.dump', bytes: 11 },
+  { path: 'database.dump', sha256: fileA.sha256 },
+  { path: '../database.dump', bytes: 11, sha256: fileA.sha256 },
+  null,
+]) {
+  assert.equal(
+    verifyManifestAgainstFiles(
+      { ...manifest, artifacts: [entry] },
+      { 'database.dump': Buffer.from('hello dump!') },
+    ).ok,
+    false,
+  );
+}
+assert.equal(
+  verifyManifestAgainstFiles(
+    { ...manifest, artifacts: [fileA, fileA] },
+    { 'database.dump': Buffer.from('hello dump!') },
+  ).ok,
+  false,
+);
+assert.equal(
+  verifyManifestAgainstFiles(
+    { ...manifest, kind: 'full' },
+    { 'database.dump': Buffer.from('hello dump!') },
+  ).ok,
+  false,
+);
+
 // Unknown manifest versions are rejected (format/1 and format/2 are accepted).
 assert.equal(
   verifyManifestAgainstFiles(

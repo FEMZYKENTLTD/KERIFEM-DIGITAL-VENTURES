@@ -1,0 +1,25 @@
+SUITE                            EXIT   PASSED   NOTE
+----------------------------------------------------------------------------
+test:migrations                  0      19       ok
+test:production-fidelity         0      7        ok
+test:baseline-fidelity           0      13       ok
+test:base-schema-single-source   0      7        ok
+test:privilege-regression        0      8        ok
+test:loose-sql-provenance        0      10       ok
+test:threat-model-facts          0      12       ok
+test:purge-hardening             0      19       ok
+test:anon-grant-guard            0      12       ok
+test:ledger-integrity            0      6        ok
+test:logical-completeness        0      18       ok
+test:dr-drill                    0      30       ok
+test:security-remediation        0      16       ok
+test:default-privilege-owners    0      5        ok
+test:schema-inventory            0      6        ok
+verify:package                   0      19       ok
+verify:ledger-sql                0      10       ok
+verify:extension-schema          0      5        ok
+test:coverage-gate               0      8        ok
+test:backup                      0      6        ok
+test:backup:scenarios            0      13       ok
+
+suites=21 failed=0

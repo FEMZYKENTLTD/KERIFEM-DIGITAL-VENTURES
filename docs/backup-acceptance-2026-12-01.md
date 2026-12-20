@@ -1,5 +1,10 @@
 # KERIFEM Backup & Recovery System — acceptance checklist (2026-12-01)
 
+> **NOT A DECISION REGISTER.** The `D1`–`D5` below are **acceptance criteria** for the
+> backup surface. They are not authorizations, they do not correspond to the D1–D5 of
+> `deliverables/production-reconciliation-2026-12-12/25-canonical-authorization-register.md`,
+> and nothing here is approved or approvable.
+
 Statuses verified this date or honestly marked outstanding. Nothing here may
 be cited as complete until explicitly re-verified.
 

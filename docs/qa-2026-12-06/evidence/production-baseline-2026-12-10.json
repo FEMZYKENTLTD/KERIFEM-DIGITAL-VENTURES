@@ -1,0 +1,195 @@
+{
+  "artifact": "production security baseline",
+  "project_ref": "enhvqlqsuulfjyvmqxxv",
+  "project_name": "Kerifem Enquiries",
+  "region": "eu-west-1",
+  "captured_at": "2026-12-10T09:44:38.165606+00:00",
+  "captured_via": "read-only SQL through the Supabase connector (scripts/db/production-inventory.sql)",
+  "server_version": "17.12",
+  "contents": "catalogue state only: names, owners, ACLs, options, flags. No table rows and no customer data are read.",
+  "release_state": {
+    "december_migrations_applied": 0,
+    "vulnerability_live": true
+  },
+  "counts": {
+    "roles": 15,
+    "public_relations": 35,
+    "public_tables": 28,
+    "public_views": 1,
+    "public_sequences": 6,
+    "policies": 15,
+    "triggers": 5,
+    "function_default_privs": 6,
+    "column_grants": 0,
+    "storage_buckets": 0,
+    "storage_objects": 0,
+    "migration_ledger_entries": 17
+  },
+  "roles": {
+    "anon": {
+      "superuser": false,
+      "bypassrls": false,
+      "canlogin": false
+    },
+    "authenticated": {
+      "superuser": false,
+      "bypassrls": false,
+      "canlogin": false
+    },
+    "service_role": {
+      "superuser": false,
+      "bypassrls": true,
+      "canlogin": false
+    },
+    "postgres": {
+      "superuser": false,
+      "bypassrls": true,
+      "canlogin": true
+    },
+    "authenticator": {
+      "superuser": false,
+      "bypassrls": false,
+      "canlogin": true
+    },
+    "supabase_admin": {
+      "superuser": true,
+      "bypassrls": true,
+      "canlogin": true
+    }
+  },
+  "default_privileges": [
+    {
+      "role": "postgres",
+      "schema": "public",
+      "object_type": "r (tables)",
+      "acl": "postgres=arwdDxtm, anon=arwdDxtm, authenticated=arwdDxtm, service_role=arwdDxtm"
+    },
+    {
+      "role": "postgres",
+      "schema": "public",
+      "object_type": "S (sequences)",
+      "acl": "postgres=rwU, anon=rwU, authenticated=rwU, service_role=rwU"
+    },
+    {
+      "role": "postgres",
+      "schema": "public",
+      "object_type": "f (functions)",
+      "acl": "postgres=X, anon=X, authenticated=X, service_role=X"
+    },
+    {
+      "role": "supabase_admin",
+      "schema": "public",
+      "object_type": "r (tables)",
+      "acl": "same four roles, owned by supabase_admin"
+    },
+    {
+      "role": "supabase_admin",
+      "schema": "public",
+      "object_type": "S (sequences)",
+      "acl": "same four roles, owned by supabase_admin"
+    },
+    {
+      "role": "supabase_admin",
+      "schema": "public",
+      "object_type": "f (functions)",
+      "acl": "same four roles, owned by supabase_admin"
+    }
+  ],
+  "privilege_facts": {
+    "anon_holds_truncate_on_tables": 15,
+    "anon_holds_select_on_views": 1,
+    "authenticated_holds_truncate_on_tables": 15,
+    "service_role_holds_truncate_on_tables": 16,
+    "total_tables": 28,
+    "anon_can_execute_purge_site_analytics": true,
+    "authenticated_can_execute_purge_site_analytics": true,
+    "service_role_can_execute_purge_site_analytics": true,
+    "purge_site_analytics_search_path": "public (NOT pinned)",
+    "purge_site_analytics_security_definer": true,
+    "functions_with_pinned_search_path": 14,
+    "functions_total": 15,
+    "relations_owned_by": "postgres (all)",
+    "functions_owned_by": "postgres (all)",
+    "relations_with_force_rls": 0,
+    "tables_with_rls_enabled": 28,
+    "enquiries_force_rls": false,
+    "enquiries_rls_enabled": true,
+    "functions_search_path_pinned_by_name": [
+      "enquiry_metrics",
+      "growth_begin_discovery",
+      "growth_begin_hunter_contacts",
+      "growth_begin_match",
+      "growth_connect_gmail",
+      "growth_delete_prospect",
+      "growth_disconnect_gmail",
+      "growth_finish_match",
+      "growth_gmail_status",
+      "growth_import_prospects",
+      "growth_is_owner",
+      "growth_log_intelligence",
+      "growth_log_prospect",
+      "growth_touch_prospect",
+      "purge_site_analytics"
+    ],
+    "note_on_pinned": "All 15 public functions carry a search_path setting; 14 pin it EMPTY and purge_site_analytics pins it to 'public'. The earlier figure of 14 'pinned' vs 1 'not pinned' was wrong: purge_site_analytics IS pinned, just to the insecure schema-aware value.",
+    "service_role_revoked_tables": [
+      "growth_activity",
+      "growth_agent_runs",
+      "growth_campaigns",
+      "growth_deletion_audit",
+      "growth_discovery_requests",
+      "growth_evidence",
+      "growth_gmail_connection",
+      "growth_gmail_connection_audit",
+      "growth_hunter_contact_requests",
+      "growth_hunter_contacts",
+      "growth_prospects",
+      "growth_tasks"
+    ],
+    "service_role_access_note": "Production has already applied the growthos_restrict_service_role migration: service_role holds no privilege at all on these 12 tables, because GrowthOS is driven by confirmed owner sessions rather than the server key. The fixture reproduces this exactly.",
+    "functions_created_by_unapplied_december_migrations": [
+      "growth_audit_lifecycle",
+      "growth_audit_task_assignment",
+      "growth_authorize_document_access",
+      "growth_document_audit_change",
+      "growth_document_audit_ready",
+      "growth_lifecycle_audit_ready"
+    ]
+  },
+  "relations_fully_open_to_anon": [
+    "growth_campaign_attribution",
+    "growth_communications",
+    "growth_contacts",
+    "growth_milestones",
+    "growth_notes",
+    "growth_onboarding_checklist",
+    "growth_opportunities",
+    "growth_project_tasks",
+    "growth_projects",
+    "growth_proposal_revisions",
+    "growth_proposals",
+    "growth_prospect_tags",
+    "growth_retention_reviews",
+    "growth_tags",
+    "site_analytics_events",
+    "site_analytics_sessions"
+  ],
+  "annotations": {
+    "growth_campaign_attribution": "view; anon holds ALL plus SELECT. security_invoker=true, so anon reads are evaluated against anon's own privileges on the underlying enquiries table (none) and fail closed with 42501.",
+    "site_analytics_events": "anon holds INSERT and SELECT as well as TRUNCATE/DELETE. The analytics collector writes through the service role, so the INSERT grant is legacy, not a working public write path.",
+    "growth_prospects": "the only table where authenticated holds a narrowed grant set (SELECT/INSERT/UPDATE) rather than the default ALL.",
+    "enquiries": "no anon or authenticated grant at all; service_role and postgres only.",
+    "auth_and_storage": "auth.users and storage tables sit outside public and are not part of the release surface."
+  },
+  "checksums": {
+    "note": "computed with scripts/db/inventory-digest.mjs over the canonicalised inventory; see MANIFEST for the method",
+    "method": "sha256 over stable-key-sorted JSON of the named section",
+    "sections": {
+      "roles": "621b035993c107313cf806b1f0b44c85314231923164eea1b0ae50b40cb4f672",
+      "default_privileges": "ed0ee8a128bd32532817e8fb71f7b332b6794651bb84b733ed54a24653169f68",
+      "privilege_facts": "086e86029253361dcab666918095be62d250e6d1e34e9244ef2a80de539d5837",
+      "relations_fully_open_to_anon": "4395b4dbbd29f720baf1cfbaa22d1265e3ae8f7a38f371de245f0a1add6b988a",
+      "_method": "sha256 over canonical JSON (object keys sorted, array members preserved); recompute with scripts/db/inventory-digest.mjs"
+    }
+  }
+}

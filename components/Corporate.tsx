@@ -1,5 +1,5 @@
 import type React from 'react';
-import ThemeToggle from './ThemeToggle';
+import CorporateNavigation from './CorporateNavigation';
 import { cases } from '@/lib/cases';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -25,39 +25,7 @@ export function Intro({ label, title, copy }: { label: string; title: string; co
   );
 }
 export function CorporateNav() {
-  return (
-    <header className="kv-nav" id="top">
-      <div className="kv-wrap kv-nav-inner">
-        <Link href="/" className="kv-brand">
-          <Image
-            className="kv-brand-logo"
-            src="/brand/kerifem.webp"
-            width={438}
-            height={150}
-            sizes="(max-width: 760px) 156px, 180px"
-            alt="KERIFEM DIGITAL VENTURES"
-          />
-        </Link>
-        <nav aria-label="Main navigation">
-          {[
-            ['Home', '/'],
-            ['About', '/about'],
-            ['Services', '/services'],
-            ['Portfolio', '/portfolio'],
-            ['Contact', '/contact'],
-          ].map(([label, href]) => (
-            <Link key={href} href={href}>
-              {label}
-            </Link>
-          ))}
-        </nav>
-        <div className="kv-nav-actions">
-          <ThemeToggle />
-          <Quote />
-        </div>
-      </div>
-    </header>
-  );
+  return <CorporateNavigation />;
 }
 export function CorporateFooter() {
   return (
@@ -143,9 +111,11 @@ export function Work({ expanded = false }: { expanded?: boolean }) {
             <h3>{project.title}</h3>
             <p>{project.copy}</p>
             <p className="kv-stack">{project.stack}</p>
-            <a className="kv-text-link" href={project.repo}>
-              View source <ArrowUpRight size={15} aria-hidden />
-            </a>
+            {project.repo ? (
+              <a className="kv-text-link" href={project.repo}>
+                View source <ArrowUpRight size={15} aria-hidden />
+              </a>
+            ) : null}
             <Link className="kv-text-link ml-4" href={`/portfolio/${cases[index].id}`}>
               Case study <ArrowUpRight size={15} aria-hidden />
             </Link>

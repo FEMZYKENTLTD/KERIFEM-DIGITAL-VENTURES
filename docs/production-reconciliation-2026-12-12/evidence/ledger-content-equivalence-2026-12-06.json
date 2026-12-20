@@ -1,0 +1,176 @@
+{
+  "_source": "supabase_migrations.schema_migrations on enhvqlqsuulfjyvmqxxv, read-only",
+  "_captured": "2026-12-06",
+  "_why_this_file_exists": "Two prior documents establish that 9 migrations have different VERSION strings and that 5 production entries have no repository file. Neither asks whether the repository files hold the SAME STATEMENTS production recorded, which is what decides whether replaying the repository reconstructs production. This file answers that by statement normalisation.",
+  "_normalisation": "Both sides: strip inline and whole-line comments, remove all whitespace, lowercase, drop begin;/commit;, concatenate, md5. The comparison was only trustworthy once BOTH sides used this identical function; three earlier attempts produced false differences (comment regex applied asymmetrically around $$ blocks, then missing lowercasing).",
+  "_headline": {
+    "production_entries": 17,
+    "shared_with_repository": 12,
+    "statement_identical": 11,
+    "text_differences": 1,
+    "catalog_equivalent": 1,
+    "no_repository_file": 5,
+    "version_label_mismatches": 9,
+    "version_mismatched_but_content_identical": 9
+  },
+  "_text_difference": {
+    "name": "growthos_gmail_connection",
+    "verdict": "EQUIVALENT \u2014 statement grouping only; no privilege or definition difference",
+    "why_text_differs": "Production consolidates all three functions into one multi-target REVOKE/GRANT; the repository groups growth_gmail_status privileges after its own definition. Same privileges, same bodies, different statement grouping.",
+    "how_settled": "Both variants executed against identical fresh databases built from the preceding migrations, then pg_get_functiondef and pg_proc.proacl compared. acl_equal=true, definition_equal=true.",
+    "trap": "Counting revoke/grant KEYWORDS counts statements, not privileges: production showed revoke=3 grant=1, the repository revoke=4 grant=2, which reads as an extra grant that does not exist. The sequence revoke is present on BOTH sides.",
+    "resolution": "no action; no decision required"
+  },
+  "_retraction": "A first draft of this analysis called growthos_gmail_connection \"a real content divergence\" with \"the repository stricter than production\". That was wrong: it came from comparing statement counts rather than privilege sets, and from not checking that the sequence revoke already exists in production's stored SQL.",
+  "entries": [
+    {
+      "name": "create_private_enquiries",
+      "production_version": "20261121150119",
+      "repository_version": null,
+      "production_normalised_md5": "4ef08725aa4a2e2358d56d7548f69cca",
+      "identical": null
+    },
+    {
+      "name": "enquiry_admin_and_metrics",
+      "production_version": "20261121174336",
+      "repository_version": null,
+      "production_normalised_md5": "6764fc5ea06e8a62e3f7a8a38ca9d662",
+      "identical": null
+    },
+    {
+      "name": "enquiry_notification_diagnostics",
+      "production_version": "20261122135550",
+      "repository_version": null,
+      "production_normalised_md5": "faba6570bd8dce9889c9ea97c914f979",
+      "identical": null
+    },
+    {
+      "name": "enquiry_workflow_and_recycle_bin",
+      "production_version": "20261123055948",
+      "repository_version": null,
+      "production_normalised_md5": "7756e7505d186bb7f12cc5c46097b4fe",
+      "identical": null
+    },
+    {
+      "name": "enquiry_metrics_orders_months",
+      "production_version": "20261123060651",
+      "repository_version": null,
+      "production_normalised_md5": "85db97dd8bcc94f5ccdad031fc38e04c",
+      "identical": null
+    },
+    {
+      "name": "growthos_foundation",
+      "production_version": "20261123185421",
+      "repository_version": "20261123000000",
+      "repository_file": "supabase/migrations/20261123000000_growthos_foundation.sql",
+      "production_normalised_md5": "b3d6e60a2407f8f85a8340c0f11f8920",
+      "repository_normalised_md5": "b3d6e60a2407f8f85a8340c0f11f8920",
+      "identical": true
+    },
+    {
+      "name": "growthos_intelligence",
+      "production_version": "20261123185452",
+      "repository_version": "20261123010000",
+      "repository_file": "supabase/migrations/20261123010000_growthos_intelligence.sql",
+      "production_normalised_md5": "a76f2200e7996816c1170ec90b0f5bb7",
+      "repository_normalised_md5": "a76f2200e7996816c1170ec90b0f5bb7",
+      "identical": true
+    },
+    {
+      "name": "growthos_csv_import",
+      "production_version": "20261123185503",
+      "repository_version": "20261123020000",
+      "repository_file": "supabase/migrations/20261123020000_growthos_csv_import.sql",
+      "production_normalised_md5": "8448818c2f9f840cfce710aca7a032d4",
+      "repository_normalised_md5": "8448818c2f9f840cfce710aca7a032d4",
+      "identical": true
+    },
+    {
+      "name": "growthos_function_privileges",
+      "production_version": "20261123185719",
+      "repository_version": "20261123030000",
+      "repository_file": "supabase/migrations/20261123030000_growthos_function_privileges.sql",
+      "production_normalised_md5": "84ff89ca272f225dad494e836f9dbb20",
+      "repository_normalised_md5": "84ff89ca272f225dad494e836f9dbb20",
+      "identical": true
+    },
+    {
+      "name": "growthos_restrict_service_role",
+      "production_version": "20261123190625",
+      "repository_version": "20261123040000",
+      "repository_file": "supabase/migrations/20261123040000_growthos_restrict_service_role.sql",
+      "production_normalised_md5": "6dca85bdc3828200ea9c1cf8dc826783",
+      "repository_normalised_md5": "6dca85bdc3828200ea9c1cf8dc826783",
+      "identical": true
+    },
+    {
+      "name": "growthos_delete_prospect",
+      "production_version": "20261123222646",
+      "repository_version": "20261123050000",
+      "repository_file": "supabase/migrations/20261123050000_growthos_delete_prospect.sql",
+      "production_normalised_md5": "2954c0cfda86b51c8e86e235b1283d14",
+      "repository_normalised_md5": "2954c0cfda86b51c8e86e235b1283d14",
+      "identical": true
+    },
+    {
+      "name": "growthos_gmail_connection",
+      "production_version": "20261128164319",
+      "repository_version": "20261128164319",
+      "repository_file": "supabase/migrations/20261128164319_growthos_gmail_connection.sql",
+      "production_normalised_md5": "cd37e1ea29e7a5b0072ca367530d0d57",
+      "repository_normalised_md5": "ee1264ae67b890917452184c07e9aad2",
+      "identical": false,
+      "catalog_equivalence": {
+        "method": "Executed both variants (repo file and the production-stored SQL) against identical fresh databases built from the migrations preceding this one, then compared pg_get_functiondef and pg_proc.proacl for growth_connect_gmail, growth_disconnect_gmail and growth_gmail_status.",
+        "acl_equal": true,
+        "definition_equal": true,
+        "reason_for_text_difference": "Production stores a consolidated multi-target REVOKE/GRANT covering all three functions; the repository file groups growth_gmail_status privileges after its own definition. Same privileges, same bodies, different statement grouping."
+      }
+    },
+    {
+      "name": "growthos_hunter_discovery_limiter",
+      "production_version": "20261128182200",
+      "repository_version": "20261128182200",
+      "repository_file": "supabase/migrations/20261128182200_growthos_hunter_discovery_limiter.sql",
+      "production_normalised_md5": "f32b3038f9db2082a0ad3d7bcdc19ae2",
+      "repository_normalised_md5": "f32b3038f9db2082a0ad3d7bcdc19ae2",
+      "identical": true
+    },
+    {
+      "name": "growthos_hunter_contacts",
+      "production_version": "20261128184655",
+      "repository_version": "20261128184655",
+      "repository_file": "supabase/migrations/20261128184655_growthos_hunter_contacts.sql",
+      "production_normalised_md5": "9af65e01fff09d7c52f115def1a9d2ac",
+      "repository_normalised_md5": "9af65e01fff09d7c52f115def1a9d2ac",
+      "identical": true
+    },
+    {
+      "name": "growthos_campaigns",
+      "production_version": "20261128194439",
+      "repository_version": "20261128090000",
+      "repository_file": "supabase/migrations/20261128090000_growthos_campaigns.sql",
+      "production_normalised_md5": "fedd453c3ef613916ad121b653858e0f",
+      "repository_normalised_md5": "fedd453c3ef613916ad121b653858e0f",
+      "identical": true
+    },
+    {
+      "name": "site_analytics",
+      "production_version": "20261130173227",
+      "repository_version": "20261130000000",
+      "repository_file": "supabase/migrations/20261130000000_site_analytics.sql",
+      "production_normalised_md5": "e39e5aad324df506545690826adddd44",
+      "repository_normalised_md5": "e39e5aad324df506545690826adddd44",
+      "identical": true
+    },
+    {
+      "name": "growthos_lifecycle",
+      "production_version": "20261130173246",
+      "repository_version": "20261130000001",
+      "repository_file": "supabase/migrations/20261130000001_growthos_lifecycle.sql",
+      "production_normalised_md5": "a0fdd17f867a1ef1258c9695741271fa",
+      "repository_normalised_md5": "a0fdd17f867a1ef1258c9695741271fa",
+      "identical": true
+    }
+  ]
+}

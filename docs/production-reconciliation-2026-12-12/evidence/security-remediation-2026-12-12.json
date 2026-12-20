@@ -1,0 +1,106 @@
+{
+  "generated_at": "2026-12-12T21:28:51.353Z",
+  "provenance": "VERIFIED IN ISOLATED TEST",
+  "production_executed": false,
+  "note": "Migrations 08/09/10 executed only against disposable databases rebuilt from the repository migrations. No remote database was touched.",
+  "suite": "npm run test:security-remediation",
+  "ok": true,
+  "passed": 15,
+  "total": 15,
+  "results": [
+    {
+      "name": "before: client roles can execute the purge function",
+      "ok": true
+    },
+    {
+      "name": "before: purge_site_analytics pins a redirectable search_path",
+      "ok": true
+    },
+    {
+      "name": "before: anon holds table grants",
+      "ok": true
+    },
+    {
+      "name": "after: anon and authenticated cannot execute the purge function",
+      "ok": true
+    },
+    {
+      "name": "after: service_role RETAINS execute, so the retention job still runs",
+      "ok": true
+    },
+    {
+      "name": "after: search_path is pinned empty and SECURITY DEFINER preserved",
+      "ok": true
+    },
+    {
+      "name": "after: anon holds no table grants at all",
+      "ok": true
+    },
+    {
+      "name": "after: no relation is destructively reachable by anon",
+      "ok": true
+    },
+    {
+      "name": "after: authenticated keeps legitimate table access",
+      "ok": true
+    },
+    {
+      "name": "after: default privileges no longer grant new tables to anon",
+      "ok": true
+    },
+    {
+      "name": "after: a retention window under 30 days is refused, not silently honoured",
+      "ok": true
+    },
+    {
+      "name": "after: the documented 13-month call still succeeds",
+      "ok": true
+    },
+    {
+      "name": "after: customer enquiries remain unreachable by BOTH client roles",
+      "ok": true
+    },
+    {
+      "name": "migration 09 is safe to apply twice",
+      "ok": true
+    },
+    {
+      "name": "migration 10 guards every ALTER on the role existing (structural)",
+      "ok": true
+    }
+  ],
+  "prestate_verified_live": {
+    "date": "2026-12-12",
+    "project": "enhvqlqsuulfjyvmqxxv",
+    "anon_destructive_relations": 16,
+    "of_which_views": 1,
+    "of_which_tables": 15,
+    "tables_with_zero_anon_privilege": 13,
+    "purge_execute_granted_to": ["postgres", "anon", "authenticated", "service_role"],
+    "purge_search_path": "public"
+  },
+  "residual": {
+    "finding": "supabase_admin-owned default privileges still grant anon arwdDxtm on future tables",
+    "status": "BLOCKED — platform access required",
+    "mechanism": "UNVERIFIED — no in-database role can perform it (pg_has_role(postgres,supabase_admin,SET)=false)"
+  },
+  "mutation_testing": [
+    {
+      "mutation": "09 stops revoking anon from lifecycle tables",
+      "outcome": "CAUGHT"
+    },
+    {
+      "mutation": "08 revokes service_role AND drops the re-grant",
+      "outcome": "CAUGHT"
+    },
+    {
+      "mutation": "08 search_path reverted to public",
+      "outcome": "CAUGHT"
+    },
+    {
+      "mutation": "08 drops only the service_role re-grant",
+      "outcome": "NOT CAUGHT (correctly)",
+      "note": "revoke from public does not remove an explicit service_role ACL entry, so behaviour is unchanged; the re-grant line is defensive, not load-bearing"
+    }
+  ]
+}

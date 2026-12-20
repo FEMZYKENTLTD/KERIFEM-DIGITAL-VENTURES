@@ -1,3 +1,4 @@
+begin;
 -- Apply only after the foundation migration in an isolated, reviewed environment.
 create table public.growth_evidence (
   id uuid primary key default gen_random_uuid(),
@@ -114,3 +115,5 @@ begin
 end; $$;
 revoke all on function public.growth_finish_match(uuid,jsonb,text,integer,integer) from public;
 grant execute on function public.growth_finish_match(uuid,jsonb,text,integer,integer) to authenticated;
+
+commit;
