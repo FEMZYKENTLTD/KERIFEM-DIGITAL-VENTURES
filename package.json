@@ -82,7 +82,7 @@
     "test:c1:applied-migration": "node evidence/c1-verification-2026-12-06/c1-applied-migration.mjs"
   },
   "dependencies": {
-    "@hookform/resolvers": "5.2.2",
+    "@hookform/resolvers": "7.0.22",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",
     "@vercel/analytics": "^2.0.1",
