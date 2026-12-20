@@ -2665,11 +2665,30 @@ html[data-motion-paused='true'] #main * {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: #a8ecff;
-  padding: 8px 14px;
+  padding: 0;
   border: 1px solid rgba(0, 229, 255, 0.28);
   border-radius: 999px;
   background: rgba(0, 229, 255, 0.06);
   backdrop-filter: blur(6px);
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease;
+}
+.studio-hero-points a {
+  display: block;
+  padding: 8px 14px;
+  border-radius: inherit;
+  color: inherit;
+  text-decoration: none;
+}
+.studio-hero-points li:hover,
+.studio-hero-points li:focus-within {
+  border-color: rgba(0, 229, 255, 0.62);
+  background: rgba(0, 229, 255, 0.12);
+}
+.studio-hero-points a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
 }
 .studio-hero-meta {
   margin-top: 22px;
@@ -4410,5 +4429,148 @@ body::after {
 @media (max-width: 760px) {
   :root[data-palette='stage'] .kv-nav {
     background-color: rgb(255 255 255 / 0.97);
+  }
+}
+
+/* Low-opacity accent utilities are useful on dark palettes, but wash out on
+   Daylight's light surfaces. Keep the same hierarchy with opaque, darker inks. */
+:root[data-palette='stage']
+  #main
+  :is([class*='text-white/'], [class*='text-fog'], [class*='text-gray-'], [class*='text-slate-']) {
+  color: var(--stage-muted);
+}
+:root[data-palette='stage'] #main :is([class*='text-gold'], [class*='text-amber-']) {
+  color: #704900;
+}
+:root[data-palette='stage'] #main [class*='text-cyan-'] {
+  color: #24566f;
+}
+:root[data-palette='stage'] #main [class~='text-danger'] {
+  color: #b4232f;
+}
+:root[data-palette='stage'] #main .btn-primary {
+  color: #ffffff;
+  background: #805500;
+  box-shadow: 0 12px 30px rgb(23 36 59 / 0.14);
+}
+:root[data-palette='stage'] #main .btn-primary:hover {
+  color: #ffffff;
+  background: #613f00;
+}
+:root[data-palette='stage'] #main .btn-secondary {
+  color: #253a5a;
+  background: #ffffff;
+  border-color: #7587a2;
+}
+:root[data-palette='stage'] #main .btn-secondary:hover {
+  color: #17243b;
+  background: #edf2f8;
+}
+:root[data-palette='stage'] #main .kv-contact label:has(> input[type='radio']) {
+  color: var(--stage-text);
+  background: #ffffff;
+  border-color: #cbd5e1;
+}
+:root[data-palette='stage'] #main .kv-contact label:has(> input[type='radio']:checked) {
+  background: #edf3fc;
+  border-color: #7587a2;
+  box-shadow: 0 0 0 1px rgb(37 58 90 / 0.12);
+}
+:root[data-palette='stage'] #main .kv-contact label:has(> input[type='radio']):hover {
+  background: #f5f7fc;
+  border-color: #7587a2;
+}
+
+/* Calm, rotating side lamps sweep over the content on the three dark palettes.
+   The mix is deliberately faint and decorative; reduced-motion users get a
+   stationary glow, and Daylight keeps its clear, neutral canvas. */
+.palette-side-lights {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.48;
+}
+:root:not([data-palette='stage']) .palette-side-lights {
+  display: block;
+}
+:root[data-palette='luminous'] .palette-side-lights {
+  --palette-lamp-left: rgb(0 229 255 / 0.2);
+  --palette-lamp-right: rgb(124 58 237 / 0.18);
+}
+:root[data-palette='obsidian'] .palette-side-lights {
+  --palette-lamp-left: rgb(109 170 255 / 0.19);
+  --palette-lamp-right: rgb(229 191 156 / 0.16);
+}
+:root[data-palette='champagne'] .palette-side-lights {
+  --palette-lamp-left: rgb(255 190 90 / 0.2);
+  --palette-lamp-right: rgb(229 130 65 / 0.17);
+}
+.palette-side-lights::before,
+.palette-side-lights::after {
+  content: '';
+  position: absolute;
+  top: -25vh;
+  width: min(88vw, 920px);
+  height: 150vh;
+  border-radius: 50%;
+  filter: blur(34px);
+  opacity: 0.72;
+  will-change: transform;
+}
+.palette-side-lights::before {
+  left: -38vw;
+  transform-origin: 0 50%;
+  background: radial-gradient(ellipse 80% 66% at 0% 50%, var(--palette-lamp-left), transparent 72%);
+}
+.palette-side-lights::after {
+  right: -38vw;
+  transform-origin: 100% 50%;
+  background: radial-gradient(
+    ellipse 80% 66% at 100% 50%,
+    var(--palette-lamp-right),
+    transparent 72%
+  );
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-palette='stage']) .palette-side-lights::before {
+    animation: palette-lamp-left-sweep 34s ease-in-out infinite alternate;
+  }
+  :root:not([data-palette='stage']) .palette-side-lights::after {
+    animation: palette-lamp-right-sweep 39s ease-in-out -18s infinite alternate;
+  }
+}
+@keyframes palette-lamp-left-sweep {
+  from {
+    transform: rotate(-8deg) scale(0.96);
+  }
+  to {
+    transform: rotate(9deg) translateX(10vw) scale(1.04);
+  }
+}
+@keyframes palette-lamp-right-sweep {
+  from {
+    transform: rotate(8deg) scale(0.96);
+  }
+  to {
+    transform: rotate(-9deg) translateX(-10vw) scale(1.04);
+  }
+}
+@media (max-width: 760px) {
+  .palette-side-lights {
+    opacity: 0.34;
+  }
+  .palette-side-lights::before,
+  .palette-side-lights::after {
+    filter: blur(26px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .palette-side-lights::before,
+  .palette-side-lights::after {
+    animation: none !important;
   }
 }

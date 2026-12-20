@@ -71,6 +71,32 @@
 .admin-auth label {
   width: 100%;
 }
+.admin-appearance {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin: 24px 0;
+  padding: 18px 0;
+  border-block: 1px solid #455773;
+}
+.admin-appearance h2 {
+  margin: 0;
+}
+.admin-appearance .admin-hint {
+  max-width: 40ch;
+  margin: 6px 0 0;
+}
+.admin-appearance .kv-palette {
+  flex: none;
+  border-radius: 8px;
+  background: #101736;
+  color: #eff4fc;
+  border-color: #455773;
+}
+.admin-appearance .kv-palette:hover {
+  border-color: #00e5ff;
+}
 .admin-metrics {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -1046,6 +1072,10 @@ body:has(.admin-wrap) #main {
   .admin-shellnav a {
     min-height: 44px;
   }
+  .admin-appearance {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }
 
 /* Attribution detail list */
@@ -1669,4 +1699,265 @@ body:has(.admin-wrap) #main {
     transition: none;
     transform: none;
   }
+}
+
+/* Let the account palette switch tint the owner workspace without touching
+   the established text colours in Obsidian or Champagne. */
+:root[data-palette='obsidian'] body:has(.admin-wrap),
+:root[data-palette='champagne'] body:has(.admin-wrap) {
+  background: var(--kv-bg);
+}
+:root[data-palette='obsidian'] #main .admin-wrap,
+:root[data-palette='champagne'] #main .admin-wrap {
+  background: var(--kv-bg);
+}
+:root[data-palette='obsidian'] #main .admin-shellbar,
+:root[data-palette='champagne'] #main .admin-shellbar {
+  background: var(--kv-surface);
+  border-color: var(--kv-line);
+}
+:root[data-palette='obsidian']
+  #main
+  .admin-wrap
+  :is(
+    .admin-panel,
+    .admin-metrics > div,
+    .admin-diagnostics,
+    .admin-command,
+    .admin-home-metric,
+    .admin-destination,
+    .admin-kpi,
+    .admin-notice,
+    .admin-health,
+    .admin-month-readout,
+    .admin-analytics-filters > a,
+    .admin-empty
+  ),
+:root[data-palette='champagne']
+  #main
+  .admin-wrap
+  :is(
+    .admin-panel,
+    .admin-metrics > div,
+    .admin-diagnostics,
+    .admin-command,
+    .admin-home-metric,
+    .admin-destination,
+    .admin-kpi,
+    .admin-notice,
+    .admin-health,
+    .admin-month-readout,
+    .admin-analytics-filters > a,
+    .admin-empty
+  ) {
+  background: var(--kv-panel);
+  border-color: var(--kv-line);
+}
+
+/* Daylight uses an ink-on-paper treatment throughout the owner workspace.
+   The high-specificity palette scope wins over legacy dark-theme component
+   colours while leaving every other palette's text declarations unchanged. */
+:root[data-palette='stage'] body:has(.admin-wrap) {
+  background: var(--kv-bg);
+}
+:root[data-palette='stage'] #main .admin-wrap {
+  --admin-stage-ink: #17243b;
+  --admin-stage-muted: #43516a;
+  min-height: 100vh;
+  color: var(--admin-stage-ink);
+  background: var(--kv-bg);
+}
+:root[data-palette='stage'] #main .admin-wrap * {
+  color: var(--admin-stage-ink) !important;
+  text-shadow: none !important;
+}
+:root[data-palette='stage']
+  #main
+  .admin-wrap
+  :is(
+    .admin-eyebrow,
+    .admin-hint,
+    .admin-month span,
+    .admin-analytics-range,
+    .admin-kpi-label,
+    .admin-kpi-hint,
+    .admin-health small,
+    .admin-home-heading > span
+  ) {
+  color: var(--admin-stage-muted) !important;
+}
+:root[data-palette='stage']
+  #main
+  .admin-wrap
+  :is(
+    .admin-shellbar,
+    .admin-panel,
+    .admin-metrics > div,
+    .admin-diagnostics,
+    .admin-command,
+    .admin-home-metric,
+    .admin-destination,
+    .admin-kpi,
+    .admin-notice,
+    .admin-health,
+    .admin-month-readout,
+    .admin-analytics-filters > a,
+    .admin-empty,
+    .backup-card,
+    .backup-banner
+  ) {
+  color: var(--admin-stage-ink) !important;
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 10px 28px rgb(23 36 59 / 0.07);
+}
+:root[data-palette='stage'] #main .admin-wrap .admin-appearance {
+  border-color: #cbd5e1;
+}
+:root[data-palette='stage'] #main .admin-wrap .admin-command::after {
+  opacity: 0.08;
+}
+:root[data-palette='stage'] #main .admin-wrap :is(.command-core, .command-node) {
+  color: #344b71 !important;
+  background: #f5f7fc;
+  border-color: #aebbd0;
+  box-shadow: 0 12px 30px rgb(23 36 59 / 0.1);
+}
+:root[data-palette='stage'] #main .admin-wrap .command-ring {
+  border-color: rgb(52 75 113 / 0.22);
+}
+:root[data-palette='stage'] #main .admin-wrap :is(input:not([type='checkbox']), select, textarea) {
+  color: var(--admin-stage-ink) !important;
+  background: #ffffff !important;
+  border-color: #aebbd0 !important;
+  box-shadow: none;
+}
+:root[data-palette='stage'] #main .admin-wrap :is(input, select, textarea)::placeholder {
+  color: #52617a !important;
+  opacity: 1;
+}
+:root[data-palette='stage'] #main .admin-wrap select option {
+  color: var(--admin-stage-ink);
+  background: #ffffff;
+}
+:root[data-palette='stage'] #main .admin-wrap button {
+  color: #ffffff !important;
+  background: #805500 !important;
+  border: 1px solid #805500;
+  box-shadow: none !important;
+}
+:root[data-palette='stage'] #main .admin-wrap button:hover {
+  background: #613f00 !important;
+  border-color: #613f00;
+}
+:root[data-palette='stage'] #main .admin-wrap :is(.admin-secondary, .outline-button) {
+  color: var(--admin-stage-ink) !important;
+  background: #e8edf5 !important;
+  border-color: #aebbd0;
+}
+:root[data-palette='stage'] #main .admin-wrap :is(.admin-secondary, .outline-button):hover {
+  color: var(--admin-stage-ink) !important;
+  background: #dbe4f0 !important;
+  border-color: #7587a2;
+}
+:root[data-palette='stage'] #main .admin-wrap .admin-appearance .kv-palette {
+  color: var(--admin-stage-ink) !important;
+  background: #ffffff !important;
+  border-color: #aebbd0;
+}
+:root[data-palette='stage'] #main .admin-wrap .admin-appearance .kv-palette:hover {
+  background: #f5f7fc !important;
+  border-color: #805500;
+}
+:root[data-palette='stage'] #main .admin-wrap button.admin-shell-signout {
+  color: #344b71 !important;
+  background: transparent !important;
+  border-color: #aebbd0;
+}
+:root[data-palette='stage'] #main .admin-wrap .admin-chart-toggle button[aria-pressed='true'] {
+  color: #ffffff !important;
+  background: #253a5a !important;
+  border-color: #253a5a;
+}
+:root[data-palette='stage'] #main .admin-wrap .admin-month {
+  color: var(--admin-stage-ink) !important;
+  background: transparent !important;
+  border-color: transparent;
+}
+:root[data-palette='stage'] #main .admin-wrap .admin-month[aria-pressed='true'] {
+  color: var(--admin-stage-ink) !important;
+  background: #e8edf5 !important;
+  border-color: #aebbd0;
+}
+:root[data-palette='stage'] #main .admin-wrap .admin-day {
+  background: linear-gradient(#8fa6c7, #536c91) !important;
+  border: 0;
+}
+:root[data-palette='stage'] #main .admin-wrap .admin-day[aria-pressed='true'] {
+  outline-color: #805500;
+}
+:root[data-palette='stage']
+  #main
+  .admin-wrap
+  :is(.admin-chart-track, .admin-month-stack, .admin-month-empty) {
+  background: #e8edf5;
+}
+:root[data-palette='stage'] #main .admin-wrap .admin-chip {
+  background: #e8edf5;
+  border: 1px solid #cbd5e1;
+}
+:root[data-palette='stage'] #main .admin-wrap .admin-chip[data-status='failed'],
+:root[data-palette='stage'] #main .admin-wrap .admin-chip[data-workflow='cancelled'] {
+  background: #fee2e2;
+  border-color: #f2b8bd;
+}
+:root[data-palette='stage'] #main .admin-wrap .admin-chip[data-status='accepted'],
+:root[data-palette='stage'] #main .admin-wrap .admin-chip[data-workflow='completed'] {
+  background: #dcfce7;
+  border-color: #a7d9b6;
+}
+:root[data-palette='stage'] #main .admin-wrap .admin-chip[data-status='not_configured'],
+:root[data-palette='stage'] #main .admin-wrap .admin-chip[data-status='pending'],
+:root[data-palette='stage'] #main .admin-wrap .admin-chip[data-workflow='pending'] {
+  background: #fef3c7;
+  border-color: #e9d28b;
+}
+:root[data-palette='stage'] #main .admin-wrap .admin-chip[data-status='ambiguous'] {
+  background: #ffedd5;
+  border-color: #edc49a;
+}
+:root[data-palette='stage'] #main .admin-wrap .admin-danger button {
+  color: #ffffff !important;
+  background: #b4232f !important;
+  border-color: #b4232f;
+}
+:root[data-palette='stage'] #main .admin-wrap .admin-shellnav a:hover,
+:root[data-palette='stage'] #main .admin-wrap .admin-return:hover {
+  color: #344b71 !important;
+  background: #e8edf5;
+}
+:root[data-palette='stage'] #main .admin-wrap .backup-status.ok {
+  background: #dcfce7;
+  border-color: #a7d9b6;
+}
+:root[data-palette='stage'] #main .admin-wrap .backup-status.warn {
+  background: #fef3c7;
+  border-color: #e9d28b;
+}
+:root[data-palette='stage'] #main .admin-wrap .backup-status.bad {
+  background: #fee2e2;
+  border-color: #f2b8bd;
+}
+:root[data-palette='stage'] #main .admin-wrap .backup-status.unknown {
+  background: #e8edf5;
+  border-color: #cbd5e1;
+}
+:root[data-palette='stage'] #main .admin-wrap .admin-health.health-ok {
+  border-color: #86b98e !important;
+}
+:root[data-palette='stage'] #main .admin-wrap .admin-health.health-warn {
+  border-color: #d7b45b !important;
+}
+:root[data-palette='stage'] #main .admin-wrap .admin-health.health-off {
+  border-color: #e1a0a5 !important;
 }

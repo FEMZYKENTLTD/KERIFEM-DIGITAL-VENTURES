@@ -7,6 +7,15 @@ import Image from 'next/image';
 import ImmersiveScene from '@/components/ImmersiveScene';
 import StudioImageParallax from '@/components/StudioImageParallax';
 
+const homeServiceLinks = [
+  ['Software', 'software'],
+  ['Web', 'web'],
+  ['AI & Automation', 'ai'],
+  ['Design', 'design'],
+  ['Writing', 'writing'],
+  ['Training', 'training'],
+] as const;
+
 export default function HomePage() {
   return (
     <>
@@ -48,11 +57,11 @@ export default function HomePage() {
               </Link>
             </div>
             <ul className="studio-hero-points" aria-label="What we do">
-              {['Software', 'Web', 'AI & Automation', 'Design', 'Writing', 'Training'].map(
-                (item) => (
-                  <li key={item}>{item}</li>
-                ),
-              )}
+              {homeServiceLinks.map(([label, slug]) => (
+                <li key={slug}>
+                  <Link href={`/services/${slug}`}>{label}</Link>
+                </li>
+              ))}
             </ul>
             <p className="studio-hero-meta">
               <Sparkles size={14} aria-hidden /> FEMZYK since 2023 · KERIFEM DIGITAL VENTURES today
