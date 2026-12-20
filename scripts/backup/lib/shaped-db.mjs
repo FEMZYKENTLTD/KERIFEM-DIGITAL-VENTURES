@@ -62,14 +62,9 @@ export const CLUSTER_FLOOR = `
   create schema if not exists auth;
   create schema if not exists storage;
   create schema if not exists supabase_migrations;
-  -- PGlite's bootstrap superuser is web_user, a role that does not exist on
-  -- Supabase and does not appear anywhere in this repository. Left alone it would
-  -- own every object the fixture creates, so the model would disagree with production
-  -- on ownership (a privilege-bearing property) without anything drawing attention to
-  -- it. Production owns every public relation and function as postgres, so the
-  -- fixture creates that role and transfers ownership to it.
-  -- postgres is BYPASSRLS on Supabase; the fixture must match or the server's real
-  -- access is understated in every probe.
+  -- The fixture requires a postgres role with BYPASSRLS to match Supabase ownership
+  -- and access. shapedScaffold() replaces this statement with ALTER ROLE when the
+  -- PGlite bootstrap already provides postgres, or CREATE ROLE on older PGlite builds.
   create role postgres bypassrls;
   create role anon;
   create role authenticated;
@@ -193,8 +188,14 @@ export async function shapedScaffold({ includeBaseSchema = true } = {}) {
   const { PGlite } = require('@electric-sql/pglite');
   const db = new PGlite();
   // CLUSTER_FLOOR is the Supabase-shaped scaffolding; BASE_SCHEMA is appended by the default.
-  const BOOTSTRAP = CLUSTER_FLOOR;
-  await db.exec(includeBaseSchema ? BOOTSTRAP : BOOTSTRAP.replace(BASE_SCHEMA, ''));
+  const BOOTSTRAP = includeBaseSchema ? CLUSTER_FLOOR : CLUSTER_FLOOR.replace(BASE_SCHEMA, '');
+  const { rows: postgresRoles } = await db.query(
+    "select rolname from pg_roles where rolname = 'postgres'",
+  );
+  const postgresRoleSetup = postgresRoles.length
+    ? 'alter role postgres bypassrls;'
+    : 'create role postgres bypassrls;';
+  await db.exec(BOOTSTRAP.replace('create role postgres bypassrls;', postgresRoleSetup));
   return db;
 }
 

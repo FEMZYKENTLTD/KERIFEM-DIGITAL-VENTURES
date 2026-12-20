@@ -1867,3 +1867,183 @@ body:has(.growth-shell) {
   white-space: nowrap;
   border: 0;
 }
+
+/* Keep GrowthOS surfaces in step with the owner's palette choice. These dark
+   variants change only canvas, panel and border colours—not text colours. */
+:root[data-palette='obsidian'] .growth-shell {
+  --g-bg: #0b1321;
+  --g-surface: #111c2d;
+  --g-panel: #162339;
+  --g-panel-2: #1b2c43;
+  --g-line: #304159;
+  background: var(--g-bg);
+}
+:root[data-palette='champagne'] .growth-shell {
+  --g-bg: #191207;
+  --g-surface: #221a0d;
+  --g-panel: #2b2113;
+  --g-panel-2: #332716;
+  --g-line: #5f4c2c;
+  background: var(--g-bg);
+}
+:root[data-palette='obsidian'] .growth-shell :is(.growth-sidebar, .growth-top),
+:root[data-palette='champagne'] .growth-shell :is(.growth-sidebar, .growth-top) {
+  background: var(--g-surface);
+  border-color: var(--g-line);
+}
+:root[data-palette='obsidian']
+  .growth-shell
+  :is(.metric, .growth-panel, .action-card, .pipeline-column, .setting-card, .campaign-card),
+:root[data-palette='champagne']
+  .growth-shell
+  :is(.metric, .growth-panel, .action-card, .pipeline-column, .setting-card, .campaign-card) {
+  background: var(--g-panel);
+  border-color: var(--g-line);
+}
+:root[data-palette='obsidian']
+  .growth-shell
+  :is(.pipeline-item, .project-card, .crm-opportunity, .doc-row),
+:root[data-palette='champagne']
+  .growth-shell
+  :is(.pipeline-item, .project-card, .crm-opportunity, .doc-row) {
+  background: var(--g-panel-2);
+  border-color: var(--g-line);
+}
+
+/* Daylight is a light admin workspace as well as a light public site. */
+:root[data-palette='stage'] #main .admin-wrap:has(.growth-shell) {
+  color: var(--stage-text);
+  background: var(--kv-bg);
+}
+:root[data-palette='stage'] #main .growth-shell {
+  --gold: #704900;
+  --g-bg: #f5f7fc;
+  --g-surface: #ffffff;
+  --g-panel: #ffffff;
+  --g-panel-2: #f3f6fb;
+  --g-line: #cbd5e1;
+  --g-cyan: #24566f;
+  --g-blue: #344b71;
+  --g-violet: #64469b;
+  --g-magenta: #953f70;
+  --g-amber: #704900;
+  --g-text: #17243b;
+  --g-muted: #43516a;
+  --growth-border: #cbd5e1;
+  --growth-muted: #43516a;
+  --growth-accent: #344b71;
+  color: var(--stage-text) !important;
+  background: var(--kv-bg) !important;
+}
+:root[data-palette='stage'] #main .admin-wrap .growth-shell * {
+  color: var(--stage-text) !important;
+  text-shadow: none !important;
+}
+:root[data-palette='stage']
+  #main
+  .growth-shell
+  :is(
+    .growth-sidebar,
+    .growth-top,
+    .metric,
+    .growth-panel,
+    .action-card,
+    .pipeline-column,
+    .pipeline-item,
+    .setting-card,
+    .campaign-card,
+    .project-card,
+    .crm-opportunity,
+    .doc-row,
+    .side-note,
+    .owner-chip,
+    .badge,
+    .empty-state,
+    .safety-banner,
+    .alert,
+    .success-alert
+  ) {
+  color: var(--stage-text) !important;
+  background-color: #ffffff !important;
+  background-image: none !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 8px 24px rgb(23 36 59 / 0.06);
+}
+:root[data-palette='stage']
+  #main
+  .growth-shell
+  :is(.success-alert, .status-good, .campaign-status-live) {
+  background: #dcfce7 !important;
+  border-color: #a7d9b6 !important;
+}
+:root[data-palette='stage']
+  #main
+  .growth-shell
+  :is(.status-warning, .safety-banner, .alert, .campaign-status-paused) {
+  background: #fef3c7 !important;
+  border-color: #e9d28b !important;
+}
+:root[data-palette='stage']
+  #main
+  .growth-shell
+  :is(.campaign-status-draft, .campaign-status-completed, .campaign-status-archived) {
+  background: #e8edf5 !important;
+  border-color: #cbd5e1 !important;
+}
+:root[data-palette='stage']
+  #main
+  .growth-shell
+  :is(.growth-filters > a, .crm-status-filters a, .prospect-list > a) {
+  color: var(--stage-text) !important;
+  background: #ffffff;
+  border-color: #cbd5e1;
+}
+:root[data-palette='stage']
+  #main
+  .growth-shell
+  :is(.growth-sidebar nav a:hover, .side-bottom > a:hover, .prospect-list > a:hover) {
+  color: #344b71 !important;
+  background: #e8edf5 !important;
+}
+:root[data-palette='stage'] #main .growth-shell :is(input, select, textarea) {
+  color: var(--stage-text) !important;
+  background: #ffffff !important;
+  border-color: #aebbd0 !important;
+  box-shadow: none;
+}
+:root[data-palette='stage'] #main .growth-shell select option {
+  color: var(--stage-text);
+  background: #ffffff;
+}
+:root[data-palette='stage'] #main .growth-shell button.outline-button,
+:root[data-palette='stage'] #main .growth-shell button.onboarding-item {
+  color: var(--stage-text) !important;
+  background: #e8edf5 !important;
+  border-color: #aebbd0;
+}
+:root[data-palette='stage'] #main .growth-shell .gold-button {
+  color: #ffffff !important;
+  background: #805500 !important;
+  border-color: #805500;
+}
+:root[data-palette='stage'] #main .growth-shell .gold-button:hover {
+  background: #613f00 !important;
+  border-color: #613f00;
+}
+:root[data-palette='stage'] #main .growth-shell .brand-mark {
+  color: #704900 !important;
+  border-color: #aebbd0;
+  box-shadow: none;
+}
+:root[data-palette='stage'] #main .growth-shell :is(.bar-track, .project-progress) {
+  background: #e8edf5;
+}
+:root[data-palette='stage'] #main .growth-shell .growth-footer {
+  border-color: #cbd5e1;
+}
+:root[data-palette='stage']
+  #main
+  .growth-shell
+  :is(.growth-footer, .muted, .growth-top, .side-label) {
+  color: #43516a !important;
+}

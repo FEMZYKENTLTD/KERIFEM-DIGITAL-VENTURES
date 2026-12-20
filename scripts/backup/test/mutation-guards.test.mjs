@@ -369,6 +369,18 @@ test('the fixture FAILS if ownership transfer does not take effect', () => {
     'scripts/backup/lib/shaped-db.mjs',
     (s) =>
       s
+        // Recent PGlite versions bootstrap as postgres, so ownership already matches
+        // before the transfer code runs. Seed a deliberately wrong owner first; otherwise
+        // removing the transfers would be a no-op mutation and this test would prove
+        // nothing on those versions.
+        .replace(
+          '  const ownershipErrors = [];',
+          `  const mutationOwner = (await db.query("select rolname from pg_roles where rolname = 'mutation_owner'")).rows;
+  if (!mutationOwner.length) await db.exec('create role mutation_owner;');
+  await db.exec('grant create on schema public to mutation_owner;');
+  await db.exec('alter table public.enquiries owner to mutation_owner;');
+  const ownershipErrors = [];`,
+        )
         .replace(
           /await db\.exec\(`alter \$\{keyword\} public\.\$\{ident\(r\.relname\)\} owner to postgres;`\);/,
           'await db.exec(`select 1`);',
