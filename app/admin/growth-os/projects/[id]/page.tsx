@@ -62,9 +62,7 @@ export default async function ProjectPage({
         notes: string;
         growth_prospects: { name: string } | { name: string }[] | null;
         growth_proposals:
-          | { title: string; status: string }
-          | { title: string; status: string }[]
-          | null;
+          { title: string; status: string } | { title: string; status: string }[] | null;
       })
     | null;
   if (!project) notFound();
@@ -101,10 +99,10 @@ export default async function ProjectPage({
   }>;
   const loadError = Boolean(
     projectResult.error ||
-      milestonesResult.error ||
-      tasksResult.error ||
-      onboardingResult.error ||
-      retentionResult.error,
+    milestonesResult.error ||
+    tasksResult.error ||
+    onboardingResult.error ||
+    retentionResult.error,
   );
 
   return (

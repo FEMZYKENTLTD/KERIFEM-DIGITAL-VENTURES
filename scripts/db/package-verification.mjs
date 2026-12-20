@@ -254,9 +254,8 @@ await fixture.db.close();
 // 5. Inventory claims: the migration chain and the blocked-migration count.
 // ---------------------------------------------------------------------------------------
 
-const { UNAPPLIED_MIGRATIONS, APPLIED_REPO_MIGRATIONS, measure } = await import(
-  './production-fidelity.test.mjs'
-);
+const { UNAPPLIED_MIGRATIONS, APPLIED_REPO_MIGRATIONS, measure } =
+  await import('./production-fidelity.test.mjs');
 
 await check('inventory: repo has 24 migrations, split 12 applied / 12 unapplied', () => {
   // The 23-file production-reconciliation inventory was extended by the draft C1 migration.

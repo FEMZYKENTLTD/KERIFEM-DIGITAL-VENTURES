@@ -93,9 +93,8 @@ const port = server.address().port;
 process.env.BACKUP_STORAGE_BASE_URL = `http://127.0.0.1:${port}`;
 process.env.BACKUP_STORAGE_SERVICE_KEY = 'mock-service-key-for-tests';
 
-const { snapshotStorage, restoreStorage, listBuckets, storageRestoreVerified } = await import(
-  '../lib/storage.mjs'
-);
+const { snapshotStorage, restoreStorage, listBuckets, storageRestoreVerified } =
+  await import('../lib/storage.mjs');
 
 // Seed a bucket + two objects incl. tricky bytes.
 buckets.set('documents', {

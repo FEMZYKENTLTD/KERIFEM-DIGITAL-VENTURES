@@ -169,21 +169,21 @@ never relaxes target checks.
 
 ## 3. Post-restore verification battery (drill project)
 
-| #    | Check                 | How                                                                                                            | Pass criteria                              |
+| # | Check | How | Pass criteria |
 | ---- | --------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | --- | --- | ---------------------------------------------------------------------- | ---------------------------- |
-| 3.1  | Table inventory       | `select table_schema                                                                                           |                                            | '.' |     | table_name from information_schema.tables where table_schema='public'` | matches source evidence list |
-| 3.2  | Row counts            | per-table counts vs backup evidence                                                                            | equal                                      |
-| 3.3  | RLS enabled           | `select count(*) from pg_class c join pg_namespace n on … relrowsecurity`                                      | equal to source count                      |
-| 3.4  | Policies              | `select count(*) from pg_policies where schemaname='public'`                                                   | equal                                      |
-| 3.5  | Functions             | `select count(*) from pg_proc … nspname='public'`                                                              | equal                                      |
-| 3.6  | Indexes / constraints | counts vs evidence                                                                                             | equal                                      |
-| 3.7  | Migration history     | `select count(*), max(version) from supabase_migrations.schema_migrations`                                     | ≥ source count, same max                   |
-| 3.8  | Extensions            | `select extname from pg_extension`                                                                             | same set                                   |
-| 3.9  | GrowthOS smoke        | sign in as owner; open pipeline, a proposal, a project, documents                                              | all load                                   |
-| 3.10 | Document download     | open a restored GrowthOS document                                                                              | bytes hash matches `storage-manifest.json` |
-| 3.11 | Owner-only guard      | signed-out access to /admin                                                                                    | redirect to sign-in                        |
-| 3.12 | Trigger sanity        | create a test prospect, delete it via UI                                                                       | audit rows appear/disappear as designed    |
-| 3.13 | FK integrity          | `select count(*) from public.growth_activity g left join auth.users u on u.id = g.actor_id where u.id is null` | 0 orphans (placeholder present)            |
+| 3.1 | Table inventory | `select table_schema                                                                                           |                                            | '.' |     | table_name from information_schema.tables where table_schema='public'` | matches source evidence list |
+| 3.2 | Row counts | per-table counts vs backup evidence | equal |
+| 3.3 | RLS enabled | `select count(*) from pg_class c join pg_namespace n on … relrowsecurity` | equal to source count |
+| 3.4 | Policies | `select count(*) from pg_policies where schemaname='public'` | equal |
+| 3.5 | Functions | `select count(*) from pg_proc … nspname='public'` | equal |
+| 3.6 | Indexes / constraints | counts vs evidence | equal |
+| 3.7 | Migration history | `select count(*), max(version) from supabase_migrations.schema_migrations` | ≥ source count, same max |
+| 3.8 | Extensions | `select extname from pg_extension` | same set |
+| 3.9 | GrowthOS smoke | sign in as owner; open pipeline, a proposal, a project, documents | all load |
+| 3.10 | Document download | open a restored GrowthOS document | bytes hash matches `storage-manifest.json` |
+| 3.11 | Owner-only guard | signed-out access to /admin | redirect to sign-in |
+| 3.12 | Trigger sanity | create a test prospect, delete it via UI | audit rows appear/disappear as designed |
+| 3.13 | FK integrity | `select count(*) from public.growth_activity g left join auth.users u on u.id = g.actor_id where u.id is null` | 0 orphans (placeholder present) |
 
 Attach query outputs to the drill report; record timings (restore duration)
 for the RPO/RTO estimate.
