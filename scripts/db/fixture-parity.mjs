@@ -38,8 +38,9 @@ const check = (name, ok, detail = '') => results.push({ name, ok: Boolean(ok), d
 const INTENTIONAL = {
   roles:
     'The fixture has no Supabase platform roles (authenticator, dashboard_user, ' +
-    'pgbouncer, supabase_*, pgbouncer, etl). They exist only to run the hosted ' +
-    'platform and take no part in any assertion.',
+    'pgbouncer, supabase_*, pgbouncer, etl). It does include growth_maintenance, ' +
+    'a repository-only NOLOGIN role created by the unauthorized C1 draft; production ' +
+    'does not have that role.',
   defaultPrivileges:
     'Production carries the same default privileges under TWO grantors, postgres and ' +
     'supabase_admin, because Supabase provisions both. The fixture reproduces the ' +
@@ -47,11 +48,11 @@ const INTENTIONAL = {
     'set is redundant for every assertion here and would require a role the fixture ' +
     'does not model.',
   objects:
-    'The fixture builds the repository migration set. Production additionally has the ' +
-    'five enquiry_* migrations that exist only in the hosted project, reconstructed in ' +
-    'the fixture from supabase/enquiries.sql. Objects from those migrations that the ' +
-    'reconstruction does not reproduce are listed as KNOWN_GAPS below rather than ' +
-    'hidden.',
+    'The fixture builds the repository migration set, including the unauthorized C1 ' +
+    'draft. Production additionally has the five enquiry_* migrations that exist only in ' +
+    'the hosted project, reconstructed in the fixture from supabase/enquiries.sql. ' +
+    'Objects that differ between fixture and production are listed as KNOWN_GAPS below ' +
+    'rather than hidden.',
   forceRls: 'Neither side uses FORCE ROW LEVEL SECURITY; asserted equal, not assumed.',
 };
 
@@ -108,7 +109,10 @@ for (const role of ['anon', 'authenticated', 'service_role', 'postgres']) {
 // web_user is PGlite's bootstrap superuser. It is not a Supabase role, nothing is
 // granted to it once ownership is reassigned, and it is declared here rather than
 // silently tolerated.
-const declared = (r) => prodRoles.includes(r) || /^web_user:/.test(r);
+const declared = (r) =>
+  prodRoles.includes(r) ||
+  /^web_user:/.test(r) ||
+  r === 'growth_maintenance:super=false:bypass=false';
 check(
   'fixture has no undeclared role that production lacks',
   fxRoles.every(declared),
@@ -229,8 +233,12 @@ check(
 // production has not applied. Functions they create are therefore expected to be
 // fixture-only; everything else must match production exactly.
 const prodOnlyExpected = ['enquiry_metrics'];
-const fixtureOnlyExpected =
-  baseline.privilege_facts.functions_created_by_unapplied_december_migrations ?? [];
+const fixtureOnlyExpected = [
+  ...(baseline.privilege_facts.functions_created_by_unapplied_december_migrations ?? []),
+  // D1's C1 migration is a repository draft and is absent from production. Its helper is
+  // expected in this full-repository fixture only; this does not imply authorization.
+  'growth_c1_actor_id',
+];
 
 const fxPinned = (
   await q(
@@ -318,12 +326,17 @@ const KNOWN_GAPS = [
       'a table-by-table ACL comparison differs by design; parity is asserted on the default-privilege MECHANISM, role attributes, ownership, RLS posture and the vulnerable function, not on the already-tightened grants.',
   },
   {
+    what: 'The unauthorized C1 Design B draft creates growth_maintenance and growth_c1_actor_id, neither of which exists in production.',
+    impact:
+      'these objects are present only in the repository fixture; D1–D8 remain unauthorized, and no production application is claimed.',
+  },
+  {
     what: 'enquiry_metrics is reconstructed from the prod-only migration rather than reproduced from its file, which is not in this repository.',
     impact:
       'its body may differ in detail; what is asserted is that it exists, is pinned to an empty search_path, and is SECURITY INVOKER.',
   },
 ];
-check('every known gap is declared', KNOWN_GAPS.length === 4, `${KNOWN_GAPS.length} gaps declared`);
+check('every known gap is declared', KNOWN_GAPS.length === 5, `${KNOWN_GAPS.length} gaps declared`);
 
 const failed = results.filter((r) => !r.ok);
 console.log(
