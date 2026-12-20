@@ -258,18 +258,26 @@ const { UNAPPLIED_MIGRATIONS, APPLIED_REPO_MIGRATIONS, measure } = await import(
   './production-fidelity.test.mjs'
 );
 
-await check('inventory: repo has 23 migrations, split 12 applied / 11 unapplied', () => {
-  // 23, not 22: `20261121000000_enquiries_baseline` was added on 2026-12-12, giving
-  // `public.enquiries` a migration for the first time. It sorts before every other file and
-  // has no ledger entry in production, so it counts as unapplied.
+await check('inventory: repo has 24 migrations, split 12 applied / 12 unapplied', () => {
+  // The 23-file production-reconciliation inventory was extended by the draft C1 migration.
+  // The live ledger still maps 12 repository files as applied; the enquiries baseline and
+  // C1 draft are both absent from that ledger. This check is repository inventory only and
+  // does not authorize or assert production application of either file.
   const total = readdirSync(path.join(repoRoot, 'supabase/migrations')).filter((f) =>
     f.endsWith('.sql'),
   ).length;
-  if (total !== 23) throw new Error(`expected 23 migration files, found ${total}`);
-  if (APPLIED_REPO_MIGRATIONS.length + UNAPPLIED_MIGRATIONS.length !== 23) {
+  if (total !== 24) throw new Error(`expected 24 migration files, found ${total}`);
+  if (APPLIED_REPO_MIGRATIONS.length !== 12 || UNAPPLIED_MIGRATIONS.length !== 12) {
     throw new Error(
-      `applied(${APPLIED_REPO_MIGRATIONS.length}) + unapplied(${UNAPPLIED_MIGRATIONS.length}) must be 23`,
+      `expected 12 applied and 12 unapplied repo migrations, got ` +
+        `${APPLIED_REPO_MIGRATIONS.length} applied / ${UNAPPLIED_MIGRATIONS.length} unapplied`,
     );
+  }
+  if (
+    !UNAPPLIED_MIGRATIONS.includes('20261206000000_growthos_c1_actor_kind') ||
+    APPLIED_REPO_MIGRATIONS.includes('20261206000000_growthos_c1_actor_kind')
+  ) {
+    throw new Error('the C1 draft must remain classified as unapplied, not production-applied');
   }
 });
 

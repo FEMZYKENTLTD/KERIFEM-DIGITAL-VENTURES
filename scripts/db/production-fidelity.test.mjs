@@ -62,7 +62,7 @@ export const APPLIED_REPO_MIGRATIONS = [
   '20261130000001_growthos_lifecycle',
 ];
 
-/** The ten migrations production has NOT applied, in dependency order. */
+/** The twelve repository migrations not represented in production's ledger, in dependency order. */
 export const UNAPPLIED_MIGRATIONS = [
   // The enquiries baseline. Production already HAS these objects (they were created through
   // ledger entries that have no repository migration), so the ledger has no entry for this
@@ -79,6 +79,9 @@ export const UNAPPLIED_MIGRATIONS = [
   '20261201000008_site_analytics_purge_hardening',
   '20261201000009_anon_privilege_hardening',
   '20261201000010_default_privilege_hardening',
+  // A draft C1 migration absent from the hosted migration ledger. It is included only in
+  // this disposable fixture; its presence here is not production approval or application.
+  '20261206000000_growthos_c1_actor_kind',
 ];
 
 /** Live production values, read-only, 2026-12-12. The harness must reproduce these. */
@@ -252,7 +255,7 @@ if (isMain) {
     );
   });
 
-  await test('all ten pending migrations apply, in order, with no failures', async () => {
+  await test('all twelve pending migrations apply, in order, with no failures', async () => {
     const { db, failures } = await productionPlusPending();
     await db.close();
     assert.deepEqual(
