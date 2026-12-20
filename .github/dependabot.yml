@@ -42,6 +42,12 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: eslint
         update-types: ['version-update:semver-major']
+      # PGlite 0.6.3 switches the bootstrap role from web_user to superuser postgres
+      # and bundles PostgreSQL 19 (which reports NOT NULL constraints in pg_constraint).
+      # That breaks the role/catalog parity asserted by fixture-parity and baseline-fidelity;
+      # revisit only with an intentional fixture port and parity review.
+      - dependency-name: '@electric-sql/pglite'
+        update-types: ['version-update:semver-minor']
 
   - package-ecosystem: github-actions
     directory: /
