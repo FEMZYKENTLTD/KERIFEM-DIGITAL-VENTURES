@@ -312,7 +312,7 @@ fails at `stage=compat` before dumping.
 ## 8. Updated merge risks
 
 | #            | Finding                                                        | Blocks merge? | Blocks prod readiness? | Status                                                                                                                      |
-| ------------ | -------------------------------------------------------------- | ------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------ |
+| ------------ | -------------------------------------------------------------- | ------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | H1           | Restore paths previously undocumented                          | No            | No                     | **Resolved** (runbook §0a, `22`); D7's formal owner ratification remains unauthorized                                       |
 | H2           | Recovery never executed against real Supabase                  | No            | **Yes**                | **Open** — needs **D3**                                                                                                     |
 | H3           | PG 17.12 vs 16.2 toolchain                                     | No            | **Yes**                | **Mitigated** — predicate + `stage=compat` + CI 16/17 matrix. Cannot be closed without a 17.x drill (**D3**)                |

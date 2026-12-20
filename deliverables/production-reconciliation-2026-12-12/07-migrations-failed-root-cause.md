@@ -48,7 +48,7 @@ neutral. The exact stored comments remain evidence of what was captured, not pro
 or non-application:
 
 | Stored ledger version | Repository migration                                   | Stored statement comment                                                          |
-|---|---|---|
+| --------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------- |
 | `20261220124909`      | `20261201000001_attribution_view_service_role.sql`     | `PROPOSED — NOT APPLIED. Owner approval required (PR #35 review).`                |
 | `20261220124951`      | `20261201000002_task_assignment_notifications.sql`     | `PROPOSED — NOT APPLIED. Owner approval required (PR #35 review).`                |
 | `20261220125007`      | `20261201000003_document_management.sql`               | `PROPOSED — NOT APPLIED. Owner approval required (PR #35 review).`                |

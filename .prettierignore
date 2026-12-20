@@ -5,3 +5,8 @@ package-lock.json
 README.md
 
 coverage/
+
+# Immutable raw GitHub review-array responses; SHA256SUMS must remain byte-for-byte valid.
+docs/production-migration-execution-2026-12-06/evidence/github-api/pull-35-reviews.json
+docs/production-migration-execution-2026-12-06/evidence/github-api/pull-36-reviews.json
+docs/production-migration-execution-2026-12-06/evidence/github-api/pull-37-reviews.json
