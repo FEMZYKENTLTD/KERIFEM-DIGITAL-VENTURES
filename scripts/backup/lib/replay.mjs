@@ -533,11 +533,16 @@ export async function replayStructure(db, dump, { log = () => {} } = {}) {
   // therefore produced a database with MORE privilege than the backup it came from,
   // and a restore that escalates privilege is worse than no restore. Granting alone
   // can never fix that; the ACL has to be established from zero.
-  // `web_user` is included because it appears in the captured ACL of any database
-  // whose bootstrap superuser is PGlite's default. Granting it back would make the
-  // restore report a grantee that exists on no Supabase project -- and would make the
-  // privilege comparison fail against a manifest the restore itself produced.
-  const CLIENT_ROLES = ['public', 'anon', 'authenticated', 'service_role', 'web_user'];
+  // Older PGlite builds name their bootstrap role `web_user`; current builds use
+  // `postgres`. Include only roles that exist on this target: one missing role aborts
+  // the entire REVOKE statement, leaving every default grant in place and silently
+  // escalating privileges on restore.
+  const targetRoles = new Set(
+    (await db.query('select rolname from pg_roles')).rows.map((r) => r.rolname),
+  );
+  const CLIENT_ROLES = ['public', 'anon', 'authenticated', 'service_role', 'web_user'].filter(
+    (role) => role === 'public' || targetRoles.has(role),
+  );
   /**
    * A failed pre-grant REVOKE must be recorded, not discarded.
    *
@@ -576,12 +581,13 @@ export async function replayStructure(db, dump, { log = () => {} } = {}) {
     const seqGrantees = (dump.grants ?? [])
       .filter((g) => g.object_type === 'sequence' && g.object === seq.name)
       .map((g) => g.grantee)
-      .filter((g) => String(g).toLowerCase() !== 'public');
-    const grantees = [...new Set([...CLIENT_ROLES, ...seqGrantees])].filter(
-      (g) => String(g).toLowerCase() !== 'public',
-    );
+      .filter((g) => String(g).toLowerCase() !== 'public' && targetRoles.has(String(g)));
+    const grantees = [...new Set([...CLIENT_ROLES, ...seqGrantees])];
+    const revokeGrantees = grantees
+      .map((grantee) => (String(grantee).toLowerCase() === 'public' ? 'public' : ident(grantee)))
+      .join(', ');
     await resetAcl(
-      `revoke all on sequence ${ident('public')}.${ident(seq.name)} from ${grantees.join(', ')};`,
+      `revoke all on sequence ${ident('public')}.${ident(seq.name)} from ${revokeGrantees};`,
       `sequence ${seq.name}`,
     );
   }

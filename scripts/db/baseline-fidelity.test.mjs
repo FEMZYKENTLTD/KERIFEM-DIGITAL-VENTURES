@@ -199,24 +199,13 @@ await test('the replay produces the same columns production reports, by NAME', (
   }
 });
 
-await test('KNOWN DEVIATION: object ownership differs in the fixture, and is not asserted', () => {
-  // Recorded rather than hidden. PGlite's bootstrap superuser owns objects it creates, so the
-  // replay shows owner `web_user`; production shows `postgres`. That is a property of the
-  // scaffold, not of the migration. The consequence is narrow but real: ownership implies the
-  // full privilege set, and `MAINTAIN` is newer than the fixture's Postgres, which is why the
-  // replayed ACL may render `arwd` where production shows `arwdDxtm`.
-  //
-  // This assertion documents the deviation so it cannot be mistaken for a passing comparison.
-  const deviation = tableAcl.owner !== 'postgres';
-  if (deviation) {
-    const note = `owner=${tableAcl.owner} acl=${tableAcl.acl}`;
-    if (!note.includes('web_user')) {
-      throw new Error(`unexpected ownership state: ${note}`);
-    }
+await test('the replay produces postgres ownership as in production', () => {
+  if (tableAcl.owner !== 'postgres') {
+    throw new Error(`expected table owner postgres, got ${tableAcl.owner}`);
   }
-  // If this ever flips, the scaffold was improved and the comment above is stale.
-  if (!deviation)
-    throw new Error('the fixture now reproduces postgres ownership — update the note');
+  if (fnAcl.owner !== 'postgres') {
+    throw new Error(`expected function owner postgres, got ${fnAcl.owner}`);
+  }
 });
 
 await test('the replay produces the same constraint and index counts', () => {

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { OWNER_EMAIL, requireOwner } from '@/lib/admin-auth';
 import { changePassword } from '../actions';
+import ThemeToggle from '@/components/ThemeToggle';
 
 export default async function AccountPage({
   searchParams,
@@ -14,6 +15,16 @@ export default async function AccountPage({
       <Link href="/admin/enquiries">← Back to enquiries</Link>
       <h1>Change password</h1>
       <p>{OWNER_EMAIL}</p>
+      <section className="admin-appearance" aria-labelledby="admin-appearance-heading">
+        <div>
+          <h2 id="admin-appearance-heading">Appearance</h2>
+          <p className="admin-hint">
+            Choose a colour palette for the owner workspace and website. Your choice is saved in
+            this browser.
+          </p>
+        </div>
+        <ThemeToggle />
+      </section>
       {notice && (
         <p className="admin-notice" role="alert">
           {notice === 'invalid'
