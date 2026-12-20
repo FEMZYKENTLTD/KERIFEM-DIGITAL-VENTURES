@@ -87,13 +87,16 @@ async function emptyDatabase() {
 }
 
 /** Restore and verify, returning the comparison. */
-async function drill(bundle, { bare = false, roles = [] } = {}) {
+async function drill(bundle, { bare = false, roles = [], roleStatements = [] } = {}) {
   // The shaped scaffold ships a public.enquiries table, which is right for the
   // production-shaped case and wrong for "restore into an empty database" -- there
   // the schema must come from the dump alone.
   const db = bare ? await emptyDatabase() : await shapedScaffold({ includeBaseSchema: false });
   // Roles the dump references must exist before the objects that own them are created.
   for (const role of roles) await db.exec(`create role ${role};`);
+  // Credentials and role definitions are intentionally not part of the logical dump;
+  // tests may provision a known-safe role as a restore precondition.
+  for (const statement of roleStatements) await db.exec(statement);
   const applied = await replayStructure(db, bundle.dump, { log: () => {} });
   if (bundle.data) await replayData(db, bundle.data, { log: () => {} });
   const restored = await capture(db);
@@ -242,6 +245,38 @@ await test('capture sees grants made by a role other than the capture role', asy
   assert.ok(comparison.ok, `cross-role grants must round-trip: ${JSON.stringify(bad)}`);
 });
 
+await test('function-backed column defaults are replayed after their functions', async () => {
+  const sourceDb = await emptyDatabase();
+  await sourceDb.exec(`
+    create or replace function public.current_marker() returns text
+      language sql immutable as $$ select 'created'::text $$;
+    create table public.defaulted_values (
+      id integer primary key,
+      marker text default public.current_marker()
+    );
+  `);
+  const structure = await capture(sourceDb);
+  const targetDb = await emptyDatabase();
+  const applied = await replayStructure(targetDb, structure, { log: () => {} });
+  assert.equal(applied.skipped.length, 0, `skipped: ${applied.skipped.join('; ')}`);
+  const restored = await capture(targetDb);
+  const comparison = compareRestore(structure, restored);
+  assert.ok(
+    comparison.ok,
+    `function-backed default did not round-trip: ${JSON.stringify(
+      comparison.checks.filter((check) => !check.ok),
+      null,
+      2,
+    )}`,
+  );
+  const [row] = (
+    await targetDb.query('insert into public.defaulted_values (id) values (1) returning marker')
+  ).rows;
+  assert.equal(row.marker, 'created', 'the restored default must invoke the restored function');
+  await sourceDb.close();
+  await targetDb.close();
+});
+
 await test('production-shaped restoration (34+ relations, roles, defaults)', async () => {
   const { productionShaped } = await import('../lib/shaped-db.mjs');
   const { db } = await productionShaped({ applySecurity: false });
@@ -260,7 +295,14 @@ await test('production-shaped restoration (34+ relations, roles, defaults)', asy
     tables[`${t.schemaName}.${t.tableName}`] = rows.rows[0].r;
   }
   const bundle = { formatVersion: FORMAT_VERSION, dump: structure, data: { tables } };
-  const { comparison, applied } = await drill(bundle);
+  // The logical dump intentionally excludes role definitions and credentials. A fresh
+  // restore target must therefore provision migration-created roles before replaying
+  // policies and grants that refer to them. Mirror C1's NOLOGIN, NOINHERIT attributes.
+  const { comparison, applied } = await drill(bundle, {
+    roleStatements: [
+      'create role growth_maintenance nologin noinherit nosuperuser nocreatedb nocreaterole nobypassrls;',
+    ],
+  });
   assert.equal(applied.skipped.length, 0, `skipped: ${applied.skipped.join('; ')}`);
   assert.ok(
     comparison.ok,
