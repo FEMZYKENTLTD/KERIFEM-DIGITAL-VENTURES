@@ -37,7 +37,7 @@ export function CorporateFooter() {
           <span>Live</span>
         </div>
         <div className="kv-footer-top">
-          <a href="#top" className="kv-footer-brand" aria-label={`${BRAND.name} — back to top`}>
+          <a href="#top" className="kv-footer-brand">
             <Image src="/brand/kerifem-mark.webp" width={144} height={136} sizes="44px" alt="" />
             <div>
               <strong>{BRAND.name}</strong>
