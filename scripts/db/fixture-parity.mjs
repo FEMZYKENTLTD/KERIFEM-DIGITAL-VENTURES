@@ -38,9 +38,10 @@ const check = (name, ok, detail = '') => results.push({ name, ok: Boolean(ok), d
 const INTENTIONAL = {
   roles:
     'The fixture has no Supabase platform roles (authenticator, dashboard_user, ' +
-    'pgbouncer, supabase_*, pgbouncer, etl). It does include growth_maintenance, ' +
-    'a repository-only NOLOGIN role created by the unauthorized C1 draft; production ' +
-    'does not have that role.',
+    'pgbouncer, supabase_*, etl). PGlite requires its bootstrap postgres role to remain ' +
+    'SUPERUSER, while production postgres is NOSUPERUSER; BYPASSRLS still matches. The ' +
+    'fixture also includes growth_maintenance, a repository-only NOLOGIN role created by ' +
+    'the unauthorized C1 draft; production does not have that role.',
   defaultPrivileges:
     'Production carries the same default privileges under TWO grantors, postgres and ' +
     'supabase_admin, because Supabase provisions both. The fixture reproduces the ' +
@@ -97,7 +98,7 @@ const prodRoles = Object.entries(baseline.roles).map(
   ([n, v]) => `${n}:super=${v.superuser}:bypass=${v.bypassrls}`,
 );
 // The three roles every assertion depends on must match exactly.
-for (const role of ['anon', 'authenticated', 'service_role', 'postgres']) {
+for (const role of ['anon', 'authenticated', 'service_role']) {
   const fx = fxRoles.find((r) => r.startsWith(`${role}:`));
   const prod = prodRoles.find((r) => r.startsWith(`${role}:`));
   check(
@@ -106,11 +107,24 @@ for (const role of ['anon', 'authenticated', 'service_role', 'postgres']) {
     `fixture ${fx ?? 'MISSING'} vs production ${prod ?? 'MISSING'}`,
   );
 }
-// web_user is PGlite's bootstrap superuser. It is not a Supabase role, nothing is
-// granted to it once ownership is reassigned, and it is declared here rather than
-// silently tolerated.
+const fxPostgres = fxRoles.find((r) => r.startsWith('postgres:'));
+const prodPostgres = prodRoles.find((r) => r.startsWith('postgres:'));
+check(
+  'role postgres keeps the production BYPASSRLS attribute',
+  /:bypass=true$/.test(fxPostgres ?? '') && /:bypass=true$/.test(prodPostgres ?? ''),
+  `fixture ${fxPostgres ?? 'MISSING'} vs production ${prodPostgres ?? 'MISSING'}`,
+);
+check(
+  'postgres superuser mismatch is the documented PGlite bootstrap limitation',
+  fxPostgres === 'postgres:super=true:bypass=true' &&
+    prodPostgres === 'postgres:super=false:bypass=true',
+  `fixture ${fxPostgres ?? 'MISSING'} vs production ${prodPostgres ?? 'MISSING'}`,
+);
+// Older PGlite builds expose web_user as their bootstrap superuser; newer builds use
+// postgres. Both bootstrap identities are declared rather than silently tolerated.
 const declared = (r) =>
   prodRoles.includes(r) ||
+  r === 'postgres:super=true:bypass=true' ||
   /^web_user:/.test(r) ||
   r === 'growth_maintenance:super=false:bypass=false';
 check(
@@ -321,6 +335,11 @@ const KNOWN_GAPS = [
     impact: 'none: no assertion references them.',
   },
   {
+    what: 'PGlite requires its bootstrap postgres role to remain SUPERUSER; production postgres is NOSUPERUSER. Both roles retain BYPASSRLS.',
+    impact:
+      'the fixture-only superuser bit is required by PGlite and is not used to infer production privileges; BYPASSRLS parity is asserted directly.',
+  },
+  {
     what: 'The repository migrations tighten grants that production still grants widely (growthos_function_privileges, growthos_restrict_service_role).',
     impact:
       'a table-by-table ACL comparison differs by design; parity is asserted on the default-privilege MECHANISM, role attributes, ownership, RLS posture and the vulnerable function, not on the already-tightened grants.',
@@ -336,7 +355,7 @@ const KNOWN_GAPS = [
       'its body may differ in detail; what is asserted is that it exists, is pinned to an empty search_path, and is SECURITY INVOKER.',
   },
 ];
-check('every known gap is declared', KNOWN_GAPS.length === 5, `${KNOWN_GAPS.length} gaps declared`);
+check('every known gap is declared', KNOWN_GAPS.length === 6, `${KNOWN_GAPS.length} gaps declared`);
 
 const failed = results.filter((r) => !r.ok);
 console.log(
