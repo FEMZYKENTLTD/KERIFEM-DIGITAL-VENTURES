@@ -1,8 +1,8 @@
-# Post-support remediation plan — Supabase production investigation
+# Supabase post-support remediation plan — production investigation
 
-**Status:** planning only. Supabase has not received the prepared escalation, no ticket/reference has been returned, and no production recovery has been approved or executed. Keep the two core incidents independent:
+**Status:** planning only. The registered Owner submitted a request through the Supabase Dashboard, and Supabase acknowledged it as ticket **SU-608022**. The acknowledgment says Free-plan support has no guaranteed response time; it is a receipt only, not a technical diagnosis or remediation recommendation. No substantive response has arrived, and no production recovery has been approved or executed. Keep the two core incidents independent:
 
-- **INC-DB-BRANCH:** default branch `main` remains `MIGRATIONS_FAILED`; exact cause and stale-versus-active status are unverified.
+- **INC-DB-BRANCH:** default branch `main` remains `MIGRATIONS_FAILED`. Owner-supplied Dashboard logs from the two latest runs end with `Remote migration versions not found in local migrations directory.` The failure is active at the migration-history validation stage, not merely a status label; no SQL statement/SQLSTATE appears in the supplied excerpt. A read-only comparison finds 25 of 28 remote ledger version IDs absent as exact filename prefixes in the `origin/main` snapshot `2a02b41fb539ea7428c62b94de69b8a145896637` (the run log does not include the resolved commit SHA). Root cause is strongly indicated as migration-history/version divergence; exact run SHA, remote missing-version set, and Supabase-supported reconciliation remain to be confirmed. No production write has been made.
 - **INC-DB-ACL:** `supabase_admin` future-object defaults remain present; unresolved latent future-object risk.
 
 Related evidence is tracked separately so it is not misrepresented as either root cause: (a) a stored SQL/live-function discrepancy for migration `20261220130230`; (b) proposal-stage comments embedded in nine stored migration statements, which are not execution metadata (repository source comments are now neutral); (c) current `anon` grants on two existing public sequences; and (d) a system/database clock chronology discrepancy.
@@ -13,21 +13,21 @@ Related evidence is tracked separately so it is not misrepresented as either roo
 
 ### Evidence Supabase must provide
 
-- Branch build/replay job ID, initiating event, source Git branch and commit, UTC start/end timestamps, and branch-status audit history.
-- Exact replay step: migration version and name, statement index, SQL text or immutable checksum, relevant Supabase CLI/branching service version, and complete PostgreSQL error/SQLSTATE/context.
-- Whether the event is still active/reproduces, whether the status is only stale metadata, and what operation (if any) would recompute it.
-- Confirmation whether logs refer to the same default branch UUID `f4737ec7-8e51-473c-8774-30bc814038ae` or an earlier preview/build attempt.
+- The resolved Git commit SHA, job/run ID, trigger, UTC start/end timestamps, and branch-status audit events for the Owner-supplied failed runs. The displayed log names `git_ref=main` but does not include the resolved SHA.
+- The exact remote migration versions the runner could not find locally, whether the check is a strict 14-digit version-prefix comparison, and whether it uses any supported alias/name mapping. A read-only comparison against `origin/main` at `2a02b41fb539ea7428c62b94de69b8a145896637` found 25/28 version IDs absent as exact filename prefixes; verify against the actual cloned commit.
+- The complete log for each run and confirmation that the error `Remote migration versions not found in local migrations directory` occurs before applying any migration SQL; state whether these failed attempts changed production schema, data, or ledger rows.
+- Confirmation that the failures refer to default branch UUID `f4737ec7-8e51-473c-8774-30bc814038ae`, and the service-side reason for listing one skipped and two pending steps.
 - Provider-side application/creation timestamps and authoritative clock basis. The DB query returned `2026-12-20 13:54:46 UTC`, while this incident report is dated `2026-12-06`; the version strings for 11 rows begin `20261220`. Do not infer event timing from these values without Supabase confirmation.
 - Explicit statement of any data, schema, branch-resource, or ledger effects of each proposed recovery action. In particular, whether `with_data=false` has any bearing on the production database contents (we do not assume that it means production has no data).
 
 ### Exact diagnosis required
 
-Identify the exact operation and error that set `MIGRATIONS_FAILED`, and state whether the failure is active/reproducible or a stale status. Healthy service statuses and unchanged branch timestamps do not answer this question. Assess whether the documented ledger/source difference at migration `20261220130230` or the five historical Enquiries entries are relevant, but do not attribute causality unless the replay log demonstrates it.
+The supplied latest logs already identify a reproducible migration-history validation failure: `Remote migration versions not found in local migrations directory`. The version comparison is consistent with that message: 25 of 28 remote version IDs have no exact matching local filename prefix in the current `origin/main` snapshot. Confirm the exact missing set against the resolved commit actually cloned by Supabase and identify the creation path for each mismatch (five historical Enquiries rows, local/remote version mismatches, and generated `create_migration` versions). The log shows no failing SQL statement or PostgreSQL SQLSTATE. Healthy service statuses and unchanged branch metadata do not clear the failure. The prior migration `20261220130230` stored/live-function discrepancy may be a separate replay-fidelity issue; do not attribute it as the cause unless the full run log establishes that connection.
 
 ### Supported remediation options
 
 1. **If Supabase confirms stale metadata:** use a documented provider-side status refresh/reconciliation that preserves the existing default branch UUID, production schema/data, and all 28 ledger rows. If no such operation exists, leave the status open; do not substitute a reset, branch recreation, or ledger repair.
-2. **If Supabase confirms an active replay failure:** first provide logs and a deterministic reproduction. Test an approved repository correction only in a disposable local/non-production environment. Ask Support for a data-preserving platform-supported way to repair the _branch status_ without replaying against production. Do not change the production ledger to make a fresh branch build pass.
+2. **For the logged migration-history mismatch:** request Supabase's supported way to reconcile repository history with the existing 28-row production ledger. Do not add empty placeholder migrations, blindly copy/rename source files, replay existing SQL, or edit/repair the production ledger to silence the check. If Support recommends a repository-only history correction, first reconstruct and verify each exact executed body from provider records, map it to the recorded version, and prove on a disposable branch that existing migrations are not re-executed and new pending migrations still run correctly. Preserve the production branch UUID, schema/data, and all ledger rows.
 3. **If Support proposes any production replay, ledger edit, reset/recreate, push, or data/schema operation:** stop and return the proposal for separate owner approval. This plan does not authorize it.
 
 ### Preconditions and rollback requirements
@@ -139,5 +139,5 @@ These sequence ACLs are separate from the future-object defaults and are not bei
 
 - Preserve the raw outputs and ask Support to reconcile the database clock, workspace/session date, branch metadata, and version-coded migration chronology before relying on event timestamps.
 - Keep branch and default-ACL incidents independent in the ticket and in closure notes. Healthy services are not closure evidence for either.
-- Do not send the existing Gmail draft from `kerifemdigitalventures@gmail.com`. Submit the separate copy-ready request only through the authenticated Dashboard or the registered owner mailbox. A ticket exists only after Supabase returns an actual case/reference confirmation.
+- The request submitted through the authenticated Supabase Dashboard is acknowledged as ticket `SU-608022`. Do not submit a duplicate or send the existing Gmail draft from `kerifemdigitalventures@gmail.com`. The acknowledgment is not a technical response; await guidance on the ticket and keep production changes on hold.
 - The owner must approve each exact production action, not a broad recovery program. If the supported answer is “no safe platform action,” leave the corresponding issue open and record that result; do not improvise SQL or mark it resolved.

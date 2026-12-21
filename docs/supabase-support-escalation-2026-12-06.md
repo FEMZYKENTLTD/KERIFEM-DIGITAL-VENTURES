@@ -1,11 +1,12 @@
-# Supabase support escalation — copy-ready
+# Supabase support escalation — prepared request and submission record
 
-**Submission instructions — not part of the message body**
+**Submission record — not part of the message body**
 
-- Submit through the authenticated Supabase Dashboard while signed in as the registered organization owner, `femzykentltd@gmail.com`; select organization `updshbxraopgnesmnwzv` and project `Kerifem Enquiries` (`enhvqlqsuulfjyvmqxxv`), then open the Dashboard Support form.
-- Paste the subject and complete body below. If the Dashboard form requires verification, complete its normal account-verification flow. Do not submit from `kerifemdigitalventures@gmail.com`, use a send-as alias, forward from that account, or bypass verification.
-- Supabase lists `support@supabase.com` as its direct-email fallback. Use it only from the registered owner mailbox if the Dashboard form cannot be used.
-- The existing Gmail draft `r-100420450054183252` is preserved and was not edited, deleted, or sent. No support case has been opened. Record the actual ticket/reference returned by Supabase; do not treat this draft or this document as a submitted case.
+- The registered organization Owner submitted a request through the Supabase Dashboard Support form for `Kerifem Enquiries` (`enhvqlqsuulfjyvmqxxv`). Supabase acknowledged receipt with ticket **SU-608022**.
+- The acknowledgment says Free-plan support has no guaranteed response time. It is a receipt, not a technical diagnosis or remediation recommendation; no substantive response has been received yet.
+- The user-provided acknowledgment says Supabase recommends following its support-request formatting guide when using AI to prepare tickets. The exact form text and attachment list submitted are not independently captured here; the detailed body below is a prepared reference, not asserted to be a verbatim copy of ticket SU-608022. Do not submit a duplicate.
+- The existing Gmail draft `r-100420450054183252` remains preserved and was not edited, deleted, or sent. The connected Gmail sender `kerifemdigitalventures@gmail.com` is not the registered Supabase organization email; do not send that draft from it.
+- Await the substantive response on the registered Owner's email and keep all production/migration changes on hold pending a supported, data-preserving procedure and separate approval.
 
 ---
 
@@ -28,9 +29,24 @@ I am the registered owner of the organization/project associated with `femzykent
 - **Time discrepancy to reconcile:** an adjacent read-only database query returned `now() = 2026-12-20 13:54:46.161446+00` with `TimeZone=UTC`; the incident report/session is dated `2026-12-06`, and the 11 newer migration versions below are date-coded `2026-12-20`. The available `schema_migrations` table has no `applied_at` column. Please confirm the authoritative database/control-plane clock and the actual creation/application timeline; I do not infer application time from the version strings alone.
 - **No production change was made during this investigation.** The reads below were management metadata or `SELECT` queries.
 
-### Issue A — `main` remains `MIGRATIONS_FAILED`; exact cause unverified
+### Issue A — `main` remains `MIGRATIONS_FAILED`; migration-history mismatch
 
-A read-only `list_branches` and `get_branch_by_name` both return the same default-branch UUID and failed status. A separate project-health check reports the services healthy. The migration API and read-only ledger query each return 28 entries. No available tool exposed the branch replay/build logs, failed statement, PostgreSQL error, or job history. Therefore I cannot tell whether the status is a stale control-plane label or an active/recomputed replay failure, and I do not claim either explanation as the diagnosis.
+A read-only `list_branches` and `get_branch_by_name` both return the same default-branch UUID and failed status. A separate project-health check reports the services healthy. The migration API and read-only ledger query each return 28 entries.
+
+The registered Owner has now supplied the Dashboard **Branching → Branches → View Logs** output. The run list shows repeated `Migrations:failed` runs from 2026-11-23 through 2026-12-20 (with `1 skipped` and `2 pending`). The two newest expanded runs, created at UI times `20 Dec 26 04:38:42` and `20 Dec 26 04:08:18`, show the same sequence:
+
+```text
+INFO Cloning git repo... git_ref=main
+INFO Reading project config... project_ref=enhvqlqsuulfjyvmqxxv
+INFO Checking service health... project_ref=enhvqlqsuulfjyvmqxxv
+INFO Skipping configuration for protected branch...
+INFO Connecting to database... host=[redacted IPv6]:5432
+ERROR Remote migration versions not found in local migrations directory.
+```
+
+No SQL statement or PostgreSQL SQLSTATE appears in the supplied excerpt. The error is a migration-history validation failure before any migration statement is shown, not evidence of a specific SQL syntax/permission failure. The log does not include the resolved Git commit SHA or a list of the missing versions; please supply both and confirm whether any migration SQL or ledger row was changed by these runs.
+
+A read-only comparison of the 28 live ledger version values with the migration filename prefixes in the then-current local `origin/main` snapshot (`2a02b41fb539ea7428c62b94de69b8a145896637`, committed at `2026-12-20T13:38:36+01:00`) finds 25 remote versions absent as exact local filename prefixes; only `20261128164319`, `20261128182200`, and `20261128184655` match exactly. The 25 unmatched values are `20261121150119`, `20261121174336`, `20261122135550`, `20261123055948`, `20261123060651`, `20261123185421`, `20261123185452`, `20261123185503`, `20261123185719`, `20261123190625`, `20261123222646`, `20261128194439`, `20261130173227`, `20261130173246`, `20261220124909`, `20261220124951`, `20261220125007`, `20261220125021`, `20261220130215`, `20261220130230`, `20261220130253`, `20261220130311`, `20261220130325`, `20261220130352`, and `20261220130436`. This exact-version drift is consistent with the logged error and is the leading diagnosis, but the Supabase run did not print its resolved SHA or missing-version list; please confirm the comparison against the exact commit used by each run and advise the supported reconciliation. Do not reset/recreate the default branch, replay SQL, or repair/edit the production ledger while diagnosing this mismatch.
 
 ### Issue B — `supabase_admin` future-object defaults remain unresolved
 
@@ -132,8 +148,8 @@ ACL notation: `arwdDxtm` includes table DML, `TRUNCATE`, `REFERENCES`, `TRIGGER`
 
 ### Exact questions requiring Supabase intervention
 
-1. **Branch failure evidence and diagnosis:** Please provide the branch-build/replay job ID, triggering event, timestamps in UTC, source commit/branch, replay mechanism, exact migration version/name and statement index, the SQL text or checksum that failed, full PostgreSQL SQLSTATE/error/context, and branch-status audit history. Does the status represent an active/reproducible failed replay or a stale control-plane state? Please identify the exact cause; do not infer it from health or timestamps.
-2. **Supported branch-state remediation:** If stale, what supported control-plane refresh/reconciliation clears or re-evaluates the status while preserving the existing default-branch UUID, production data/schema, and all 28 ledger rows? If active, what supported diagnosis/replay procedure is appropriate? Please state explicitly whether any proposal would reset/recreate the branch, replay SQL, or write the migration ledger. Do not perform those actions.
+1. **Branch failure evidence and diagnosis:** For the supplied failed runs, provide the resolved Git commit SHA, job/run ID, UTC start/end timestamps, triggering event, branch-status audit history, and the exact remote migration version list the runner could not find locally. The two expanded logs end with `Remote migration versions not found in local migrations directory`; please confirm whether this is a strict version-prefix match, whether the 25-version mismatch listed above is the exact cause, and whether any SQL statement or ledger row was changed by these failed runs. Please also confirm the precise migration-history mapping expected for each remote-only version; do not infer an SQL failure where none is logged.
+2. **Supported branch-history reconciliation:** What supported, data-preserving procedure aligns the repository migration history with the existing production ledger while preserving the default-branch UUID, production schema/data, and all 28 ledger rows? Please explain the treatment of the five historical Enquiries entries, locally named migrations whose executed ledger versions differ, and versions generated by the `create_migration` API. State whether the procedure adds exact historical source files, uses another supported baseline/history mechanism, or changes any ledger state; identify replay/reset effects and rollback. Do not perform replay, reset/recreate, or ledger edits.
 3. **Clock and migration chronology:** Please reconcile the database clock (`2026-12-20 13:54:46 UTC`), the incident/report date (`2026-12-06`), and the date-coded newer ledger versions. What are the authoritative creation, execution, and branch-failure timestamps? Please provide source/audit events rather than relying solely on version strings.
 4. **Stored/repository SQL discrepancy:** Please confirm why ledger version `20261220130230` and the live `growth_document_audit_ready()` definition omit the second `t.tgenabled IN ('O','A')` predicate present in the repository file. Is this an expected source change, a stored-body difference, or a migration/replay divergence? Could it relate to the branch failure? What is the supported forward-only way to correct it, if warranted, without editing/repairing the existing ledger row? No production change is authorized now.
 5. **Migration application provenance:** For the nine 000001–000009 rows whose stored statement comments say `PROPOSED — NOT APPLIED` (or equivalent), please provide the execution/run events, executed body/checksum, result, and authoritative UTC timestamps. Reconcile those comments with the successful authorized `create_migration` invocations and post-run catalog checks recorded by the project owner. Confirm why the proposal-only comments remain in the stored statements and whether they are stale comments preserved verbatim, rather than application-status metadata. Also confirm that the 000010 rollback-section note and C1 comments do not indicate non-application. We do not infer application state from comments alone and do not request any ledger edit or repair.
@@ -151,7 +167,8 @@ Thank you,
 
 ## Current submission state
 
+- The registered Owner submitted the request through the Supabase Dashboard Support form. Supabase acknowledged receipt with ticket **SU-608022** and stated Free-plan support has no guaranteed response time.
+- The acknowledgment is not a technical response; no diagnosis or remediation procedure has been received yet. Exact submitted message and attachment list are not independently captured in this repository.
 - Existing Gmail draft `r-100420450054183252`: still labeled `DRAFT`; metadata read only; not edited, deleted, or sent.
-- Connected Gmail sender: `kerifemdigitalventures@gmail.com`; not the registered Supabase organization email. Do not send that draft from this account.
+- Connected Gmail sender: `kerifemdigitalventures@gmail.com`; not the registered Supabase organization email. Do not send that draft from this account or submit a duplicate ticket.
 - Registered Supabase organization owner: `femzykentltd@gmail.com`.
-- Support ticket/reference: **none received; no ticket is open based on this preparation work.**

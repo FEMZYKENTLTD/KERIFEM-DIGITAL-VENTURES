@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { Intro } from '@/components/Corporate';
 import { services } from '@/lib/services';
+import { serviceFunnel } from '@/lib/service-funnel';
+import ServicePricing from '@/components/ServicePricing';
 import { pageMetadata } from '@/lib/metadata';
 export const metadata = pageMetadata(
   'Services & USD Pricing',
@@ -45,6 +47,7 @@ export default function ServicesPage() {
             </Link>
             <p>{copy}</p>
             <p>{value}</p>
+            <ServicePricing budgetBand={serviceFunnel[id].budgetBand} compact />
             <Link className="kv-button" href={`/contact?service=${id}`}>
               Request a Quote
             </Link>
@@ -66,7 +69,8 @@ export default function ServicesPage() {
       ))}
       <section className="kv-section" id="pricing">
         <p className="kv-label">INDICATIVE PRICING / USD</p>
-        <h2>$100–$10,000+</h2>
+        <h2>Across all services</h2>
+        <ServicePricing budgetBand="$100–$10,000+" compact />
         <p className="mt-5 max-w-2xl">
           Entry-level engagements start at $100 USD. Complexity, integrations, delivery requirements
           and support shape the quote. Enterprise work can exceed $10,000; there is no fixed

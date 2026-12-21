@@ -56,6 +56,7 @@
     "test:security-remediation": "node scripts/db/security-remediation.test.mjs",
     "test:site": "node scripts/site/audit.cjs",
     "test:smoke": "node scripts/smoke.mjs",
+    "test:service-pricing": "tsx scripts/service-pricing-check.ts",
     "test:supabase-config": "NODE_OPTIONS=--conditions=react-server tsx scripts/supabase-config-check.ts",
     "test:website-research": "tsx scripts/website-research-check.ts",
     "test:zod-resolver": "tsx scripts/zod-resolver-check.ts",
