@@ -3,7 +3,7 @@ import CorporateNavigation from './CorporateNavigation';
 import { cases } from '@/lib/cases';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight, ArrowUpRight, Github, Mail, MessageCircle } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Code2, Mail, MessageCircle } from 'lucide-react';
 import { services } from '@/lib/services';
 import { work } from '@/lib/corporate';
 import { BRAND, CONTACT } from '@/lib/site';
@@ -46,7 +46,7 @@ export function CorporateFooter() {
           </a>
           <div className="kv-links">
             <a href={CONTACT.social.github}>
-              <Github size={16} aria-hidden />
+              <Code2 size={16} aria-hidden />
               GitHub
             </a>
             <a href={CONTACT.social.x}>X</a>
