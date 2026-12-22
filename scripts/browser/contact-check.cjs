@@ -1,22 +1,19 @@
 /** Local Chromium contact checks. All outgoing non-GET requests are intercepted. */
 const assert = require('node:assert/strict');
-const path = require('node:path');
+const { createLauncher } = require('./launch.cjs');
 const modules = process.env.BROWSER_MODULES;
 if (!modules) throw new Error('BROWSER_MODULES required');
-const { chromium } = require(path.resolve(modules, 'playwright-core'));
-const executable = require(path.resolve(modules, '@sparticuz/chromium'));
 const base = process.env.LOCAL_BASE_URL || 'http://127.0.0.1:3004';
 if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base)) throw new Error('local target required');
 (async () => {
-  const browser = await chromium.launch({
-    executablePath: await executable.executablePath(),
-    args: executable.args,
-  });
+  const { launch } = createLauncher(modules);
+  const browser = await launch();
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
     reducedMotion: 'reduce',
   });
   const page = await context.newPage();
+  const submissionPayloads = [];
   let submissions = 0,
     mode = 'success';
   await context.route('**/*', async (route) => {
@@ -26,6 +23,7 @@ if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base)) throw new Error('local target req
     if (request.method() !== 'GET' && request.method() !== 'HEAD') {
       if (url.pathname === '/api/enquiry') {
         submissions++;
+        submissionPayloads.push(request.postDataJSON());
         return route.fulfill({
           status: mode === 'success' ? 200 : 503,
           contentType: 'application/json',
@@ -47,13 +45,31 @@ if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base)) throw new Error('local target req
     await page.locator('[name=email]').fill('test@example.invalid');
     await page.locator('[name=phone]').fill('+2348000000000');
     await page.locator('[name=service]').selectOption({ label: 'Web Development' });
+    await page.waitForFunction(() =>
+      document.querySelector('.svc-promo-current')?.textContent?.includes('$250–$4,999+ USD'),
+    );
+    assert.match(
+      await page.locator('.svc-promo-current').innerText(),
+      /\$250–\$4,999\+ USD/,
+      'service selection updates the displayed indicative range',
+    );
     await page
       .locator('[name=message]')
       .fill('This synthetic project enquiry is for local browser testing only.');
     await page.locator('[name=contactMethod][value=Email]').check({ force: true });
   }
   try {
-    await page.goto(base + '/contact', { waitUntil: 'networkidle' });
+    await page.goto(
+      base +
+        '/contact?utm_source=browser_qa&utm_medium=local_test&utm_campaign=pricing_cleanup&utm_content=service_bands&utm_term=indicative_usd',
+      { waitUntil: 'networkidle' },
+    );
+    await page.waitForFunction(() => window.sessionStorage.getItem('kerifem-attribution-v1'));
+    assert.match(
+      await page.locator('.svc-promo-current').innerText(),
+      /\$100–\$10,000\+ USD/,
+      'the unselected form shows the overall indicative range',
+    );
     await page.getByRole('button', { name: 'Request a Quote' }).click();
     await page.getByText('Please complete the highlighted fields before sending.').waitFor();
     assert.equal(submissions, 0, 'invalid form must not submit');
@@ -91,8 +107,15 @@ if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base)) throw new Error('local target req
     await page.getByRole('button', { name: 'Request a Quote' }).click();
     await page.waitForURL('**/contact/thank-you/**', { timeout: 30000 });
     assert.equal(submissions, 2);
+    const submittedAttribution = submissionPayloads[1]?.attribution;
+    assert.equal(submittedAttribution?.source, 'browser_qa');
+    assert.equal(submittedAttribution?.medium, 'local_test');
+    assert.equal(submittedAttribution?.campaign, 'pricing_cleanup');
+    assert.equal(submittedAttribution?.content, 'service_bands');
+    assert.equal(submittedAttribution?.term, 'indicative_usd');
+    assert.match(submittedAttribution?.landing ?? '', /^\/contact/);
     console.log(
-      `PASS Chromium ${browser.version()}: invalid + focus, honeypot, mocked 503 preservation, mocked success receipt navigation; 1280x900`,
+      `PASS Chromium ${browser.version()}: service-specific price updates, first-touch UTM payload, invalid + focus, honeypot, mocked 503 preservation and success receipt navigation; 1280x900`,
     );
   } finally {
     await browser.close();

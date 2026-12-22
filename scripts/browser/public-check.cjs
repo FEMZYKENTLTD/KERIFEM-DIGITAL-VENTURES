@@ -175,29 +175,30 @@ function contrastAgainstWhite(rgb) {
             ['service title', '.svc-hero h1'],
             ['back link', '.svc-back'],
             ['service description', '.svc-hero-copy'],
-            ['promo heading', '.svc-promo-kicker'],
-            ['reference price', '.svc-promo-reference del'],
+            ['pricing heading', '.svc-promo-kicker'],
+            ['price label', '.svc-promo-label'],
             ['current price', '.svc-promo-current strong'],
+            ['pricing note', '.svc-promo-note'],
           ];
           const colors = selectors.map(([label, selector]) => {
             const element = document.querySelector(selector);
             return { label, color: element ? getComputedStyle(element).color : '' };
           });
-          const crossedOut = document.querySelector('.svc-promo-reference del');
-          const strike = crossedOut ? getComputedStyle(crossedOut) : null;
-          const promoHeading =
+          const pricing = document.querySelector('.svc-promo-price');
+          const pricingText = pricing?.textContent ?? '';
+          const pricingHeading =
             document.querySelector('.svc-promo-kicker')?.textContent?.trim() ?? '';
           const currentPrice = document.querySelector('.svc-promo-current')?.textContent ?? '';
           return {
             colors,
-            // `innerText` reflects CSS text-transform in some engines, so compare
-            // the source text case-insensitively rather than failing on uppercase UI.
-            hasPromo: /festive period rush promo/i.test(promoHeading),
-            hasCurrentPrice: /indicative:/i.test(currentPrice),
-            hasDoubleStrike:
-              strike?.textDecorationLine.includes('line-through') &&
-              strike.textDecorationStyle === 'double',
-            hasDuplicateCurrency: /\bUSD\s+USD\b/.test(document.body.innerText),
+            hasIndicativeLabel: /^indicative pricing$/i.test(pricingHeading),
+            hasCurrentPrice:
+              /indicative price/i.test(currentPrice) &&
+              /\$\d[\d,]*(?:–\$\d[\d,]+)?\+?\s+USD/.test(currentPrice),
+            hasReferencePrice: Boolean(pricing?.querySelector('del, .svc-promo-reference')),
+            hasSavingsClaim: /\b(save|saving|discount|was \$|\d+% off)\b/i.test(pricingText),
+            hasCampaignCopy: /\b(festive|rush promo|limited-time offer)\b/i.test(pricingText),
+            hasDuplicateCurrency: /\bUSD\s+USD\b/.test(pricingText),
           };
         });
         const contrasts = servicePresentation.colors.map(({ color }) =>
@@ -214,12 +215,14 @@ function contrastAgainstWhite(rgb) {
             : `minimum ${Math.min(...contrasts).toFixed(2)}:1 across service and price text`,
         );
         record(
-          `Daylight ${slug} festive price display is complete`,
-          servicePresentation.hasPromo &&
+          `Daylight ${slug} indicative price display is honest and complete`,
+          servicePresentation.hasIndicativeLabel &&
             servicePresentation.hasCurrentPrice &&
-            servicePresentation.hasDoubleStrike &&
+            !servicePresentation.hasReferencePrice &&
+            !servicePresentation.hasSavingsClaim &&
+            !servicePresentation.hasCampaignCopy &&
             !servicePresentation.hasDuplicateCurrency,
-          `promo=${servicePresentation.hasPromo}; current=${servicePresentation.hasCurrentPrice}; double strike=${servicePresentation.hasDoubleStrike}; duplicate USD=${servicePresentation.hasDuplicateCurrency}`,
+          `label=${servicePresentation.hasIndicativeLabel}; current=${servicePresentation.hasCurrentPrice}; reference=${servicePresentation.hasReferencePrice}; savings=${servicePresentation.hasSavingsClaim}; campaign=${servicePresentation.hasCampaignCopy}; duplicate USD=${servicePresentation.hasDuplicateCurrency}`,
         );
       }
       await page.evaluate(() => {

@@ -4,6 +4,7 @@ import { services } from '@/lib/services';
 import { serviceFunnel } from '@/lib/service-funnel';
 import ServicePricing from '@/components/ServicePricing';
 import { pageMetadata } from '@/lib/metadata';
+import { OVERALL_SERVICE_BUDGET_BAND } from '@/lib/service-pricing';
 export const metadata = pageMetadata(
   'Services & USD Pricing',
   'Custom software, WordPress, AI integrations, API automation, graphics, documentation and technical training.',
@@ -70,7 +71,7 @@ export default function ServicesPage() {
       <section className="kv-section" id="pricing">
         <p className="kv-label">INDICATIVE PRICING / USD</p>
         <h2>Across all services</h2>
-        <ServicePricing budgetBand="$100–$10,000+" compact />
+        <ServicePricing budgetBand={OVERALL_SERVICE_BUDGET_BAND} compact />
         <p className="mt-5 max-w-2xl">
           Entry-level engagements start at $100 USD. Complexity, integrations, delivery requirements
           and support shape the quote. Enterprise work can exceed $10,000; there is no fixed

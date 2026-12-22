@@ -83,25 +83,5 @@ export function budgetDetail(value?: string | null) {
   return value;
 }
 
-/** Service-aware guidance shown next to the selector (advisory only). */
-export function serviceBudgetNote(serviceLabel?: string) {
-  const label = (serviceLabel ?? '').toLowerCase();
-  if (/artificial intelligence|ai integration|ai/.test(label))
-    return 'AI integration typically spans $500–$10,000+ — model usage costs, evaluation and human-review workflows add up. $100–$249 rarely covers more than a small proof of concept.';
-  if (/api|automation/.test(label))
-    return 'Automation and API engagements typically span $500–$10,000+. Multi-system syncs with retries and duplicate-event handling sit at the upper end of the range.';
-  if (/software/.test(label))
-    return 'Custom software and internal systems are rarely entry-level. Most engagements land in the Advanced or Enterprise band, depending on scope and integrations.';
-  if (/web/.test(label))
-    return 'A focused landing page can fit Growth or Professional bands; full corporate sites, e-commerce and portals usually need Advanced or above.';
-  if (/design|graphic/.test(label))
-    return 'Design tasks can fit Entry-Level to Growth bands; brand systems and campaign suites usually need Professional or above.';
-  if (/writing|documentation/.test(label))
-    return 'Writing scope depends on length and research. Proposals, reports and documentation often fit Growth to Professional bands.';
-  if (/training|tutoring|education/.test(label))
-    return 'Tutoring is commonly scoped per session or per programme — share your goals and we’ll suggest a fitting band.';
-  return null;
-}
-
 export const BUDGET_DISCLAIMER =
   'These bands are indicative scope guidance, not fixed packages and not a quotation. The final price depends on scope, complexity, integrations, timeline and support. You are never charged for selecting a band.';

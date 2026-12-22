@@ -1,32 +1,30 @@
-import { doubleReferenceBudgetBand } from '@/lib/service-pricing';
+import React from 'react';
+import { INDICATIVE_PRICING_LABEL } from '@/lib/service-pricing';
 
 type Props = {
   budgetBand: string;
   compact?: boolean;
+  serviceLabel?: string;
 };
 
-export default function ServicePricing({ budgetBand, compact = false }: Props) {
-  const referenceBand = doubleReferenceBudgetBand(budgetBand);
+export default function ServicePricing({ budgetBand, compact = false, serviceLabel }: Props) {
+  const priceLabel = serviceLabel ? `Indicative price for ${serviceLabel}` : 'Indicative price';
 
   return (
     <div
       className={compact ? 'svc-promo-price svc-promo-price--compact' : 'svc-promo-price'}
       role="group"
-      aria-label="Festive period rush promotional pricing"
+      aria-label={`${INDICATIVE_PRICING_LABEL}${serviceLabel ? ` for ${serviceLabel}` : ''}; price range in US dollars`}
     >
-      <p className="svc-promo-kicker">Festive period rush promo</p>
-      <p className="svc-promo-line svc-promo-reference">
-        <span className="svc-promo-label">2× reference:</span>
-        <del>{referenceBand} USD</del>
-      </p>
+      <p className="svc-promo-kicker">{INDICATIVE_PRICING_LABEL}</p>
       <p className="svc-promo-line svc-promo-current">
-        <span className="svc-promo-label">Indicative:</span>
+        <span className="svc-promo-label">{priceLabel}:</span>
         <strong>{budgetBand} USD</strong>
       </p>
       <p className="svc-promo-note">
         {compact
-          ? 'Current range unchanged. The 2× reference is not a previous quote.'
-          : 'Your current indicative range is unchanged. The crossed-out range is a 2× comparison, not a previous quote or a fixed package price. Final pricing is agreed after scoping.'}
+          ? 'Prices are in USD. The final figure is agreed after scope is confirmed.'
+          : 'Prices are in USD. This range guides scoping; it is not a fixed package or a quotation. Deliverables, timeline and final price are agreed before work starts.'}
       </p>
     </div>
   );

@@ -61,11 +61,11 @@ export function CorporateFooter() {
           </div>
         </div>
         <div className="kv-footer-bottom">
-          <Link href="/admin/sign-in">Admin sign in</Link>
           <span>
             © {new Date().getFullYear()} {BRAND.name}
           </span>
           <div className="kv-links">
+            <Link href="/contact">Contact</Link>
             <Link href="/privacy-policy">Privacy</Link>
             <Link href="/terms-of-service">Terms</Link>
             <Link href="/cookie-policy">Cookies</Link>

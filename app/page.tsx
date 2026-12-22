@@ -6,6 +6,9 @@ import { Capabilities, Quote, SectionTitle, Work } from '@/components/Corporate'
 import Image from 'next/image';
 import ImmersiveScene from '@/components/ImmersiveScene';
 import StudioImageParallax from '@/components/StudioImageParallax';
+import ServicePricing from '@/components/ServicePricing';
+import ServicePriceGrid from '@/components/ServicePriceGrid';
+import { OVERALL_SERVICE_BUDGET_BAND } from '@/lib/service-pricing';
 
 const homeServiceLinks = [
   ['Software', 'software'],
@@ -149,6 +152,20 @@ export default function HomePage() {
           link="Explore services"
         />
         <Capabilities />
+      </section>
+      <section className="kv-wrap kv-section" id="pricing" data-reveal>
+        <SectionTitle
+          label="INDICATIVE USD PRICING"
+          title="Plan your project budget"
+          href="/services#pricing"
+          link="How quotes are scoped"
+        />
+        <ServicePricing budgetBand={OVERALL_SERVICE_BUDGET_BAND} compact />
+        <p className="mt-5 max-w-3xl">
+          These ranges are indicative and shown in USD. Focused engagements start at $100; your
+          deliverables, timeline and final price are agreed after we understand the scope.
+        </p>
+        <ServicePriceGrid />
       </section>
       <section className="kv-wrap kv-section" id="portfolio" data-reveal>
         <SectionTitle

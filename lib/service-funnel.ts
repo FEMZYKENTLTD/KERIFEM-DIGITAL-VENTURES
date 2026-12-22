@@ -3,8 +3,8 @@
  *
  * Every claim here must stay honest: portfolio evidence is cited only where it
  * genuinely exists, budget figures are indicative scoping aids (not quotes and not
- * fixed packages), and no outcome is guaranteed. Each page is a landing page that
- * campaign links can point at directly (/services/<slug>?utm_...).
+ * fixed packages), and no outcome is guaranteed. Each service page has its own
+ * direct route at /services/<slug>.
  */
 export type ServiceFunnel = {
   problems: string[];
@@ -74,7 +74,7 @@ export const serviceFunnel: Record<string, ServiceFunnel> = {
     ],
     budgetBand: '$1,000–$9,999+',
     budgetNote:
-      'Most focused first releases land in the Advanced band; smaller bounded tools can start lower. Scope, not wishful thinking, sets the number.',
+      'Workflow count, user roles, records, reporting, integrations and the agreed first release all shape the estimate.',
   },
   web: {
     problems: [
@@ -123,7 +123,7 @@ export const serviceFunnel: Record<string, ServiceFunnel> = {
     ],
     budgetBand: '$250–$4,999+',
     budgetNote:
-      'Single focused pages start in the Growth band; multi-page builds and storefronts usually land in Professional or Advanced.',
+      'Page count, content readiness, editing needs, storefront flows and third-party integrations shape the estimate.',
   },
   ai: {
     problems: [
@@ -172,7 +172,7 @@ export const serviceFunnel: Record<string, ServiceFunnel> = {
     ],
     budgetBand: '$500–$10,000+',
     budgetNote:
-      'Engagements span $500–$10,000+: scoped prototypes start at the lower end; production integrations with evaluation and human-review workflows land higher. Scope, not wishful thinking, sets the number.',
+      'The task, evaluation examples, provider usage costs, human-review steps and integration scope shape the estimate.',
   },
   automation: {
     problems: [
@@ -215,7 +215,7 @@ export const serviceFunnel: Record<string, ServiceFunnel> = {
     ],
     budgetBand: '$500–$10,000+',
     budgetNote:
-      'Engagements span $500–$10,000+: single-direction syncs start at the lower end; bidirectional, monitored multi-system pipelines usually land in the Enterprise range or beyond.',
+      'The number of systems, data-flow direction and frequency, available API access, retries and monitoring requirements shape the estimate.',
   },
   design: {
     problems: [
@@ -258,7 +258,7 @@ export const serviceFunnel: Record<string, ServiceFunnel> = {
     ],
     budgetBand: '$250–$499+',
     budgetNote:
-      'A focused campaign kit starts in Growth; multi-asset systems span Professional and above.',
+      'Asset count, formats, channel sizes, editable files and the agreed revision rounds shape the estimate.',
   },
   writing: {
     problems: [
@@ -301,7 +301,7 @@ export const serviceFunnel: Record<string, ServiceFunnel> = {
     ],
     budgetBand: '$250–$499+',
     budgetNote:
-      'Single pages start in Growth; site-wide rewrites and documentation systems span Professional and Advanced.',
+      'Length, research, source material, final format and the agreed revision rounds shape the estimate.',
   },
   training: {
     problems: [
@@ -344,6 +344,6 @@ export const serviceFunnel: Record<string, ServiceFunnel> = {
     ],
     budgetBand: '$100–$299+',
     budgetNote:
-      'Single-session focused topics start in Entry; multi-session team programmes span Growth and Professional.',
+      'Learner count, topics, session length, schedule and any practice materials shape the estimate.',
   },
 };
