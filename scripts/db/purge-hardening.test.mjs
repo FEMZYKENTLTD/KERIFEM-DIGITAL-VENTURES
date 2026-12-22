@@ -39,12 +39,15 @@ import { stripComments } from './sql-normalise.mjs';
 const repoRoot = new URL('../../', import.meta.url).pathname;
 const M08 = path.join(
   repoRoot,
-  'supabase/migrations/20261201000008_site_analytics_purge_hardening.sql',
+  'supabase/migrations/20261220130311_20261201000008_site_analytics_purge_hardening.sql',
 );
-const M09 = path.join(repoRoot, 'supabase/migrations/20261201000009_anon_privilege_hardening.sql');
+const M09 = path.join(
+  repoRoot,
+  'supabase/migrations/20261220130325_20261201000009_anon_privilege_hardening.sql',
+);
 const M10 = path.join(
   repoRoot,
-  'supabase/migrations/20261201000010_default_privilege_hardening.sql',
+  'supabase/migrations/20261220130352_20261201000010_default_privilege_hardening.sql',
 );
 
 const results = [];
@@ -316,16 +319,16 @@ await test('09 does not undo 08 and 10 does not undo 09', async () => {
   }
 });
 
-await test('08 depends on the function existing, which 20261130000000_site_analytics creates', async () => {
+await test('08 depends on the function existing, which 20261130173227_site_analytics creates', async () => {
   const creator = readFileSync(
-    path.join(repoRoot, 'supabase/migrations/20261130000000_site_analytics.sql'),
+    path.join(repoRoot, 'supabase/migrations/20261130173227_site_analytics.sql'),
     'utf8',
   );
   if (!/create\s+or\s+replace\s+function\s+public\.purge_site_analytics/i.test(creator)) {
-    throw new Error('the function is not created by 20261130000000_site_analytics');
+    throw new Error('the function is not created by 20261130173227_site_analytics');
   }
   // 08 must sort after its creator.
-  if (path.basename(M08) <= '20261130000000_site_analytics.sql') {
+  if (path.basename(M08) <= '20261130173227_site_analytics.sql') {
     throw new Error('08 sorts before the migration that creates the function it hardens');
   }
 });

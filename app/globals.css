@@ -3247,7 +3247,7 @@ html.reveal-ready [data-reveal].reveal-visible {
   text-shadow: 0 0 30px var(--svc-glow);
 }
 .svc-hero-copy {
-  color: #cddaf2 !important;
+  color: #cddaf2;
   max-width: 52ch;
 }
 .svc-hero-actions {
@@ -3267,16 +3267,69 @@ html.reveal-ready [data-reveal].reveal-visible {
   filter: brightness(1.08);
   transform: translateY(-1px);
 }
-.svc-budget-chip {
-  font:
-    600 11px/1.6 ui-monospace,
-    monospace;
-  letter-spacing: 0.08em;
-  color: #cfe3ff;
+.svc-promo-price {
+  display: grid;
+  gap: 8px;
+  width: min(100%, 430px);
+  padding: 16px 18px;
   border: 1px solid color-mix(in srgb, var(--svc-accent) 45%, transparent);
-  border-radius: 999px;
-  padding: 8px 14px;
-  background: color-mix(in srgb, var(--svc-accent) 8%, transparent);
+  border-radius: 14px;
+  color: #e2eaf7;
+  background: linear-gradient(145deg, rgba(16, 23, 54, 0.94), rgba(5, 8, 26, 0.96));
+  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.16);
+}
+.svc-promo-price--compact {
+  width: min(100%, 390px);
+  padding: 12px 14px;
+  gap: 5px;
+  margin-block: 16px;
+}
+.svc-promo-kicker,
+.svc-promo-line,
+.svc-promo-note {
+  margin: 0;
+}
+.svc-promo-kicker {
+  color: var(--svc-accent);
+  font:
+    700 10px/1.45 ui-monospace,
+    monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.svc-promo-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font:
+    500 12px/1.5 ui-monospace,
+    monospace;
+}
+.svc-promo-label {
+  color: #aebed8;
+}
+.svc-promo-reference del {
+  color: #c4cede;
+  text-decoration-line: line-through;
+  text-decoration-style: double;
+  text-decoration-thickness: 2px;
+  text-decoration-color: #dfbd68;
+}
+.svc-promo-current strong {
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+}
+.svc-promo-note {
+  color: #bac5d7;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.svc-promo-price--compact .svc-promo-note {
+  font-size: 10px;
+  line-height: 1.45;
 }
 /* motif panel */
 .svc-motif-panel {
@@ -4351,11 +4404,53 @@ body::after {
     .kv-hero-figure figcaption,
     .kv-project figcaption,
     .kv-detail-hero > p:not(.kv-label),
-    .kv-service-tile > span:not([class]),
     .kv-faq details p,
     .kv-contact aside p
   ) {
   color: var(--stage-muted);
+}
+:root[data-palette='stage'] #main .kv-service-tile > strong {
+  color: var(--stage-text);
+}
+:root[data-palette='stage'] #main .kv-service-tile > span:not([class]) {
+  color: var(--stage-muted);
+}
+:root[data-palette='stage'] #main .svc-back {
+  color: #253a5a;
+}
+:root[data-palette='stage'] #main .svc-back:hover {
+  color: #613f00;
+}
+:root[data-palette='stage'] #main .svc-env-kicker {
+  color: #704900;
+  text-shadow: none;
+}
+:root[data-palette='stage'] #main .svc-hero h1 em {
+  color: #344b71;
+  text-shadow: none;
+}
+:root[data-palette='stage'] #main .svc-hero-copy {
+  color: var(--stage-muted);
+}
+:root[data-palette='stage'] #main .svc-promo-price {
+  color: var(--stage-text);
+  background: rgb(255 255 255 / 0.94);
+  border-color: #aebbd0;
+  box-shadow: 0 12px 34px rgb(23 36 59 / 0.1);
+}
+:root[data-palette='stage'] #main .svc-promo-kicker {
+  color: #704900;
+}
+:root[data-palette='stage'] #main .svc-promo-label,
+:root[data-palette='stage'] #main .svc-promo-reference del,
+:root[data-palette='stage'] #main .svc-promo-note {
+  color: var(--stage-muted);
+}
+:root[data-palette='stage'] #main .svc-promo-reference del {
+  text-decoration-color: #805500;
+}
+:root[data-palette='stage'] #main .svc-promo-current strong {
+  color: var(--stage-text);
 }
 :root[data-palette='stage'] :is(.kv-button, .kv-nav .kv-button) {
   color: #ffffff;

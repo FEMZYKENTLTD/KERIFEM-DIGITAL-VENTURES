@@ -1,7 +1,12 @@
 # GrowthOS audit event contract
 
-Status: **implementation complete in the repository, verified only on a disposable
-PostgreSQL. Not applied to production.** See the classification table at the end.
+Status: the owner instruction recorded 2026-12-06 authorized D1 and D8. Earlier successful
+`create_migration` records, current ledger rows (`20261220130230` and `20261220130253`), and
+post-run catalog checks support application of migrations `20261201000006` and `20261201000007`.
+The ledger has no `applied_at`, so exact execution chronology is unverified. Local behavior and
+mock-based application tests remain distinct from hosted JWT/session integration. The current
+production application-release status was not checked. See
+`docs/production-migration-execution-2026-12-06.md`.
 
 ## Trusted actor identity
 
@@ -119,6 +124,9 @@ proof; the database assertions above are the authorization evidence.
 Both replace the earlier `docs/proposals/*.sql` prototypes, which were retired
 because they were test-only fragments that overlapped this implementation.
 
-Neither migration has been executed against production. Applying them requires
-separate written owner approval, an independently verified backup, and a
-coordinated application release (the app fails closed until they exist).
+Earlier production execution records and post-run catalog checks support application of both
+migrations under the owner authorization recorded 2026-12-06; the exact action timestamps remain
+unverified. See `docs/production-migration-execution-2026-12-06.md` for the ledger crosswalk and
+catalog evidence. This historical local-test evidence does not prove hosted JWT/session integration,
+a production application release, or an off-site backup. The application-release status was not
+verified in this migration run.

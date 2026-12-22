@@ -26,6 +26,7 @@ import path from 'node:path';
 import { productionBase } from './production-fidelity.test.mjs';
 import { shapedScaffold } from '../backup/lib/shaped-db.mjs';
 import { stripComments } from './sql-normalise.mjs';
+import { ENQUIRIES_HISTORY_MIGRATIONS } from './base-schema.mjs';
 
 const repoRoot = new URL('../../', import.meta.url).pathname;
 const MIGDIR = path.join(repoRoot, 'supabase/migrations');
@@ -243,13 +244,14 @@ await test('the document still classifies (c) as latent, not as an active TRUNCA
   if (!/latent/i.test(doc)) throw new Error('the latent/active distinction was dropped');
 });
 
-await test('the baseline migration is still free of anon grants', async () => {
-  // The newest migration must not have reintroduced what 09 removes.
+await test('the historical Enquiries migrations remain free of anon grants', async () => {
   const sql = stripComments(
-    readFileSync(path.join(MIGDIR, '20261121000000_enquiries_baseline.sql'), 'utf8'),
+    ENQUIRIES_HISTORY_MIGRATIONS.map((file) =>
+      readFileSync(path.join(repoRoot, file), 'utf8'),
+    ).join('\n'),
   );
   if (/\bgrant\b[^;]*\banon\b/i.test(sql)) {
-    throw new Error('the enquiries baseline grants something to anon');
+    throw new Error('an Enquiries history migration grants something to anon');
   }
 });
 

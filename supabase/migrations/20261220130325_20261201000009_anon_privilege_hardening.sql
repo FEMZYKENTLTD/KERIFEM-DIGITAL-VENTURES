@@ -1,4 +1,6 @@
--- PROPOSED — NOT APPLIED. Owner approval required before production execution.
+-- Provenance note: this repository file is SQL source, not execution-status metadata.
+-- Authorization, ledger presence, catalog evidence, and chronology are documented separately in
+-- docs/production-migration-execution-2026-12-06.md.
 -- Anonymous-role privilege hardening (defence in depth on top of RLS).
 --
 -- Verified from the production catalog (read-only, project

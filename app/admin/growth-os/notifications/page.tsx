@@ -22,12 +22,12 @@ const noticeText = (notice?: string, count?: string) => {
   if (notice === 'prefs-failed')
     return {
       ok: false,
-      text: 'Preferences could not be saved. Check that migration 20261201000002 has been applied.',
+      text: 'Preferences could not be saved. Check that migration 20261220124951_task_assignment_notifications has been applied.',
     };
   if (notice === 'preferences-missing')
     return {
       ok: false,
-      text: 'Preferences are unavailable. Apply migration 20261201000002 (owner approval) first.',
+      text: 'Preferences are unavailable. Apply migration 20261220124951_task_assignment_notifications (owner approval) first.',
     };
   if (notice === 'due-recorded')
     return { ok: true, text: `Recorded ${count ?? '0'} due/overdue notification(s).` };
@@ -97,7 +97,7 @@ export default async function NotificationsPage({
       {(!preferences || !notifications) && (
         <div className="alert" role="alert">
           Notifications storage is unavailable. The pages and actions keep working; apply migration{' '}
-          <code>20261201000002_task_assignment_notifications.sql</code> (owner approval required) to
+          <code>20261220124951_task_assignment_notifications.sql</code> (owner approval required) to
           enable in-app notifications.
         </div>
       )}

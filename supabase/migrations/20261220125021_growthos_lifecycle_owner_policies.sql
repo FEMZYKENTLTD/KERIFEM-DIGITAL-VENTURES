@@ -1,4 +1,6 @@
--- PROPOSED — NOT APPLIED. Owner approval required (PR #35 review).
+-- Provenance note: this repository file is SQL source, not execution-status metadata.
+-- Authorization, ledger presence, catalog evidence, and chronology are documented separately in
+-- docs/production-migration-execution-2026-12-06.md.
 -- Lifecycle owner policies & anon grant hardening (schema-review Finding B).
 --
 -- Why: the 2026-11-30 lifecycle migration created 13 tables with RLS enabled

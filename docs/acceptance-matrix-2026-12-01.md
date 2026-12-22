@@ -1,9 +1,17 @@
 # Acceptance matrix — 2026-12-01 (supersedes docs/completion-matrix-2026-11-30.md)
 
+> **Historical snapshot:** production state in this matrix is as of 2026-12-01. The owner later
+> authorized D1 and D8; earlier execution records and catalog checks support application of
+> migrations `20261201000001`–`20261201000010` and C1. The production-stored SQL comments for
+> 000001–000009 retain proposal-stage wording; repository source headers are now neutral. Neither
+> set of comments determines application state, and exact chronology still needs Supabase audit
+> confirmation. Do not use any “not applied” label below as current status; see
+> `docs/production-migration-execution-2026-12-06.md`.
+
 _Honesty contract, unchanged: no green tick without evidence. Status split used throughout:_
 _**Verified** = exercised end-to-end with evidence · **Implemented (unverified)** = built & harness-checked but not independently verified · **Partial** · **Blocked (owner)** · **Not implemented**._
 
-**Review package (2026-12-01, this round):** `docs/migration-review-2026-12-01.md` — complete technical review of the four pending migrations (exact SQL, rollback, dependencies, security analysis, live-database evidence, owner decision sheet). Migrations remain **un-applied**. Read that document before approving anything.
+**Review package (2026-12-01 snapshot):** `docs/migration-review-2026-12-01.md` records the proposal-stage technical review and owner decision sheet. Its pending/un-applied labels describe that review cutoff only; they are not current application instructions. Use the current production execution report for the ledger, verification, and provenance qualifications.
 
 Evidence commands (repo):
 

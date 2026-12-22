@@ -102,7 +102,7 @@ export default async function DocumentsPanel({
       {error && (
         <div className="alert" role="alert">
           Documents are unavailable until migration{' '}
-          <code>20261201000003_document_management.sql</code> is applied (owner approval required).
+          <code>20261220125007_document_management.sql</code> is applied (owner approval required).
         </div>
       )}
 

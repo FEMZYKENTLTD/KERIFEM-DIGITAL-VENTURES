@@ -1,11 +1,10 @@
 /**
  * Mutation tests for the fixture-parity search_path check.
  *
- * `test:fixture-parity` was RED on the base commit. The cause was a false negative in the
- * check itself: it stripped `enquiry_metrics` from the PRODUCTION side while leaving it on the
- * fixture side, so a function both sides have correctly pinned to an empty search_path was
- * reported as "fixture-only" and failed the run. `prodOnlyExpected` means "production has it
- * and the repository migrations do not create it" -- never "do not compare it".
+ * The earlier parity guard incorrectly treated `enquiry_metrics` as production-only. The
+ * reconstructed five-file history now creates it in the repository, and the comparison includes
+ * it on both sides. These mutants target the final history migration so breaking that function's
+ * pinned search_path or name must make the parity run fail.
  *
  * Fixing a red test is only legitimate if the test still fails when it should. These two
  * mutants prove it does: they break the fixture's reconstruction in the two ways the check
@@ -48,7 +47,7 @@ process.on('exit', () => {
   }
 });
 
-const MIGRATION = 'supabase/migrations/20261121000000_enquiries_baseline.sql';
+const MIGRATION = 'supabase/migrations/20261123060651_enquiry_metrics_orders_months.sql';
 
 function run() {
   try {
@@ -77,14 +76,14 @@ assert.equal(baseline.code, 0, 'baseline must pass or the mutants prove nothing'
 for (const [id, find, replace, why] of [
   [
     'no-search-path',
-    "set search_path = ''",
-    '',
+    "SET search_path = ''",
+    'SET ',
     'fixture stops pinning search_path, so the function no longer matches production',
   ],
   [
     'renamed',
-    'function public.enquiry_metrics()',
-    'function public.enquiry_metrics_x()',
+    'FUNCTION public.enquiry_metrics()',
+    'FUNCTION public.enquiry_metrics_x()',
     'fixture reconstructs the function under the wrong name',
   ],
 ]) {

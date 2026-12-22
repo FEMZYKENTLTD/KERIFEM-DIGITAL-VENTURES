@@ -45,7 +45,7 @@ export const measured = [
   ['test:coverage-gate', 'coverage gate rejects forged summaries'],
   ['test:base-schema-single-source', 'exactly one definition of enquiries, anywhere'],
   ['test:privilege-regression', 'no migration can reintroduce the anon exposure or an unpinned definer'],
-  ['test:baseline-fidelity', 'the enquiries baseline matches captured production truth, by column NAME'],
+  ['test:baseline-fidelity', 'the five-file Enquiries history matches archived catalog evidence, by column NAME'],
   ['test:loose-sql-provenance', 'loose SQL stays provenance, never becomes authoritative'],
   ['test:threat-model-facts', 'latent-vs-active severity claims still hold in the schema'],
   ['test:purge-hardening', 'purge_site_analytics: exploit, fix, and legitimate behaviour preserved'],
@@ -55,10 +55,10 @@ export const measured = [
   ['test:restore-usability', 'a restore is USABLE: sequences, atomicity, trigger state, FK ordering'],
   ['test:mutation-b1-b4', 'every B1-B4 fix has a suite that FAILS when the fix is reverted'],
   ['test:fixture-parity-mutation', 'closing the red parity suite did not hollow out its check'],
-  ['test:production-fidelity', 'reproduces live production state; proves pending-migration ordering'],
+  ['test:production-fidelity', 'replays the archived production snapshot; proves pending-migration ordering'],
   ['test:default-privilege-owners', 'migration 10 halves the default-privilege hole; residual proven'],
   ['test:schema-inventory', 'objects outside the migration chain, ratcheted'],
-  ['test:ledger-integrity', 'ledger content equivalence: version mismatch is bookkeeping, one real divergence'],
+  ['test:ledger-integrity', 'archived ledger evidence plus exact current 28-file migration manifest'],
   ['test:backup', 'backup crypto, retention, manifest, storage, provenance'],
   ['test:e2e', 'full workflow (in-process)'],
   ['test:e2e-isolation', 'harness isolation: ports, timeouts, retry, cleanup'],
@@ -87,9 +87,9 @@ export const excluded = [
   ['test:site', 'needs a running production server and drives HTTP, not modules'],
   ['test:a11y', 'needs a browser engine'],
   ['test:partial-failure', 'long-running analysis, not a pass/fail suite'],
-  // Fails only on the dangerous class (a migration that fails and does not roll back),
-  // which is empty. Not-re-runnable is accepted for forward-only migrations.
-  ['test:rerun-audit', 'per-migration re-run audit; dangerous class must be empty'],
+  // Reports the source-faithful unwrapped Enquiries history as a known exception and fails
+  // if any additional non-atomic migration appears. Runner-level atomicity remains unverified.
+  ['test:rerun-audit', 'per-migration re-run audit; known Enquiries exception is explicit'],
   ['test:migration-preflight', 'covered indirectly by test:mutation-guards'],
   ['test:admin-authorization', 'exercised by test:e2e'],
   [

@@ -18,12 +18,12 @@ try {
     alter default privileges in schema public grant all on tables to service_role;
     alter default privileges in schema public grant all on sequences to service_role;`);
   for (const name of [
-    '20261123000000_growthos_foundation.sql',
-    '20261123010000_growthos_intelligence.sql',
-    '20261123020000_growthos_csv_import.sql',
-    '20261123030000_growthos_function_privileges.sql',
-    '20261123040000_growthos_restrict_service_role.sql',
-    '20261123050000_growthos_delete_prospect.sql',
+    '20261123185421_growthos_foundation.sql',
+    '20261123185452_growthos_intelligence.sql',
+    '20261123185503_growthos_csv_import.sql',
+    '20261123185719_growthos_function_privileges.sql',
+    '20261123190625_growthos_restrict_service_role.sql',
+    '20261123222646_growthos_delete_prospect.sql',
   ])
     await db.exec(await readFile(`supabase/migrations/${name}`, 'utf8'));
   await db.exec(await readFile('supabase/staged/manager_access.sql', 'utf8'));

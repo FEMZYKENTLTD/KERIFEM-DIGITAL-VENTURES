@@ -133,7 +133,7 @@ test('preflight passes unmodified (baseline)', () => {
 
 test('preflight FAILS when the revocation is removed from 000008', () => {
   const { code, out } = withMutatedFile(
-    'supabase/migrations/20261201000008_site_analytics_purge_hardening.sql',
+    'supabase/migrations/20261220130311_20261201000008_site_analytics_purge_hardening.sql',
     (s) => s.replace(/revoke[^;]+;/g, 'select 1;'),
     () => run('scripts/backup/migration-preflight.mjs'),
   );
@@ -150,7 +150,7 @@ test('preflight FAILS when 000009 over-revokes a table the app reads', () => {
   // server-only list. Every other grant keeps the total count above zero, so only
   // a per-relation assertion can catch it.
   const { code, out } = withMutatedFile(
-    'supabase/migrations/20261201000009_anon_privilege_hardening.sql',
+    'supabase/migrations/20261220130325_20261201000009_anon_privilege_hardening.sql',
     (s) =>
       s.replace(
         "'site_analytics_events','site_analytics_sessions','enquiries'",

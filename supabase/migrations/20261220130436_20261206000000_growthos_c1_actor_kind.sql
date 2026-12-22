@@ -1,10 +1,10 @@
--- D1: Design B (actor_kind) is a reviewed draft, not production authorization. The latest owner
--- instruction says D1-D8 remain unauthorized. Do not apply this migration to production.
--- This file has been exercised only in a disposable local Supabase-shaped PostgreSQL 17 cluster;
--- hosted-project checks and any production execution remain separate and unauthorized.
+-- Provenance note: D1 authorization, ledger presence, catalog evidence, and execution chronology
+-- are recorded separately; this SQL source does not establish them. See
+-- docs/production-migration-execution-2026-12-06.md and the canonical authorization register.
 --
--- Creates growth_maintenance as NOLOGIN. D2 must provision LOGIN/password only through the
--- approved secret-management path; no credential is embedded in this migration.
+-- Creates growth_maintenance as NOLOGIN. The owner decision recorded 2026-12-06 did not
+-- authorize D2 credential provisioning; this migration embeds no LOGIN/password or secret.
+-- See the canonical authorization register for that separately recorded decision.
 --
 -- Machine writes are always recorded as actor_kind='system', even if a maintenance connection
 -- sets request.jwt.claim.sub. The database role context, not a caller-supplied JWT claim, is the

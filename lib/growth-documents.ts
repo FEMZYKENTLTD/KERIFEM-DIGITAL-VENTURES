@@ -4,7 +4,7 @@
  * The bucket `growth-os-documents` is PRIVATE — bytes are only ever read via
  * short-lived signed URLs created here, after an owner-session check in the
  * calling action. Nothing in this module talks to the public internet and no
- * file is ever made public. If migration 20261201000003 has not been applied,
+ * file is ever made public. If migration 20261220125007_20261201000003_document_management has not been applied,
  * readers return null so panels render an "unavailable" state.
  */
 import 'server-only';

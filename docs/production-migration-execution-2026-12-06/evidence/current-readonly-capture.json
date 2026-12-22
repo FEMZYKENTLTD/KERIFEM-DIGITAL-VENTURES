@@ -1,0 +1,781 @@
+{
+  "title": "Read-only production evidence capture for Supabase support escalation",
+  "session_date_per_agent_context": "2026-12-06",
+  "capture_method": "Supabase management connector and read-only SELECT queries; no production writes",
+  "capture_timestamp_note": "Connector responses did not timestamp the API/list results. An adjacent SELECT now() returned 2026-12-20 13:54:46.161446+00 (TimeZone UTC); the sandbox clock returned 2026-12-20T13:56:08Z. This conflicts with the session date supplied as 2026-12-06. The database's migration versions and older repository artifacts also carry later dates. The actual incident/application chronology is unresolved; do not infer it from date-coded versions.",
+  "production_mutated": false,
+  "project": {
+    "ref": "enhvqlqsuulfjyvmqxxv",
+    "name": "Kerifem Enquiries",
+    "region": "eu-west-1",
+    "status": "ACTIVE_HEALTHY",
+    "postgres_version": "17.12.0.000",
+    "server_now": "2026-12-20 13:54:46.161446+00",
+    "server_timezone": "UTC"
+  },
+  "branch": {
+    "id": "f4737ec7-8e51-473c-8774-30bc814038ae",
+    "name": "main",
+    "is_default": true,
+    "git_branch": "main",
+    "status": "MIGRATIONS_FAILED",
+    "created_at": "2026-11-23T19:20:55.619482+00:00",
+    "updated_at": "2026-11-23T19:20:55.619482+00:00",
+    "persistent": false,
+    "with_data": false,
+    "preview_project_status": "ACTIVE_HEALTHY",
+    "logs_exposed_by_available_supabase_tools": false
+  },
+  "service_health": {
+    "project": "ACTIVE_HEALTHY",
+    "auth": "ACTIVE_HEALTHY",
+    "db": "ACTIVE_HEALTHY",
+    "db_postgres_user": "ACTIVE_HEALTHY",
+    "pooler": "ACTIVE_HEALTHY",
+    "realtime": {
+      "status": "ACTIVE_HEALTHY",
+      "healthy": true,
+      "db_connected": false,
+      "replication_connected": false,
+      "connected_cluster": 0,
+      "reported_region": "us-east-1"
+    },
+    "rest": "ACTIVE_HEALTHY",
+    "storage": "ACTIVE_HEALTHY",
+    "pg_bouncer": "ACTIVE_HEALTHY",
+    "note": "Realtime's auxiliary fields and reported region are recorded verbatim; their significance is unverified. Health status does not resolve MIGRATIONS_FAILED."
+  },
+  "ledger": {
+    "row_count": 28,
+    "list_source": "Supabase list_migrations response, independently cross-checked by SELECT from supabase_migrations.schema_migrations",
+    "row_fingerprints": [
+      {
+        "version": "20261121150119",
+        "name": "create_private_enquiries",
+        "statement_count": 1,
+        "stored_sql_chars": 532,
+        "stored_sql_md5": "830c004b8401793fea37eaa75ca37276",
+        "lineage": "production-only historical Enquiries entry; see repository baseline/provenance, not a migration replay source"
+      },
+      {
+        "version": "20261121174336",
+        "name": "enquiry_admin_and_metrics",
+        "statement_count": 1,
+        "stored_sql_chars": 1195,
+        "stored_sql_md5": "f6a94471f641fd304c8b1ccd44cf07a5",
+        "lineage": "production-only historical Enquiries entry; loose SQL files are provenance, not a migration replay source"
+      },
+      {
+        "version": "20261122135550",
+        "name": "enquiry_notification_diagnostics",
+        "statement_count": 1,
+        "stored_sql_chars": 441,
+        "stored_sql_md5": "6dbc4099cc11a4e43c616df008c75e18",
+        "lineage": "production-only historical Enquiries entry; loose SQL file is provenance, not a migration replay source"
+      },
+      {
+        "version": "20261123055948",
+        "name": "enquiry_workflow_and_recycle_bin",
+        "statement_count": 1,
+        "stored_sql_chars": 1833,
+        "stored_sql_md5": "b8dde0410de849fc3541a41def48f38c",
+        "lineage": "production-only historical Enquiries entry; loose SQL file is provenance, not a migration replay source"
+      },
+      {
+        "version": "20261123060651",
+        "name": "enquiry_metrics_orders_months",
+        "statement_count": 1,
+        "stored_sql_chars": 2582,
+        "stored_sql_md5": "127c04004325ec315ff6de03b617b1c0",
+        "lineage": "production-only historical Enquiries entry; loose SQL file is provenance, not a migration replay source"
+      },
+      {
+        "version": "20261123185421",
+        "name": "growthos_foundation",
+        "statement_count": 1,
+        "stored_sql_chars": 3979,
+        "stored_sql_md5": "83072929c73d2fac76cfc3f45e837f6e",
+        "lineage": "supabase/migrations/20261123000000_growthos_foundation.sql"
+      },
+      {
+        "version": "20261123185452",
+        "name": "growthos_intelligence",
+        "statement_count": 1,
+        "stored_sql_chars": 8499,
+        "stored_sql_md5": "8c59ef353cabce28e0303fbfcdb32a71",
+        "lineage": "supabase/migrations/20261123010000_growthos_intelligence.sql"
+      },
+      {
+        "version": "20261123185503",
+        "name": "growthos_csv_import",
+        "statement_count": 1,
+        "stored_sql_chars": 2153,
+        "stored_sql_md5": "5bff7ab8fbd28360e41adbf3099e243f",
+        "lineage": "supabase/migrations/20261123020000_growthos_csv_import.sql"
+      },
+      {
+        "version": "20261123185719",
+        "name": "growthos_function_privileges",
+        "statement_count": 1,
+        "stored_sql_chars": 987,
+        "stored_sql_md5": "2eaf1d601cb9eec4f26f8357bf44d240",
+        "lineage": "supabase/migrations/20261123030000_growthos_function_privileges.sql"
+      },
+      {
+        "version": "20261123190625",
+        "name": "growthos_restrict_service_role",
+        "statement_count": 1,
+        "stored_sql_chars": 846,
+        "stored_sql_md5": "091122cebbb2779c2b5d9837c5fb7795",
+        "lineage": "supabase/migrations/20261123040000_growthos_restrict_service_role.sql"
+      },
+      {
+        "version": "20261123222646",
+        "name": "growthos_delete_prospect",
+        "statement_count": 1,
+        "stored_sql_chars": 1423,
+        "stored_sql_md5": "dfb551024d7193df6b820ca1ff971b28",
+        "lineage": "supabase/migrations/20261123050000_growthos_delete_prospect.sql"
+      },
+      {
+        "version": "20261128164319",
+        "name": "growthos_gmail_connection",
+        "statement_count": 1,
+        "stored_sql_chars": 2904,
+        "stored_sql_md5": "f821eb200dc30293f613ec457365f9c4",
+        "lineage": "supabase/migrations/20261128164319_growthos_gmail_connection.sql"
+      },
+      {
+        "version": "20261128182200",
+        "name": "growthos_hunter_discovery_limiter",
+        "statement_count": 1,
+        "stored_sql_chars": 1817,
+        "stored_sql_md5": "eed28529593f22300e95dd0780d49402",
+        "lineage": "supabase/migrations/20261128182200_growthos_hunter_discovery_limiter.sql"
+      },
+      {
+        "version": "20261128184655",
+        "name": "growthos_hunter_contacts",
+        "statement_count": 1,
+        "stored_sql_chars": 3849,
+        "stored_sql_md5": "dff6fa57bc5301e0e41c9ff33f102b6c",
+        "lineage": "supabase/migrations/20261128184655_growthos_hunter_contacts.sql"
+      },
+      {
+        "version": "20261128194439",
+        "name": "growthos_campaigns",
+        "statement_count": 1,
+        "stored_sql_chars": 2293,
+        "stored_sql_md5": "73337802529acda9fb3dd337267c99f3",
+        "lineage": "supabase/migrations/20261128090000_growthos_campaigns.sql"
+      },
+      {
+        "version": "20261130173227",
+        "name": "site_analytics",
+        "statement_count": 1,
+        "stored_sql_chars": 3303,
+        "stored_sql_md5": "82ffe88553a2a1c205b8af37b1cd72ff",
+        "lineage": "supabase/migrations/20261130000000_site_analytics.sql"
+      },
+      {
+        "version": "20261130173246",
+        "name": "growthos_lifecycle",
+        "statement_count": 1,
+        "stored_sql_chars": 10236,
+        "stored_sql_md5": "892af122328062f7962578291817ab44",
+        "lineage": "supabase/migrations/20261130000001_growthos_lifecycle.sql"
+      },
+      {
+        "version": "20261220124909",
+        "name": "20261201000001_attribution_view_service_role",
+        "statement_count": 1,
+        "stored_sql_chars": 2217,
+        "stored_sql_md5": "62f594f1224f46b6e9bf171ab2058d25",
+        "lineage": "supabase/migrations/20261201000001_attribution_view_service_role.sql"
+      },
+      {
+        "version": "20261220124951",
+        "name": "task_assignment_notifications",
+        "statement_count": 1,
+        "stored_sql_chars": 6324,
+        "stored_sql_md5": "85d3e3b97859124fa0eb87b112e79545",
+        "lineage": "supabase/migrations/20261201000002_task_assignment_notifications.sql"
+      },
+      {
+        "version": "20261220125007",
+        "name": "document_management",
+        "statement_count": 1,
+        "stored_sql_chars": 5419,
+        "stored_sql_md5": "b0b23a61ab615fdd345aaafb9ef7d77c",
+        "lineage": "supabase/migrations/20261201000003_document_management.sql"
+      },
+      {
+        "version": "20261220125021",
+        "name": "growthos_lifecycle_owner_policies",
+        "statement_count": 1,
+        "stored_sql_chars": 3682,
+        "stored_sql_md5": "5e45011900bdda79b9d6fdc2bda5a882",
+        "lineage": "supabase/migrations/20261201000004_growthos_lifecycle_owner_policies.sql"
+      },
+      {
+        "version": "20261220130215",
+        "name": "20261201000005_backup_runs",
+        "statement_count": 1,
+        "stored_sql_chars": 2552,
+        "stored_sql_md5": "c3525c66686b73e5db7b4f8a8d81afe4",
+        "lineage": "supabase/migrations/20261201000005_backup_runs.sql"
+      },
+      {
+        "version": "20261220130230",
+        "name": "20261201000006_document_event_identity",
+        "statement_count": 1,
+        "stored_sql_chars": 6775,
+        "stored_sql_md5": "33820dc571437d3f346397b3da45f652",
+        "lineage": "supabase/migrations/20261201000006_document_event_identity.sql"
+      },
+      {
+        "version": "20261220130253",
+        "name": "20261201000007_audit_event_integrity",
+        "statement_count": 1,
+        "stored_sql_chars": 17439,
+        "stored_sql_md5": "d8af2c613121d283431d6d22c03e2668",
+        "lineage": "supabase/migrations/20261201000007_audit_event_integrity.sql"
+      },
+      {
+        "version": "20261220130311",
+        "name": "20261201000008_site_analytics_purge_hardening",
+        "statement_count": 1,
+        "stored_sql_chars": 2563,
+        "stored_sql_md5": "8656f18e77546c163d7bbc1eb85517fc",
+        "lineage": "supabase/migrations/20261201000008_site_analytics_purge_hardening.sql"
+      },
+      {
+        "version": "20261220130325",
+        "name": "20261201000009_anon_privilege_hardening",
+        "statement_count": 1,
+        "stored_sql_chars": 5901,
+        "stored_sql_md5": "b5e3039169e7a8d52792f76f913e4cd7",
+        "lineage": "supabase/migrations/20261201000009_anon_privilege_hardening.sql"
+      },
+      {
+        "version": "20261220130352",
+        "name": "20261201000010_default_privilege_hardening",
+        "statement_count": 1,
+        "stored_sql_chars": 7922,
+        "stored_sql_md5": "8bc83f6bf37b57eb559a90742f659d69",
+        "lineage": "supabase/migrations/20261201000010_default_privilege_hardening.sql"
+      },
+      {
+        "version": "20261220130436",
+        "name": "20261206000000_growthos_c1_actor_kind",
+        "statement_count": 1,
+        "stored_sql_chars": 21155,
+        "stored_sql_md5": "a4665eba16074365461d4f14b4c53d81",
+        "lineage": "supabase/migrations/20261206000000_growthos_c1_actor_kind.sql"
+      }
+    ],
+    "normalized_sql_comparison": {
+      "method": "Read-only SELECT over stored statements; strip line comments, collapse whitespace, remove begin/commit wrapper and final semicolon; compare normalized length and MD5 to local scripts/db/sql-normalise.mjs output. Raw stored SQL fingerprints above are separately preserved.",
+      "pre_existing_migrations": [
+        {
+          "version": "20261123185421",
+          "repo_file": "20261123000000_growthos_foundation.sql",
+          "stored_chars": 3876,
+          "stored_md5": "b58e207356ff8270f872dc00fde54f18",
+          "repo_chars": 3876,
+          "repo_md5": "b58e207356ff8270f872dc00fde54f18",
+          "result": "IDENTICAL"
+        },
+        {
+          "version": "20261123185452",
+          "repo_file": "20261123010000_growthos_intelligence.sql",
+          "stored_chars": 8348,
+          "stored_md5": "563bc27f239620c23cfc57ec5fdf45b2",
+          "repo_chars": 8348,
+          "repo_md5": "563bc27f239620c23cfc57ec5fdf45b2",
+          "result": "IDENTICAL"
+        },
+        {
+          "version": "20261123185503",
+          "repo_file": "20261123020000_growthos_csv_import.sql",
+          "stored_chars": 2058,
+          "stored_md5": "b7d2ac350406c9086eeece00f13070fc",
+          "repo_chars": 2058,
+          "repo_md5": "b7d2ac350406c9086eeece00f13070fc",
+          "result": "IDENTICAL"
+        },
+        {
+          "version": "20261123185719",
+          "repo_file": "20261123030000_growthos_function_privileges.sql",
+          "stored_chars": 986,
+          "stored_md5": "3f61123059d0f9b98e0226c82f7b8b63",
+          "repo_chars": 986,
+          "repo_md5": "3f61123059d0f9b98e0226c82f7b8b63",
+          "result": "IDENTICAL"
+        },
+        {
+          "version": "20261123190625",
+          "repo_file": "20261123040000_growthos_restrict_service_role.sql",
+          "stored_chars": 769,
+          "stored_md5": "cb7d8386fa13b9bf46492a28d7a1b82d",
+          "repo_chars": 769,
+          "repo_md5": "cb7d8386fa13b9bf46492a28d7a1b82d",
+          "result": "IDENTICAL"
+        },
+        {
+          "version": "20261123222646",
+          "repo_file": "20261123050000_growthos_delete_prospect.sql",
+          "stored_chars": 1404,
+          "stored_md5": "2e09b73b0070cba52ca7fc4aab15c61d",
+          "repo_chars": 1404,
+          "repo_md5": "2e09b73b0070cba52ca7fc4aab15c61d",
+          "result": "IDENTICAL"
+        },
+        {
+          "version": "20261128164319",
+          "repo_file": "20261128164319_growthos_gmail_connection.sql",
+          "stored_chars": 2791,
+          "stored_md5": "1a61c4b109d8db889fdf981f53336191",
+          "repo_chars": 2904,
+          "repo_md5": "6c5652692bd8f83f68b0190a437d2ce5",
+          "result": "TEXT_DIFFERS; existing isolated catalog-equivalence test is recorded in the 2026-12-12 snapshot, not re-run against production"
+        },
+        {
+          "version": "20261128182200",
+          "repo_file": "20261128182200_growthos_hunter_discovery_limiter.sql",
+          "stored_chars": 1710,
+          "stored_md5": "2ba29604e20109e5e2da22f6e1643e2b",
+          "repo_chars": 1710,
+          "repo_md5": "2ba29604e20109e5e2da22f6e1643e2b",
+          "result": "IDENTICAL"
+        },
+        {
+          "version": "20261128184655",
+          "repo_file": "20261128184655_growthos_hunter_contacts.sql",
+          "stored_chars": 3719,
+          "stored_md5": "cfda4ebec4b460007a424569d8201ae8",
+          "repo_chars": 3719,
+          "repo_md5": "cfda4ebec4b460007a424569d8201ae8",
+          "result": "IDENTICAL"
+        },
+        {
+          "version": "20261128194439",
+          "repo_file": "20261128090000_growthos_campaigns.sql",
+          "stored_chars": 2243,
+          "stored_md5": "701f47df2957e634d182909b4fe55979",
+          "repo_chars": 2243,
+          "repo_md5": "701f47df2957e634d182909b4fe55979",
+          "result": "IDENTICAL"
+        },
+        {
+          "version": "20261130173227",
+          "repo_file": "20261130000000_site_analytics.sql",
+          "stored_chars": 3180,
+          "stored_md5": "42a4f68ff856baab5acf6db4f8e0665f",
+          "repo_chars": 3180,
+          "repo_md5": "42a4f68ff856baab5acf6db4f8e0665f",
+          "result": "IDENTICAL"
+        },
+        {
+          "version": "20261130173246",
+          "repo_file": "20261130000001_growthos_lifecycle.sql",
+          "stored_chars": 9911,
+          "stored_md5": "cd6aa247f326f7547fa6d2b1845bf1bf",
+          "repo_chars": 9911,
+          "repo_md5": "cd6aa247f326f7547fa6d2b1845bf1bf",
+          "result": "IDENTICAL"
+        }
+      ],
+      "newer_migrations": [
+        {
+          "version": "20261220124909",
+          "repo_file": "20261201000001_attribution_view_service_role.sql",
+          "stored_chars": 292,
+          "stored_md5": "75aa891aedbddc2fd5255d4323b5bc1c",
+          "repo_chars": 292,
+          "repo_md5": "75aa891aedbddc2fd5255d4323b5bc1c",
+          "result": "IDENTICAL"
+        },
+        {
+          "version": "20261220124951",
+          "repo_file": "20261201000002_task_assignment_notifications.sql",
+          "stored_chars": 3862,
+          "stored_md5": "86ccfa71c4aaab2d4b646128fe2a9109",
+          "repo_chars": 3862,
+          "repo_md5": "86ccfa71c4aaab2d4b646128fe2a9109",
+          "result": "IDENTICAL"
+        },
+        {
+          "version": "20261220125007",
+          "repo_file": "20261201000003_document_management.sql",
+          "stored_chars": 3229,
+          "stored_md5": "818f5a55545501f12c484fc7dde84e0d",
+          "repo_chars": 3229,
+          "repo_md5": "818f5a55545501f12c484fc7dde84e0d",
+          "result": "IDENTICAL"
+        },
+        {
+          "version": "20261220125021",
+          "repo_file": "20261201000004_growthos_lifecycle_owner_policies.sql",
+          "stored_chars": 856,
+          "stored_md5": "bf94592e8765cc5716d46f9058a04252",
+          "repo_chars": 856,
+          "repo_md5": "bf94592e8765cc5716d46f9058a04252",
+          "result": "IDENTICAL"
+        },
+        {
+          "version": "20261220130215",
+          "repo_file": "20261201000005_backup_runs.sql",
+          "stored_chars": 1395,
+          "stored_md5": "62091d0cd077548d7bfff7e1e98af692",
+          "repo_chars": 1395,
+          "repo_md5": "62091d0cd077548d7bfff7e1e98af692",
+          "result": "IDENTICAL"
+        },
+        {
+          "version": "20261220130230",
+          "repo_file": "20261201000006_document_event_identity.sql",
+          "stored_chars": 5646,
+          "stored_md5": "e40639060e585baad2e3c886ede43946",
+          "repo_chars": 5676,
+          "repo_md5": "cbdbe987a5f07568b37bff20f5473088",
+          "result": "DIFFERS: repository contains `and t.tgenabled in ('O', 'A')` in the second EXISTS check for `growth_documents_activity_audit`; stored SQL and current live function definition omit that predicate"
+        },
+        {
+          "version": "20261220130253",
+          "repo_file": "20261201000007_audit_event_integrity.sql",
+          "stored_chars": 10476,
+          "stored_md5": "4db261405430fb2284a76613c91ec0e0",
+          "repo_chars": 10476,
+          "repo_md5": "4db261405430fb2284a76613c91ec0e0",
+          "result": "IDENTICAL"
+        },
+        {
+          "version": "20261220130311",
+          "repo_file": "20261201000008_site_analytics_purge_hardening.sql",
+          "stored_chars": 811,
+          "stored_md5": "5662989d357b79565155933d2154c117",
+          "repo_chars": 811,
+          "repo_md5": "5662989d357b79565155933d2154c117",
+          "result": "IDENTICAL"
+        },
+        {
+          "version": "20261220130325",
+          "repo_file": "20261201000009_anon_privilege_hardening.sql",
+          "stored_chars": 2551,
+          "stored_md5": "6aa55025fa8dd395012b5aba1137f3dd",
+          "repo_chars": 2551,
+          "repo_md5": "6aa55025fa8dd395012b5aba1137f3dd",
+          "result": "IDENTICAL"
+        },
+        {
+          "version": "20261220130352",
+          "repo_file": "20261201000010_default_privilege_hardening.sql",
+          "stored_chars": 1447,
+          "stored_md5": "e856fdfcf87760732534229e805359b9",
+          "repo_chars": 1447,
+          "repo_md5": "e856fdfcf87760732534229e805359b9",
+          "result": "IDENTICAL"
+        },
+        {
+          "version": "20261220130436",
+          "repo_file": "20261206000000_growthos_c1_actor_kind.sql",
+          "stored_chars": 16260,
+          "stored_md5": "88cd7886ec585cda76a13bc6769f0a38",
+          "repo_chars": 16260,
+          "repo_md5": "88cd7886ec585cda76a13bc6769f0a38",
+          "result": "IDENTICAL"
+        }
+      ],
+      "interpretation": "Across the 23 repository-mapped rows, 21 are normalized text-identical, the 20261128164319 Gmail entry has a known text/grouping difference (the archived isolated catalog-equivalence check was not repeated against production), and 20261220130230 differs by one 30-character trigger-enabled predicate. Neither discrepancy is established as the cause of MIGRATIONS_FAILED.",
+      "limitation": "The SQL-side normalizer used an unquoted line-comment regexp plus whitespace/transaction-wrapper normalization, compared against local scripts/db/sql-normalise.mjs hashes. This is a text fingerprint, not a full PostgreSQL AST or execution-equivalence proof. The 20261220130230 difference was additionally confirmed in the live pg_get_functiondef output."
+    }
+  },
+  "stored_statement_provenance": {
+    "method": "Read-only SELECT over supabase_migrations.schema_migrations.statements; split statement text into lines and return SQL line comments matching proposed/not applied/owner review.",
+    "provider_request_id": "919688d7-f748-4fd7-b346-fde98a414dbb",
+    "database_query_timestamp": "not returned in this query; retain the overall chronology caveat",
+    "result_row_count": 10,
+    "status_marker_rows": [
+      {
+        "ledger_version": "20261220124909",
+        "ledger_name": "20261201000001_attribution_view_service_role",
+        "repository_file": "supabase/migrations/20261201000001_attribution_view_service_role.sql",
+        "line_number": 1,
+        "stored_comment": "-- PROPOSED — NOT APPLIED. Owner approval required (PR #35 review)."
+      },
+      {
+        "ledger_version": "20261220124951",
+        "ledger_name": "task_assignment_notifications",
+        "repository_file": "supabase/migrations/20261201000002_task_assignment_notifications.sql",
+        "line_number": 1,
+        "stored_comment": "-- PROPOSED — NOT APPLIED. Owner approval required (PR #35 review)."
+      },
+      {
+        "ledger_version": "20261220125007",
+        "ledger_name": "document_management",
+        "repository_file": "supabase/migrations/20261201000003_document_management.sql",
+        "line_number": 1,
+        "stored_comment": "-- PROPOSED — NOT APPLIED. Owner approval required (PR #35 review)."
+      },
+      {
+        "ledger_version": "20261220125021",
+        "ledger_name": "growthos_lifecycle_owner_policies",
+        "repository_file": "supabase/migrations/20261201000004_growthos_lifecycle_owner_policies.sql",
+        "line_number": 1,
+        "stored_comment": "-- PROPOSED — NOT APPLIED. Owner approval required (PR #35 review)."
+      },
+      {
+        "ledger_version": "20261220130215",
+        "ledger_name": "20261201000005_backup_runs",
+        "repository_file": "supabase/migrations/20261201000005_backup_runs.sql",
+        "line_number": 2,
+        "stored_comment": "-- 2026-12-01 (PROPOSED — NOT APPLIED. Apply only after owner approval.)"
+      },
+      {
+        "ledger_version": "20261220130230",
+        "ledger_name": "20261201000006_document_event_identity",
+        "repository_file": "supabase/migrations/20261201000006_document_event_identity.sql",
+        "line_number": 1,
+        "stored_comment": "-- Proposed for owner review only. Requires 000003; do not apply to production"
+      },
+      {
+        "ledger_version": "20261220130253",
+        "ledger_name": "20261201000007_audit_event_integrity",
+        "repository_file": "supabase/migrations/20261201000007_audit_event_integrity.sql",
+        "line_number": 1,
+        "stored_comment": "-- PROPOSED — NOT APPLIED. Owner approval required. Requires 20261201000002/03/04."
+      },
+      {
+        "ledger_version": "20261220130311",
+        "ledger_name": "20261201000008_site_analytics_purge_hardening",
+        "repository_file": "supabase/migrations/20261201000008_site_analytics_purge_hardening.sql",
+        "line_number": 1,
+        "stored_comment": "-- PROPOSED — NOT APPLIED. Owner approval required before production execution."
+      },
+      {
+        "ledger_version": "20261220130325",
+        "ledger_name": "20261201000009_anon_privilege_hardening",
+        "repository_file": "supabase/migrations/20261201000009_anon_privilege_hardening.sql",
+        "line_number": 1,
+        "stored_comment": "-- PROPOSED — NOT APPLIED. Owner approval required before production execution."
+      }
+    ],
+    "non_status_comment_findings": {
+      "ledger_version_20261220130352_000010": "Only matching comment found is in the rollback section: 'not applied; copy into a new migration if a revert is ever required'. It describes rollback SQL, not migration status.",
+      "ledger_version_20261220130436_c1": "No matching proposed/not-applied/owner-review comment returned by this query."
+    },
+    "evidence_hierarchy": "Prior authorized Supabase create_migration invocations were recorded as successful, and the prior execution report records post-run live catalog checks. Current ledger rows corroborate ledger presence. SQL comment text is not execution metadata; normalized SQL comparison strips line comments. Exact provider execution event IDs/timestamps remain unverified because schema_migrations has no applied_at column and connector list responses are not timestamped.",
+    "interpretation": "At the time of this read-only capture, the repository working-copy headers said APPLIED. During closeout, those source-status claims were replaced with neutral provenance notes. The nine stored SQL markers alone prove neither application nor non-application. Earlier execution records and live verification support the applied-state record; Supabase run/audit history must explain why the comments remain and confirm exact chronology. No stored comment or ledger row was changed."
+  },
+  "default_acl_inventory": [
+    {
+      "creator": "postgres",
+      "schema": "public",
+      "object_class": "sequences",
+      "acl": "{postgres=rwU/postgres,authenticated=rwU/postgres,service_role=rwU/postgres}"
+    },
+    {
+      "creator": "postgres",
+      "schema": "public",
+      "object_class": "functions",
+      "acl": "{postgres=X/postgres,service_role=X/postgres}"
+    },
+    {
+      "creator": "postgres",
+      "schema": "public",
+      "object_class": "tables",
+      "acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}"
+    },
+    {
+      "creator": "postgres",
+      "schema": "storage",
+      "object_class": "sequences",
+      "acl": "{postgres=rwU/postgres,anon=rwU/postgres,authenticated=rwU/postgres,service_role=rwU/postgres}"
+    },
+    {
+      "creator": "postgres",
+      "schema": "storage",
+      "object_class": "functions",
+      "acl": "{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+    },
+    {
+      "creator": "postgres",
+      "schema": "storage",
+      "object_class": "tables",
+      "acl": "{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}"
+    },
+    {
+      "creator": "supabase_admin",
+      "schema": "extensions",
+      "object_class": "sequences",
+      "acl": "{postgres=r*w*U*/supabase_admin}"
+    },
+    {
+      "creator": "supabase_admin",
+      "schema": "extensions",
+      "object_class": "functions",
+      "acl": "{postgres=X*/supabase_admin}"
+    },
+    {
+      "creator": "supabase_admin",
+      "schema": "extensions",
+      "object_class": "tables",
+      "acl": "{postgres=a*r*w*d*D*x*t*m*/supabase_admin}"
+    },
+    {
+      "creator": "supabase_admin",
+      "schema": "graphql",
+      "object_class": "sequences",
+      "acl": "{postgres=rwU/supabase_admin,anon=rwU/supabase_admin,authenticated=rwU/supabase_admin,service_role=rwU/supabase_admin}"
+    },
+    {
+      "creator": "supabase_admin",
+      "schema": "graphql",
+      "object_class": "functions",
+      "acl": "{postgres=X/supabase_admin,anon=X/supabase_admin,authenticated=X/supabase_admin,service_role=X/supabase_admin}"
+    },
+    {
+      "creator": "supabase_admin",
+      "schema": "graphql",
+      "object_class": "tables",
+      "acl": "{postgres=arwdDxtm/supabase_admin,anon=arwdDxtm/supabase_admin,authenticated=arwdDxtm/supabase_admin,service_role=arwdDxtm/supabase_admin}"
+    },
+    {
+      "creator": "supabase_admin",
+      "schema": "graphql_public",
+      "object_class": "sequences",
+      "acl": "{postgres=rwU/supabase_admin,anon=rwU/supabase_admin,authenticated=rwU/supabase_admin,service_role=rwU/supabase_admin}"
+    },
+    {
+      "creator": "supabase_admin",
+      "schema": "graphql_public",
+      "object_class": "functions",
+      "acl": "{postgres=X/supabase_admin,anon=X/supabase_admin,authenticated=X/supabase_admin,service_role=X/supabase_admin}"
+    },
+    {
+      "creator": "supabase_admin",
+      "schema": "graphql_public",
+      "object_class": "tables",
+      "acl": "{postgres=arwdDxtm/supabase_admin,anon=arwdDxtm/supabase_admin,authenticated=arwdDxtm/supabase_admin,service_role=arwdDxtm/supabase_admin}"
+    },
+    {
+      "creator": "supabase_admin",
+      "schema": "public",
+      "object_class": "sequences",
+      "acl": "{postgres=rwU/supabase_admin,anon=rwU/supabase_admin,authenticated=rwU/supabase_admin,service_role=rwU/supabase_admin}"
+    },
+    {
+      "creator": "supabase_admin",
+      "schema": "public",
+      "object_class": "functions",
+      "acl": "{postgres=X/supabase_admin,anon=X/supabase_admin,authenticated=X/supabase_admin,service_role=X/supabase_admin}"
+    },
+    {
+      "creator": "supabase_admin",
+      "schema": "public",
+      "object_class": "tables",
+      "acl": "{postgres=arwdDxtm/supabase_admin,anon=arwdDxtm/supabase_admin,authenticated=arwdDxtm/supabase_admin,service_role=arwdDxtm/supabase_admin}"
+    },
+    {
+      "creator": "supabase_admin",
+      "schema": "realtime",
+      "object_class": "sequences",
+      "acl": "{postgres=rwU/supabase_admin,dashboard_user=rwU/supabase_admin}"
+    },
+    {
+      "creator": "supabase_admin",
+      "schema": "realtime",
+      "object_class": "functions",
+      "acl": "{postgres=X/supabase_admin,dashboard_user=X/supabase_admin}"
+    },
+    {
+      "creator": "supabase_admin",
+      "schema": "realtime",
+      "object_class": "tables",
+      "acl": "{postgres=a*r*wdDxtm/supabase_admin,dashboard_user=arwdDxtm/supabase_admin}"
+    },
+    {
+      "creator": "supabase_auth_admin",
+      "schema": "auth",
+      "object_class": "sequences",
+      "acl": "{postgres=rwU/supabase_auth_admin,dashboard_user=rwU/supabase_auth_admin}"
+    },
+    {
+      "creator": "supabase_auth_admin",
+      "schema": "auth",
+      "object_class": "functions",
+      "acl": "{postgres=X/supabase_auth_admin,dashboard_user=X/supabase_auth_admin}"
+    },
+    {
+      "creator": "supabase_auth_admin",
+      "schema": "auth",
+      "object_class": "tables",
+      "acl": "{postgres=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}"
+    }
+  ],
+  "current_public_acl_checks": {
+    "default_acl_row_count": 24,
+    "default_acl_classes_present": ["tables", "sequences", "functions"],
+    "explicit_default_rows_for_types_or_schemas": 0,
+    "connected_role": "postgres",
+    "connected_role_is_superuser": false,
+    "connected_role_can_create_roles": true,
+    "connected_role_bypasses_rls": true,
+    "can_set_supabase_admin": false,
+    "supabase_admin_is_superuser": true,
+    "supabase_admin_member_count": 0,
+    "public_relations_owned_by_supabase_admin": 0,
+    "public_sequences_owned_by_supabase_admin": 0,
+    "public_functions_owned_by_supabase_admin": 0,
+    "public_table_or_view_objects_checked_for_anon": 35,
+    "public_table_or_view_effective_anon_table_privileges": "all false for SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER",
+    "public_table_or_view_effective_anon_column_privileges": {
+      "SELECT": 0,
+      "INSERT": 0,
+      "UPDATE": 0,
+      "REFERENCES": 0
+    },
+    "public_functions": 22,
+    "public_functions_with_anon_execute": 0,
+    "existing_public_sequences_with_direct_anon_acl": [
+      {
+        "sequence": "growth_backup_runs_id_seq",
+        "acl_privileges": ["SELECT", "UPDATE", "USAGE"],
+        "effective_anon_select": true,
+        "effective_anon_update": true,
+        "effective_anon_usage": true
+      },
+      {
+        "sequence": "growth_document_events_id_seq",
+        "acl_privileges": ["SELECT", "UPDATE", "USAGE"],
+        "effective_anon_select": true,
+        "effective_anon_update": true,
+        "effective_anon_usage": true
+      }
+    ],
+    "interpretation": "The previous statement that there are zero current anon ACL rows on all public relations was too broad: two existing public sequences have direct anon SELECT/UPDATE/USAGE. This is separate from the 24 default-ACL rows; the current postgres/public defaults do not grant anon those privileges. No current anon table/view privileges or public-function EXECUTE privileges were found. No grant was changed."
+  },
+  "document_event_gate": {
+    "repo_file": "supabase/migrations/20261201000006_document_event_identity.sql",
+    "ledger_version": "20261220130230",
+    "repo_normalized_chars_md5": "5676/cbdbe987a5f07568b37bff20f5473088",
+    "stored_sql_normalized_chars_md5": "5646/e40639060e585baad2e3c886ede43946",
+    "difference": "The repository's second EXISTS check for growth_documents_activity_audit includes `and t.tgenabled in ('O', 'A')`; the stored SQL and current live function definition omit that predicate.",
+    "current_live_trigger_state": [
+      { "trigger": "growth_document_audit_change", "enabled_state": "O" },
+      { "trigger": "growth_documents_activity_audit", "enabled_state": "O" }
+    ],
+    "interpretation": "Both triggers are currently enabled. The missing predicate is a verified source/ledger/live-function discrepancy, not an established cause of MIGRATIONS_FAILED. It weakens the gate if the activity trigger is later disabled; no production change was made."
+  },
+  "support_submission": {
+    "registered_organization_owner_email": "femzykentltd@gmail.com",
+    "existing_gmail_draft_id": "r-100420450054183252",
+    "draft_state": "DRAFT",
+    "draft_from": "kerifemdigitalventures@gmail.com",
+    "draft_to": "support@supabase.com",
+    "draft_action_this_turn": "metadata read only; not edited, deleted, or sent",
+    "ticket_opened": false,
+    "support_request_file": "docs/supabase-support-escalation-2026-12-06.md"
+  }
+}

@@ -25,6 +25,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { shapedScaffold } from '../backup/lib/shaped-db.mjs';
+import { ENQUIRIES_HISTORY_MIGRATIONS } from './base-schema.mjs';
 
 const DIR = 'supabase/migrations';
 
@@ -34,7 +35,7 @@ const files = readdirSync(DIR)
 const results = [];
 
 for (const file of files) {
-  const db = await shapedScaffold();
+  const db = await shapedScaffold({ includeBaseSchema: false });
   // apply every migration before it, then itself, then itself again
   try {
     for (const f of files.slice(0, files.indexOf(file) + 1)) {
@@ -64,15 +65,24 @@ for (const file of files) {
 const bad = results.filter((r) => !r.rerunnable);
 const nonAtomic = bad.filter((r) => !r.inExplicitTransaction);
 const atomicButNotRepeatable = bad.filter((r) => r.inExplicitTransaction);
+const historicalEnquiriesFiles = new Set(
+  ENQUIRIES_HISTORY_MIGRATIONS.map((file) => path.basename(file)),
+);
+const knownHistoricalUnwrapped = nonAtomic.filter((r) => historicalEnquiriesFiles.has(r.file));
+const unexpectedNonAtomic = nonAtomic.filter((r) => !historicalEnquiriesFiles.has(r.file));
 console.log(
   JSON.stringify(
     {
       total: files.length,
       rerunnable: results.length - bad.length,
-      // The dangerous class: a retry cannot recover, because objects already
-      // exist and the failure is not rolled back.
       nonAtomic,
-      // Benign class: retry fails, but the transaction rolled back cleanly.
+      knownHistoricalUnwrapped,
+      unexpectedNonAtomic,
+      // These migrations are preserved verbatim from archived production statements and
+      // intentionally have no added BEGIN/COMMIT wrapper. Their runner-level transaction
+      // behavior is not established by this PGlite retry probe.
+      note: 'The initial Enquiries history migration is not re-runnable and may leave partial state under statement-by-statement failure; verify Supabase migration-runner semantics before any replay. This audit never contacts Supabase.',
+      // Retry failures inside explicit transactions roll back cleanly in this PGlite model.
       atomicButNotRepeatable,
       failures: bad,
     },
@@ -81,8 +91,7 @@ console.log(
   ),
 );
 
-// Diagnostic, not a gate: "not re-runnable" is accepted by design for forward-only
-// migrations. What must never be true is the dangerous class -- a migration that fails
-// AND leaves a half-built schema, so a retry cannot recover. That is a real defect, so it
-// exits nonzero and can be wired into CI without changing the meaning of the rest.
-process.exit(nonAtomic.length === 0 ? 0 : 1);
+// Not re-runnable is accepted for forward-only migrations. The one known unwrapped
+// historical file remains visible above; fail CI if any additional non-transactional
+// migration appears. Its explicit risk is separately exercised by migration-atomicity.
+process.exit(unexpectedNonAtomic.length === 0 ? 0 : 1);

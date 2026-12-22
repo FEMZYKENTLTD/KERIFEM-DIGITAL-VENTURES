@@ -149,7 +149,9 @@ psql(
 // The repository's own migrations, in order.
 // This is the pre-remediation reproduction; intentionally stop before the D1 fix migration.
 const files = readdirSync(path.join(ROOT, 'supabase/migrations'))
-  .filter((f) => f.endsWith('.sql') && f !== '20261206000000_growthos_c1_actor_kind.sql')
+  .filter(
+    (f) => f.endsWith('.sql') && f !== '20261220130436_20261206000000_growthos_c1_actor_kind.sql',
+  )
   .sort();
 const skipped = [];
 for (const f of files) {

@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
-const MIGRATION = '20261206000000_growthos_c1_actor_kind.sql';
+const MIGRATION = '20261220130436_20261206000000_growthos_c1_actor_kind.sql';
 const PGBIN = process.env.PGBIN;
 const NEED = ['initdb', 'postgres', 'psql', 'pg_ctl', 'createdb'];
 const exists = (file) => {
@@ -204,7 +204,7 @@ for (const file of files) {
 
 check(
   'full repository schema applies before D1 on real PostgreSQL',
-  files.length === 23,
+  files.length === 27,
   `${files.length} pre-D1 migrations`,
 );
 check(

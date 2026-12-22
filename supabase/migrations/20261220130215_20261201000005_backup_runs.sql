@@ -1,5 +1,7 @@
 -- KERIFEM Backup & Recovery System — backup run ledger
--- 2026-12-01 (PROPOSED — NOT APPLIED. Apply only after owner approval.)
+-- Provenance note: this repository file is SQL source, not execution-status metadata.
+-- Authorization, ledger presence, catalog evidence, and chronology are documented separately in
+-- docs/production-migration-execution-2026-12-06.md.
 --
 -- Records every backup attempt with clear created vs verified status.
 -- Used by the admin backup dashboard to show: last successful backup,

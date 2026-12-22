@@ -1,4 +1,6 @@
--- PROPOSED — NOT APPLIED. Owner approval required (PR #35 review).
+-- Provenance note: this repository file is SQL source, not execution-status metadata.
+-- Authorization, ledger presence, catalog evidence, and chronology are documented separately in
+-- docs/production-migration-execution-2026-12-06.md.
 -- Purpose: restrict the growth_campaign_attribution view to the service role.
 --
 -- Verified read-only on 2026-11-30/2026-12-01 (Supabase connector, project

@@ -1,4 +1,7 @@
--- PROPOSED — NOT APPLIED. Owner approval required. Requires 20261201000002/03/04.
+-- Provenance note: this repository file is SQL source, not execution-status metadata.
+-- Authorization, ledger presence, catalog evidence, and chronology are documented separately in
+-- docs/production-migration-execution-2026-12-06.md.
+-- Requires migrations 20261201000002/03/04.
 -- Audit event integrity for GrowthOS task, CRM, prospect-document and
 -- lifecycle/project records.
 --

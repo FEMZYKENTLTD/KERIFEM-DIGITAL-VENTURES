@@ -19,6 +19,18 @@ const resultsFile =
     : `docs/qa-2026-12-06/public-results-${engine}.json`);
 if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base))
   throw new Error('Only an isolated localhost server is allowed');
+
+function contrastAgainstWhite(rgb) {
+  const match = /^rgba?\(\s*([\d.]+),\s*([\d.]+),\s*([\d.]+)/.exec(rgb);
+  if (!match) return 0;
+  const channels = match.slice(1, 4).map((value) => {
+    const channel = Number(value) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+  return 1.05 / (luminance + 0.05);
+}
+
 (async () => {
   const { launch } = createLauncher(process.env.BROWSER_MODULES, engine);
   let browserVersion = '';
@@ -104,6 +116,117 @@ if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base))
       } catch (err) {
         record(`${name} ${route}`, false, String(err.message).slice(0, 300));
       }
+    }
+    if (name === 'desktop') {
+      await page.goto(base + '/services', { waitUntil: 'domcontentloaded' });
+      await page.waitForTimeout(200);
+      const paletteToggle = page.locator('.kv-palette').first();
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        if ((await page.evaluate(() => document.documentElement.dataset.palette)) === 'stage')
+          break;
+        await paletteToggle.click();
+      }
+      const inDaylight =
+        (await page.evaluate(() => document.documentElement.dataset.palette)) === 'stage';
+      record('Daylight palette can be selected from the service directory', inDaylight);
+      // A palette toggle updates the root attribute and styles together. Wait for the
+      // computed text colors too, so a browser's deferred style recalc cannot make this
+      // read the previous palette immediately after the click.
+      if (inDaylight) {
+        await page
+          .waitForFunction(
+            () => {
+              const title = document.querySelector('.kv-service-tile > strong');
+              const description = document.querySelector('.kv-service-tile > span:not([class])');
+              return (
+                title &&
+                description &&
+                getComputedStyle(title).color !== 'rgb(250, 246, 235)' &&
+                getComputedStyle(description).color !== 'rgb(208, 203, 195)'
+              );
+            },
+            undefined,
+            { timeout: 3000 },
+          )
+          .catch(() => {});
+      }
+      const directoryText = await page.evaluate(() =>
+        ['.kv-service-tile > strong', '.kv-service-tile > span:not([class])'].map((selector) => {
+          const element = document.querySelector(selector);
+          return element ? getComputedStyle(element).color : '';
+        }),
+      );
+      const directoryContrasts = directoryText.map(contrastAgainstWhite);
+      record(
+        'Daylight service directory titles and descriptions are readable',
+        inDaylight &&
+          directoryContrasts.length === 2 &&
+          directoryContrasts.every((ratio) => ratio >= 4.5),
+        directoryText
+          .map((color, index) => `${color} (${directoryContrasts[index]?.toFixed(2) ?? '0.00'}:1)`)
+          .join('; '),
+      );
+
+      for (const slug of slugs) {
+        await page.goto(base + `/services/${slug}`, { waitUntil: 'domcontentloaded' });
+        await page.waitForTimeout(200);
+        const servicePresentation = await page.evaluate(() => {
+          const selectors = [
+            ['service title', '.svc-hero h1'],
+            ['back link', '.svc-back'],
+            ['service description', '.svc-hero-copy'],
+            ['promo heading', '.svc-promo-kicker'],
+            ['reference price', '.svc-promo-reference del'],
+            ['current price', '.svc-promo-current strong'],
+          ];
+          const colors = selectors.map(([label, selector]) => {
+            const element = document.querySelector(selector);
+            return { label, color: element ? getComputedStyle(element).color : '' };
+          });
+          const crossedOut = document.querySelector('.svc-promo-reference del');
+          const strike = crossedOut ? getComputedStyle(crossedOut) : null;
+          const promoHeading =
+            document.querySelector('.svc-promo-kicker')?.textContent?.trim() ?? '';
+          const currentPrice = document.querySelector('.svc-promo-current')?.textContent ?? '';
+          return {
+            colors,
+            // `innerText` reflects CSS text-transform in some engines, so compare
+            // the source text case-insensitively rather than failing on uppercase UI.
+            hasPromo: /festive period rush promo/i.test(promoHeading),
+            hasCurrentPrice: /indicative:/i.test(currentPrice),
+            hasDoubleStrike:
+              strike?.textDecorationLine.includes('line-through') &&
+              strike.textDecorationStyle === 'double',
+            hasDuplicateCurrency: /\bUSD\s+USD\b/.test(document.body.innerText),
+          };
+        });
+        const contrasts = servicePresentation.colors.map(({ color }) =>
+          contrastAgainstWhite(color),
+        );
+        const unreadable = servicePresentation.colors
+          .filter((_, index) => contrasts[index] < 4.5)
+          .map(({ label, color }) => `${label}: ${color}`);
+        record(
+          `Daylight ${slug} service and pricing text contrast`,
+          inDaylight && unreadable.length === 0,
+          unreadable.length
+            ? unreadable.join('; ')
+            : `minimum ${Math.min(...contrasts).toFixed(2)}:1 across service and price text`,
+        );
+        record(
+          `Daylight ${slug} festive price display is complete`,
+          servicePresentation.hasPromo &&
+            servicePresentation.hasCurrentPrice &&
+            servicePresentation.hasDoubleStrike &&
+            !servicePresentation.hasDuplicateCurrency,
+          `promo=${servicePresentation.hasPromo}; current=${servicePresentation.hasCurrentPrice}; double strike=${servicePresentation.hasDoubleStrike}; duplicate USD=${servicePresentation.hasDuplicateCurrency}`,
+        );
+      }
+      await page.evaluate(() => {
+        document.documentElement.dataset.palette = 'luminous';
+        localStorage.setItem('kerifem-palette-v3', 'luminous');
+      });
+      await page.goto(base + '/portfolio', { waitUntil: 'domcontentloaded' });
     }
     await page.locator('.graphics-reduced-motion').waitFor({ timeout: 30000 });
     record(

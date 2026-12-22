@@ -30,9 +30,9 @@ const MIGDIR = path.join(repoRoot, 'supabase/migrations');
 
 /** The remediation. Grants to anon at or after these files are regressions. */
 const REMEDIATION = [
-  '20261201000008_site_analytics_purge_hardening.sql',
-  '20261201000009_anon_privilege_hardening.sql',
-  '20261201000010_default_privilege_hardening.sql',
+  '20261220130311_20261201000008_site_analytics_purge_hardening.sql',
+  '20261220130325_20261201000009_anon_privilege_hardening.sql',
+  '20261220130352_20261201000010_default_privilege_hardening.sql',
 ];
 const REMEDIATION_START = REMEDIATION[0];
 
@@ -141,11 +141,11 @@ test('the remediation files still exist and still do their job', () => {
     }
     if (body.length < 200) throw new Error(`remediation migration is suspiciously short: ${f}`);
   }
-  const m09 = read('20261201000009_anon_privilege_hardening.sql');
+  const m09 = read('20261220130325_20261201000009_anon_privilege_hardening.sql');
   if (!/revoke all on public\.%I from anon/i.test(m09)) {
     throw new Error('migration 09 no longer revokes anon privileges');
   }
-  const m08 = read('20261201000008_site_analytics_purge_hardening.sql');
+  const m08 = read('20261220130311_20261201000008_site_analytics_purge_hardening.sql');
   if (!/set search_path = ''/i.test(m08)) {
     throw new Error("migration 08 no longer pins search_path to ''");
   }

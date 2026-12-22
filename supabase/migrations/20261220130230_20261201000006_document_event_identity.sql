@@ -1,6 +1,8 @@
--- Proposed for owner review only. Requires 000003; do not apply to production
--- without separate approval. Document events describe row changes and issued
--- download authorizations, not proof that a recipient downloaded the bytes.
+-- Provenance note: this repository file is SQL source, not execution-status metadata.
+-- Authorization, ledger presence, catalog evidence, and chronology are documented separately in
+-- docs/production-migration-execution-2026-12-06.md.
+-- Requires migration 000003. Document events describe row changes and issued download
+-- authorizations, not proof that a recipient downloaded the bytes.
 begin;
 
 -- Existing history is retained. No authenticated client can insert, update or

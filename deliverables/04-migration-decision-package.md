@@ -1,6 +1,6 @@
 # KERIFEM DIGITAL VENTURES — Migration Decision Package (000001–000005)
 
-**Generated:** 2026-12-02 (UTC) · **All migrations are PROPOSED — NOT APPLIED. Nothing here is approved.** · SQL is byte-verified against `supabase/migrations/` (SHA-256 recorded in `docs/migration-decision-sheet-2026-12-01.md`). Evidence-labelled per `deliverables/01-executive-technical-status.md`.
+**Generated:** 2026-12-02 (UTC) · Historical proposal snapshot; not current approval or application status. At that cutoff, migrations 000001–000005 were presented as proposed. The owner instruction recorded 2026-12-06 later authorized D8; the current 28-row ledger contains their rows, and earlier execution/catalog evidence supports application. Exact execution chronology and the stored-comment conflict are documented in `docs/production-migration-execution-2026-12-06.md`. Do not follow any proposal/pending wording below as a current instruction. SQL was byte-verified against the repository at package creation (SHA-256 in `docs/migration-decision-sheet-2026-12-01.md`).
 
 > Application order (any order works mechanically): **000001 → 000005 → 000002+000003 (same sitting) → 000004**. Rollback is the reverse, with the 000002↔000003 shared-constraint rule. Each migration runs inside a single `begin/commit` transaction. Fix-forward preferred over rollback.
 

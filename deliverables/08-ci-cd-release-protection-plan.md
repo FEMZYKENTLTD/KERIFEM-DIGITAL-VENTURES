@@ -1,8 +1,8 @@
 # KERIFEM DIGITAL VENTURES — CI/CD and Release Protection Plan
 
-**Generated:** 2026-12-02 (UTC) · Evidence-labelled per `deliverables/01-executive-technical-status.md` · Workstream F.
+**Generated:** 2026-12-02 (UTC) · Historical Workstream F snapshot.
 
-> **No project settings, workflow permissions, or deployment configuration were changed.** This is a recommendation only.
+> This recommendation was written before the later D1/D8 authorization and migration execution record. Any “migrations not applied” statements below describe the 2026-12-02 cutoff, not current status. Use `docs/production-migration-execution-2026-12-06.md` for current ledger and verification. **No project settings, workflow permissions, or deployment configuration were changed by this report.** It is not a current approval.
 
 ---
 

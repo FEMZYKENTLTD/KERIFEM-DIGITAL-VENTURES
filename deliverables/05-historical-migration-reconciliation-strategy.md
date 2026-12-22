@@ -1,6 +1,6 @@
 # KERIFEM DIGITAL VENTURES — Historical Migration Reconciliation Strategy
 
-**Generated:** 2026-12-02 (UTC) · **Read-only only — no files renamed, no migration history changed, nothing applied.** · Workstream C.
+**Generated:** 2026-12-02 (UTC) · Historical read-only snapshot; no files or migration history were changed at that cutoff. Its 17-row remote / five-local-pending inventory is superseded by the current 28-row reconciliation and execution/provenance report at `docs/production-migration-execution-2026-12-06.md`. Do not replay its proposed reconciliation steps or infer current application state from this snapshot.
 
 ---
 

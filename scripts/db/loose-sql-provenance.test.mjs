@@ -11,8 +11,8 @@
  *      loose file that nobody classified fails the test. This is the ratchet.
  *   2. OBJECT-CLOSURE — every object a loose file defines is ALSO defined in the migration
  *      chain. Loose SQL may duplicate the chain; it may not extend it.
- *   3. SINGLE AUTHORITY — the enquiries baseline is still the only migration that establishes
- *      the base table, so "the chain" means one thing.
+ *   3. SINGLE AUTHORITY — the first historical Enquiries migration is the only table
+ *      declaration; the following four files evolve it. Loose SQL is not a second source.
  *
  * Deliberately not checked: whether the loose bodies are byte-identical to the migration.
  * They are normalised differently (comments, formatting) and a body comparison would fail on

@@ -23,9 +23,13 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
+import { ENQUIRIES_HISTORY_MIGRATIONS } from './base-schema.mjs';
 
 const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const MIGRATIONS = path.join(repoRoot, 'supabase/migrations');
+const HISTORICAL_ENQUIRIES_FILES = new Set(
+  ENQUIRIES_HISTORY_MIGRATIONS.map((file) => path.basename(file)),
+);
 
 const results = [];
 const test = async (name, fn) => {
@@ -44,7 +48,7 @@ const test = async (name, fn) => {
  */
 async function freshDb() {
   const { shapedScaffold } = await import('../backup/lib/shaped-db.mjs');
-  return shapedScaffold();
+  return shapedScaffold({ includeBaseSchema: false });
 }
 
 /** Count the relations a database actually contains. */
@@ -63,9 +67,11 @@ async function relationCount(db) {
  *
  * Why statement-by-statement: PGlite's `exec()` wraps a multi-statement string in an
  * implicit transaction, so passing the whole file to `exec` makes *any* file atomic and
- * would hide the very property under test. Supabase's migration runner does not add a
- * transaction for us -- that is why `supabase/migrations` files in this repo carry their
- * own `begin;`/`commit;` -- so per-statement execution is the faithful model.
+ * would hide the very property under test. Per-statement execution deliberately models a
+ * runner that does not wrap the file in a transaction; this local probe does not establish
+ * whether Supabase's runner adds transaction boundaries. The explicit wrappers remain a
+ * repository-level safeguard, while the five historical files are kept verbatim and
+ * reported as an exception until provider behavior is confirmed.
  */
 async function debrisAfterFailure(sql, failAfter) {
   const db = await freshDb();
@@ -179,19 +185,29 @@ function splitStatements(sql) {
 
 // --- the hazard, then the guarantee ---------------------------------------
 
-await test('no migration can leave a partially applied schema on failure', async () => {
-  // This replaces the earlier demonstration of the hazard. That hazard was real: an
-  // unwrapped migration failed part-way and left relations behind (measured 1 -> 2).
-  // All 21 migrations now carry `begin; ... commit;`, so the demonstration no longer
-  // reproduces -- and this asserts that it cannot come back. A new migration authored
-  // without a wrapper fails here.
+await test('only the source-faithful Enquiries history is exempt from explicit wrappers', async () => {
   const { readdirSync } = await import('node:fs');
-  const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql'));
-  const offenders = files.filter((f) => {
-    const sql = readFileSync(path.join(MIGRATIONS, f), 'utf8');
+  const files = readdirSync(MIGRATIONS).filter((file) => file.endsWith('.sql'));
+  const unwrapped = files.filter((file) => {
+    const sql = readFileSync(path.join(MIGRATIONS, file), 'utf8');
     return !/^\s*begin\s*;/im.test(sql) || !/\bcommit\s*;\s*$/im.test(sql.trim());
   });
-  assert.deepEqual(offenders, [], `migrations that can leave debris: ${offenders.join(', ')}`);
+  assert.deepEqual(
+    unwrapped.sort(),
+    [...HISTORICAL_ENQUIRIES_FILES].sort(),
+    'only the five verbatim archived Enquiries migrations may lack explicit wrappers',
+  );
+});
+
+await test('an injected mid-file failure exposes the unwrapped initial Enquiries migration risk', async () => {
+  const firstHistoryFile = path.basename(ENQUIRIES_HISTORY_MIGRATIONS[0]);
+  const sql = readFileSync(path.join(MIGRATIONS, firstHistoryFile), 'utf8');
+  const outcome = await debrisAfterFailure(sql, 1);
+  assert.equal(outcome.failed, true, 'the injected failure must occur');
+  assert.ok(
+    outcome.debris > 0,
+    'the archived unwrapped migration should leave its first created object in this statement-by-statement model',
+  );
 });
 
 await test('wrapping that same work in a transaction leaves nothing behind', async () => {
@@ -226,22 +242,23 @@ await test('wrapping that same work in a transaction leaves nothing behind', asy
   assert.equal(after, 0, `a transaction must roll back both tables, found ${after}`);
 });
 
-await test('every migration is wrapped in an explicit transaction', async () => {
+await test('all 23 non-historical migrations retain explicit transaction wrappers', async () => {
   const { readdirSync } = await import('node:fs');
-  const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql'));
-  assert.ok(files.length >= 21, `expected at least 21 migrations, found ${files.length}`);
+  const files = readdirSync(MIGRATIONS).filter((file) => file.endsWith('.sql'));
+  assert.equal(files.length, 28, `expected 28 canonical migrations, found ${files.length}`);
 
-  const unwrapped = [];
+  const unwrappedNonHistorical = [];
   for (const file of files) {
+    if (HISTORICAL_ENQUIRIES_FILES.has(file)) continue;
     const sql = readFileSync(path.join(MIGRATIONS, file), 'utf8');
     const hasBegin = /^\s*begin\s*;/im.test(sql);
     const hasCommit = /^\s*commit\s*;/im.test(sql);
-    if (!hasBegin || !hasCommit) unwrapped.push(file);
+    if (!hasBegin || !hasCommit) unwrappedNonHistorical.push(file);
   }
   assert.deepEqual(
-    unwrapped,
+    unwrappedNonHistorical,
     [],
-    `migrations without begin/commit, which can leave a partially applied schema: ${unwrapped.join(', ')}`,
+    `non-historical migrations without begin/commit: ${unwrappedNonHistorical.join(', ')}`,
   );
 });
 

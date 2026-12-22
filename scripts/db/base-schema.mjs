@@ -1,74 +1,59 @@
 /**
- * The single source of truth for the production base schema.
+ * Shared Enquiries history fixture, read from the canonical migration chain.
  *
- * `public.enquiries` used to be defined in FOUR places:
- *
- *   1. `supabase/enquiries.sql`                     — a loose file, not in the chain
- *   2. `scripts/db/migration-sequence-check.mjs`    — an inline stub
- *   3. `scripts/backup/lib/shaped-db.mjs`           — an inline stub
- *   4. production itself                            — the real thing
- *
- * Three definitions of one table, drifting independently. They had already diverged
- * (one declared `id` as `bigserial`, one omitted `notification` entirely), and the only
- * thing keeping them honest was `scripts/db/base-schema-parity.test.mjs` comparing them
- * after the fact. A parity test that compares copies is a symptom, not a cure.
- *
- * Now there is exactly one definition: `supabase/migrations/20261121000000_enquiries_baseline.sql`,
- * which is in the migration chain and therefore applied by every reconstruction path. This
- * module reads that file so fixtures can use the same bytes the chain uses, rather than a
- * transcription of them.
- *
- * Why a function and not an import of the SQL: PGlite's `exec` wants the text, and the tests
- * need it in two shapes — with or without the RLS/ACL tail, because some fixtures build the
- * table before the migration runs and some after.
+ * The production-created `public.enquiries` state is represented by five historical
+ * migrations at the start of `supabase/migrations/`. Fixtures that need the completed
+ * production base use those same migration files rather than a transcription or a
+ * consolidated pseudo-migration. Fresh-install tests must instead start without this
+ * fixture and replay the complete migration directory in order.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const REPO_ROOT = new URL('../../', import.meta.url).pathname;
 
-/** The canonical baseline migration path, relative to the repo root. */
-export const ENQUIRIES_BASELINE_MIGRATION =
-  'supabase/migrations/20261121000000_enquiries_baseline.sql';
+export const ENQUIRIES_HISTORY_MIGRATIONS = [
+  'supabase/migrations/20261121150119_create_private_enquiries.sql',
+  'supabase/migrations/20261121174336_enquiry_admin_and_metrics.sql',
+  'supabase/migrations/20261122135550_enquiry_notification_diagnostics.sql',
+  'supabase/migrations/20261123055948_enquiry_workflow_and_recycle_bin.sql',
+  'supabase/migrations/20261123060651_enquiry_metrics_orders_months.sql',
+];
 
-/** Read the canonical baseline migration text. */
+const readMigration = (file) => readFileSync(path.join(REPO_ROOT, file), 'utf8');
+
+/** Read the canonical five-file Enquiries history, in version order. */
+export function enquiriesHistorySql() {
+  return ENQUIRIES_HISTORY_MIGRATIONS.map(readMigration).join('\n\n');
+}
+
+/** @deprecated Use enquiriesHistorySql(); retained for compatibility with older fixtures. */
 export function enquiriesBaselineSql() {
-  return readFileSync(path.join(REPO_ROOT, ENQUIRIES_BASELINE_MIGRATION), 'utf8');
+  return enquiriesHistorySql();
 }
 
 /**
- * Only the `create table` + constraint + index portion of the baseline, with no
- * transaction wrapper and no privilege statements.
- *
- * For fixtures that need the *shape* of `enquiries` without the ACLs — typically because
- * they set up their own privilege model and would otherwise be measuring this file's
- * grants instead of their own.
+ * Return only the initial table definition for fixtures that need the bare shape.
+ * The full migration sequence remains the authoritative source for later columns,
+ * constraints, indexes, RLS, privileges, and the final metrics function.
  */
 export function enquiriesShapeSql() {
-  const sql = enquiriesBaselineSql();
-  const start = sql.indexOf('create table if not exists public.enquiries');
+  const first = readMigration(ENQUIRIES_HISTORY_MIGRATIONS[0]);
+  const start = first.indexOf('create table public.enquiries');
   if (start === -1) {
     throw new Error(
-      `baseline migration no longer contains the expected create table statement: ` +
-        `${ENQUIRIES_BASELINE_MIGRATION}. Fix the fixture read, not the assertion.`,
+      `initial Enquiries migration no longer declares public.enquiries: ${ENQUIRIES_HISTORY_MIGRATIONS[0]}`,
     );
   }
-  // Through the last `create index` line — everything before the RLS/ACL/enquiry_metrics tail.
-  const endMarker = 'create index if not exists enquiries_workflow_status_idx';
-  const end = sql.indexOf(endMarker);
-  if (end === -1) throw new Error('baseline migration lost its workflow_status index');
-  const endOfLine = sql.indexOf(';', end) + 1;
-  return sql.slice(start, endOfLine);
+  const end = first.indexOf(';', start);
+  if (end === -1) throw new Error('initial Enquiries table definition is unterminated');
+  return first.slice(start, end + 1);
 }
 
 /**
- * The same shape plus RLS enabled and service-role-only grants — the post-baseline state
- * that production is actually in.
+ * The full Enquiries history, including RLS and service_role privileges. This produces
+ * the same schema as the first five canonical migration files when run on a fresh fixture.
  */
 export function enquiriesFullSql() {
-  return `${enquiriesShapeSql()}
-
-  alter table public.enquiries enable row level security;
-  revoke all on public.enquiries from public, anon, authenticated;
-  grant select, insert, update, delete on public.enquiries to service_role;`;
+  return enquiriesHistorySql();
 }

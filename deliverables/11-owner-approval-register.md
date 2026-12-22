@@ -1,6 +1,6 @@
 # KERIFEM DIGITAL VENTURES — Owner Approval Register
 
-**Generated:** 2026-12-02 (UTC) · **Nothing here is approved. No execution proceeds without your explicit written approval per item.** · Read-only assignment.
+**Generated:** 2026-12-02 (UTC) · Historical A–I approval snapshot; not current authorization. Superseded for current D1–D8 decisions by `deliverables/production-reconciliation-2026-12-12/25-canonical-authorization-register.md`. The later owner instruction authorized D1 and D8 only; see the current execution report for evidence and chronology caveats. Do not use the pending/status rows below as current instructions. No action is authorized by this historical register.
 
 ---
 

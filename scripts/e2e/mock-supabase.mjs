@@ -197,7 +197,7 @@ export function createMockSupabase() {
     return [...counts.values()].sort((a, b) => b.enquiries - a.enquiries);
   }
 
-  // Mirrors 20261201000007: the audit row is derived from the changed row and
+  // Mirrors 20261220130253_20261201000007_audit_event_integrity: the audit row is derived from the changed row and
   // the session identity, never from a client-supplied actor.
   function logLifecycle(table, row, previous) {
     const actor = OWNER.id;

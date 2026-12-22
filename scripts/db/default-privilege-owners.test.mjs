@@ -34,7 +34,7 @@
 import assert from 'node:assert/strict';
 
 const repoRoot = new URL('../../', import.meta.url).pathname;
-const MIGRATION = `${repoRoot}supabase/migrations/20261201000010_default_privilege_hardening.sql`;
+const MIGRATION = `${repoRoot}supabase/migrations/20261220130352_20261201000010_default_privilege_hardening.sql`;
 
 const results = [];
 const test = async (name, fn) => {

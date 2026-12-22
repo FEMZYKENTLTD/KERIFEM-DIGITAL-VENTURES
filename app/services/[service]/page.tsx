@@ -7,6 +7,7 @@ import { serviceExpanded } from '@/lib/service-expanded';
 import { serviceFunnel } from '@/lib/service-funnel';
 import { serviceThemes } from '@/lib/service-themes';
 import ServiceMotif from '@/components/ServiceMotif';
+import ServicePricing from '@/components/ServicePricing';
 import { pageMetadata } from '@/lib/metadata';
 import { SITE_URL } from '@/lib/site';
 
@@ -82,7 +83,7 @@ export default async function ServiceDetail({ params }: Props) {
               <Link className="kv-button" href={`/contact?service=${id}`}>
                 Discuss your project →
               </Link>
-              <span className="svc-budget-chip">Indicative: {funnel.budgetBand} USD</span>
+              <ServicePricing budgetBand={funnel.budgetBand} compact />
             </div>
           </div>
           <div className="svc-motif-panel">
@@ -198,9 +199,7 @@ export default async function ServiceDetail({ params }: Props) {
           <p className="kv-label">{sec(7)} / BUDGET GUIDANCE</p>
           <h2 id="budget-guidance">Indicative starting point</h2>
           <div className="kv-split mt-6">
-            <p className="text-3xl font-semibold">
-              {funnel.budgetBand} <span className="align-middle text-base font-normal">USD</span>
-            </p>
+            <ServicePricing budgetBand={funnel.budgetBand} />
             <div>
               <p>{funnel.budgetNote}</p>
               <p className="mt-3">

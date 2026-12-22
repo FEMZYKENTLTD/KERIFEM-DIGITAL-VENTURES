@@ -1,4 +1,6 @@
--- PROPOSED — NOT APPLIED. Owner approval required (PR #35 review).
+-- Provenance note: this repository file is SQL source, not execution-status metadata.
+-- Authorization, ledger presence, catalog evidence, and chronology are documented separately in
+-- docs/production-migration-execution-2026-12-06.md.
 -- Document management — additive only. Nothing here is public.
 --
 -- Creates:

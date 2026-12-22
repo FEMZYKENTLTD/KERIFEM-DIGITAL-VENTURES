@@ -1,8 +1,8 @@
 # KERIFEM DIGITAL VENTURES — Executive Technical Status Report
 
-**Generated:** 2026-12-02 (UTC) · **Branch:** `arena/5c8774ef-kerifem-digital-ventures` (local HEAD `a707f8f` = merge PR #31) · **origin/main:** `4117046` = merge PR #35 · **Supabase project:** `enhvqlqsuulfjyvmqxxv` (PG 17.12, eu-west-1, ACTIVE_HEALTHY)
+**Generated:** 2026-12-02 (UTC) · **Historical branch snapshot:** `arena/5c8774ef-kerifem-digital-ventures` (local HEAD `a707f8f` = merge PR #31) · **origin/main:** `4117046` = merge PR #35 · **Supabase project:** `enhvqlqsuulfjyvmqxxv` (PG 17.12, eu-west-1)
 
-> **Status: NOT production-ready for GrowthOS. Public website is operational. Production is unchanged — no migration applied, no PR merged, no deploy promoted.** All findings below are evidence-labelled (see §Evidence key). Nothing in this report is an approval to execute.
+> **Superseded historical snapshot — not current production status or authorization.** The “no migration applied” and GrowthOS impairment statements below reflect the 2026-12-02 cutoff. The later owner instruction authorized D1 and D8, and the current report records the 28-row ledger, application evidence, and unresolved provenance/timestamp caveat. Current independent incidents remain `main` / `MIGRATIONS_FAILED` (cause unverified) and `supabase_admin` future-object defaults (unresolved); healthy services do not clear either. See `docs/production-migration-execution-2026-12-06.md` and the support escalation. Nothing in this old report authorizes action.
 
 ---
 

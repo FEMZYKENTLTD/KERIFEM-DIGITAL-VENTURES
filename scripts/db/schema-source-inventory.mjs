@@ -5,16 +5,16 @@
  * The question this answers: can a fresh database be reconstructed from version-controlled
  * artifacts, without an undocumented manual step?
  *
- * Today the answer is no, and the reason is visible in the file layout: `supabase/` holds
- * five standalone SQL files that are not migrations, plus a `staged/` directory that
- * appears to be applied by hand. Production's ledger records five migrations
- * (`create_private_enquiries` and the four `enquiry_*`) for which the repository has no
- * migration file at all — those five loose files are their only representation.
+ * The canonical migration chain now includes the five historical Enquiries migrations, so
+ * those production objects are no longer represented only by loose SQL. The full repository
+ * inventory still includes staged-only access-model objects that are intentionally outside the
+ * canonical chain; the report keeps those visible rather than implying they are installed by
+ * migration replay.
  *
  * This script parses every `.sql` file under `supabase/` (excluding `migrations/`), records
- * what each creates, and reports the overlap with the migration chain. Overlap is the
- * interesting part: an object defined in BOTH a loose file and a migration is ambiguous
- * about which one production's state came from.
+ * what each creates, and reports the overlap with the migration chain. Overlap remains
+ * important: an object defined in BOTH a loose file and a migration is ambiguous about which
+ * source is authoritative unless the file is explicitly documented as provenance.
  *
  * Read-only, filesystem only.
  *
