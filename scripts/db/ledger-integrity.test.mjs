@@ -10,16 +10,15 @@ import { fileURLToPath } from 'node:url';
  *
  * WHAT THIS PROTECTS
  * ------------------
- * Two earlier documents established that 9 migrations carry different VERSION strings in
- * production than in the repository, and that 5 production entries have no repository file.
- * Neither answered the question that actually governs disaster recovery:
+ * Archived evidence captured the earlier state: 9 shared migrations had different VERSION
+ * strings, and 5 Enquiries ledger entries had no repository file. The repository now carries
+ * the applied version/name mapping and the five historical Enquiries files. This suite keeps
+ * the original observation intact while checking the current canonical manifest and the
+ * preserved SQL rather than enforcing the superseded filename layout.
  *
- *     do the repository files contain the SAME STATEMENTS production recorded?
- *
- * The 2026-12-06 investigation answered it by normalising both sides and comparing md5s:
- * 11 of the 12 shared migrations are statement-identical, so the 9 version mismatches are
- * purely bookkeeping. exactly one migration (growthos_gmail_connection) has a real content
- * divergence.
+ * The 2026-12-06 comparison normalized both sides and compared hashes: 11 of the 12 shared
+ * migrations were statement-identical, while growthos_gmail_connection had the documented
+ * statement-grouping difference.
  *
  * THAT RESULT IS FRAGILE IN BOTH DIRECTIONS, which is why it needs a test:
  *
@@ -159,33 +158,41 @@ test('the one text difference is statement grouping, NOT a privilege difference'
   );
 });
 
-test('no repository migration was renumbered to hide the version mismatch', () => {
-  // The 9 mismatches exist because production stores application times and the repository uses
-  // authored times. Renumbering the files would make labels agree while rewriting published
-  // migration filenames — explicitly deferred to an owner decision, never taken silently.
-  const repo = repoMigrations();
-  const mismatched = evidence.entries.filter(
-    (e) => e.identical === true && e.production_version !== e.repository_version,
+test('canonical migration filenames match the archived 28-entry version/name manifest', () => {
+  const capture = JSON.parse(
+    readFileSync(
+      path.join(
+        root,
+        'docs/production-migration-execution-2026-12-06/evidence/current-readonly-capture.json',
+      ),
+      'utf8',
+    ),
   );
-  assert.equal(mismatched.length, 9, 'the set of version-mismatched migrations changed size');
+  const expected = capture.ledger.row_fingerprints
+    .map((entry) => `${entry.version}_${entry.name}.sql`)
+    .sort();
+  const actual = readdirSync(MIGRATIONS)
+    .filter((file) => file.endsWith('.sql'))
+    .sort();
 
-  for (const entry of mismatched) {
-    const actual = repo.get(entry.name);
-    assert.equal(
-      actual.version,
-      entry.repository_version,
-      `${entry.name}: repository version changed from ${entry.repository_version} to ` +
-        `${actual.version}. Renumbering is an owner decision (deliverable 15, option D) and ` +
-        'must not be done as part of routine work.',
-    );
-  }
+  assert.equal(expected.length, 28, 'the archived manifest must contain 28 ledger rows');
+  assert.equal(
+    new Set(expected).size,
+    expected.length,
+    'the archived manifest has duplicate filenames',
+  );
+  assert.deepEqual(
+    actual,
+    expected,
+    'the canonical migration directory must match the archived version/name manifest exactly',
+  );
 });
 
-test('the five production-only entries are still absent and still documented', () => {
-  const absent = evidence.entries.filter((e) => e.identical === null);
-  assert.equal(absent.length, 5);
+test('the five formerly unmapped Enquiries entries are restored verbatim as history', () => {
+  const formerlyAbsent = evidence.entries.filter((entry) => entry.identical === null);
+  assert.equal(formerlyAbsent.length, 5);
 
-  const preserved = JSON.parse(
+  const historical = JSON.parse(
     readFileSync(
       path.join(
         root,
@@ -194,20 +201,15 @@ test('the five production-only entries are still absent and still documented', (
       'utf8',
     ),
   );
-  const documented = new Set(preserved.entries.map((e) => e.name));
+  const historicalByName = new Map(historical.entries.map((entry) => [entry.name, entry]));
 
-  for (const entry of absent) {
-    // No file must exist. Inventing one to make the counts agree is the failure mode this
-    // guards: the five entries are individually documented, never synthesised.
-    assert.ok(
-      documented.has(entry.name),
-      `${entry.name} is no longer preserved verbatim in the production-only evidence file`,
-    );
-    assert.equal(
-      readdirSync(MIGRATIONS).filter((f) => f.endsWith(`_${entry.name}.sql`)).length,
-      0,
-      `${entry.name}: a repository migration now exists for a production-only entry. ` +
-        'If that is intentional it must be the enquiries baseline, which has a different name.',
-    );
+  for (const priorEntry of formerlyAbsent) {
+    const captured = historicalByName.get(priorEntry.name);
+    assert.ok(captured, `${priorEntry.name} is missing from the archived SQL evidence`);
+    assert.equal(captured.version, priorEntry.production_version);
+    const file = `${priorEntry.production_version}_${priorEntry.name}.sql`;
+    const actual = readFileSync(path.join(MIGRATIONS, file), 'utf8');
+    const expected = captured.statements.join('\n').trimEnd() + '\n';
+    assert.equal(actual, expected, `${file} differs from the preserved historical SQL`);
   }
 });

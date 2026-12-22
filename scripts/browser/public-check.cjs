@@ -129,8 +129,29 @@ function contrastAgainstWhite(rgb) {
       const inDaylight =
         (await page.evaluate(() => document.documentElement.dataset.palette)) === 'stage';
       record('Daylight palette can be selected from the service directory', inDaylight);
+      // A palette toggle updates the root attribute and styles together. Wait for the
+      // computed text colors too, so a browser's deferred style recalc cannot make this
+      // read the previous palette immediately after the click.
+      if (inDaylight) {
+        await page
+          .waitForFunction(
+            () => {
+              const title = document.querySelector('.kv-service-tile > strong');
+              const description = document.querySelector('.kv-service-tile > span:not([class])');
+              return (
+                title &&
+                description &&
+                getComputedStyle(title).color !== 'rgb(250, 246, 235)' &&
+                getComputedStyle(description).color !== 'rgb(208, 203, 195)'
+              );
+            },
+            undefined,
+            { timeout: 3000 },
+          )
+          .catch(() => {});
+      }
       const directoryText = await page.evaluate(() =>
-        ['.kv-service-tile strong', '.kv-service-tile > span:not([class])'].map((selector) => {
+        ['.kv-service-tile > strong', '.kv-service-tile > span:not([class])'].map((selector) => {
           const element = document.querySelector(selector);
           return element ? getComputedStyle(element).color : '';
         }),
@@ -164,10 +185,15 @@ function contrastAgainstWhite(rgb) {
           });
           const crossedOut = document.querySelector('.svc-promo-reference del');
           const strike = crossedOut ? getComputedStyle(crossedOut) : null;
+          const promoHeading =
+            document.querySelector('.svc-promo-kicker')?.textContent?.trim() ?? '';
+          const currentPrice = document.querySelector('.svc-promo-current')?.textContent ?? '';
           return {
             colors,
-            hasPromo: document.body.innerText.includes('Festive period rush promo'),
-            hasCurrentPrice: document.body.innerText.includes('Indicative:'),
+            // `innerText` reflects CSS text-transform in some engines, so compare
+            // the source text case-insensitively rather than failing on uppercase UI.
+            hasPromo: /festive period rush promo/i.test(promoHeading),
+            hasCurrentPrice: /indicative:/i.test(currentPrice),
             hasDoubleStrike:
               strike?.textDecorationLine.includes('line-through') &&
               strike.textDecorationStyle === 'double',

@@ -6,7 +6,7 @@ import { requireOwner } from '@/lib/admin-auth';
 import { lifecycleAuditReady } from '@/lib/growth-audit';
 
 const uuid = () => z.string().uuid();
-// Refuse mutations until 20261201000007's owner-session audit triggers exist;
+// Refuse mutations until 20261220130253_20261201000007_audit_event_integrity's owner-session audit triggers exist;
 // otherwise the change would succeed with no audit record.
 const ensureAudit = async (db: Awaited<ReturnType<typeof requireOwner>>, path: string) => {
   if (!(await lifecycleAuditReady(db))) redirect(`${path}?notice=audit-unavailable`);

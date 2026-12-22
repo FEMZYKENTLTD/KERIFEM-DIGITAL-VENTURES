@@ -44,6 +44,8 @@
     "test:migration-atomicity": "node scripts/db/migration-atomicity.test.mjs",
     "test:migration-preflight": "node scripts/backup/migration-preflight.mjs",
     "test:migrations": "node scripts/db/migration-sequence-check.mjs",
+    "test:migration-schema-contract": "node scripts/db/migration-schema-contract.test.mjs",
+    "test:migration-history-rehearsal": "node scripts/db/migration-history-reconstruction-rehearsal.mjs",
     "test:mutation-guards": "node scripts/backup/test/mutation-guards.test.mjs",
     "test:osm-import": "tsx scripts/osm-import-check.ts",
     "test:partial-failure": "node scripts/db/partial-failure-analysis.mjs",

@@ -143,7 +143,7 @@ npm run test:smoke -- --unconfigured
 
 | Environment variable | Scope | Setup |
 | --- | --- | --- |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Server only | Apply the migrations in `supabase/migrations/` (the baseline `20261121000000_enquiries_baseline.sql` creates the enquiry table), then configure its URL and legacy service-role key. |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Server only | Apply the migrations in `supabase/migrations/` in filename order. The first five historical Enquiries migrations build the enquiry table and its later changes; then configure the project URL and legacy service-role key. |
 | `SUPABASE_PUBLISHABLE_KEY` | Auth configuration | The Supabase publishable key (or legacy `anon` key), from the same project. This does not replace the private service-role key. |
 | `BREVO_API_KEY` | Server only | Brevo **transactional API key** (`xkeysib-…`) from SMTP & API → API keys. Do not use an SMTP key, a Supabase SMTP password, or a client key. Configure it for both Preview and Production. |
 | `BREVO_SENDER_EMAIL` | Server configuration | A sender address Brevo has verified for transactional email. Alerts go to the primary business inbox unless `ENQUIRY_TO_EMAIL` is set. Only the enquiry reference is sent. |
@@ -152,14 +152,14 @@ npm run test:smoke -- --unconfigured
 
 ### Set up a preview first
 
-1. For a **new** Supabase project, apply the migrations in [`supabase/migrations/`](supabase/migrations/) in filename order. The baseline `20261121000000_enquiries_baseline.sql` creates the enquiry table. Skip this step for an existing project where the migrations have already been applied.
+1. For a **new** Supabase project, apply the migrations in [`supabase/migrations/`](supabase/migrations/) in filename order. The first five historical Enquiries migrations create the table and apply its subsequent changes. Skip this step for an existing project where the migration history has already been applied.
 2. Add the variables above to your deployment's **Preview** environment and redeploy the branch. Use separate test credentials where possible. Never add a secret to Git, chat, public environment variables, or build logs.
 3. Provision the owner account using the instructions below. Open **Admin sign in** in the footer or go to `/admin/sign-in` over HTTPS.
 4. Submit a clearly labelled test quote. Verify the saved record in the private inbox, then check the actual business email inbox for the matching reference. **No Resend account or custom domain is required.**
 
 ### Provision the admin account and recovery
 
-1. For an existing database, run [`supabase/enquiry-admin.sql`](supabase/enquiry-admin.sql) once to permit owner-initiated deletes through the server. Existing enquiries are not moved or modified.
+1. For an existing database, confirm the Enquiries migration history includes `20261121174336_enquiry_admin_and_metrics`, which records the service-role delete grant used by owner-initiated deletes. `supabase/enquiry-admin.sql` is retained as provenance and should not be applied separately on top of the migration chain. If the legacy project does not track this migration, have the owner verify its current grants before changing anything.
 2. In Supabase **Authentication → Users**, create or confirm the site owner's account (`femzykenterprisesltd@gmail.com`). Use a unique initial password, stored privately, and disable public sign-ups for this dedicated project. Only the confirmed owner email is authorised by the app.
 3. In **Authentication → URL Configuration**, set the site URL and allow the exact `/admin/callback` URL. It must match the origin configured in `NEXT_PUBLIC_SITE_URL` for the deployment under test. Avoid wildcard redirect URLs. A preview that points at the production origin cannot complete its own recovery flow.
 4. Configure Supabase Auth **custom SMTP** and test the reset email. Password recovery uses Supabase Auth SMTP. Quote alerts use the Brevo transactional API and are configured separately. After deploying the new recovery route, replace the link in **Authentication → Emails → Templates → Reset password** with `<a href="{{ .SiteURL }}/admin/recover?token_hash={{ .TokenHash }}">Reset password</a>`. Set Site URL to the production website origin (no trailing slash). Turn off email link tracking for reset emails if it is enabled. Request a fresh email and click **Continue to password reset** before choosing a password. The new link is verified only on confirmation, not on page load, and does not rely on the original browser's PKCE cookie. The legacy `/admin/callback` remains available for old links.

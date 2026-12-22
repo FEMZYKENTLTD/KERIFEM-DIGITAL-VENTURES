@@ -1,9 +1,9 @@
 -- Disposable PostgreSQL only. Synthetic rows. Everything rolls back.
--- Regression for 20261201000008: purge_site_analytics privilege hardening.
+-- Regression for 20261220130311_20261201000008_site_analytics_purge_hardening.
 -- The migration file manages its own transaction and ends it with COMMIT, so
 -- this check runs without an outer transaction. Reapplying proves idempotence.
-\ir ../../supabase/migrations/20261201000008_site_analytics_purge_hardening.sql
-\ir ../../supabase/migrations/20261201000008_site_analytics_purge_hardening.sql
+\ir ../../supabase/migrations/20261220130311_20261201000008_site_analytics_purge_hardening.sql
+\ir ../../supabase/migrations/20261220130311_20261201000008_site_analytics_purge_hardening.sql
 
 insert into public.site_analytics_events(event, session_id, path, created_at, dedupe_key)
 values

@@ -2,7 +2,7 @@
  * Shared server-side helpers for GrowthOS task assignment & in-app notifications.
  *
  * Everything here is best-effort against a database that may not yet carry
- * migration 20261201000002 (PR #35 review gate): every reader returns null on
+ * migration 20261220124951_task_assignment_notifications (PR #35 review gate): every reader returns null on
  * error so pages/layouts degrade to "unavailable" states instead of crashing.
  * Server actions perform their side effects inside try/catch — task creation
  * must succeed even if the notification tables are missing.

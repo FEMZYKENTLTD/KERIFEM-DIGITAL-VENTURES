@@ -20,19 +20,19 @@ import { readFileSync } from 'node:fs';
 import { shapedScaffold } from '../backup/lib/shaped-db.mjs';
 
 const NON_ATOMIC = [
-  '20261123000000_growthos_foundation.sql',
-  '20261123010000_growthos_intelligence.sql',
-  '20261123020000_growthos_csv_import.sql',
-  '20261123050000_growthos_delete_prospect.sql',
-  '20261128090000_growthos_campaigns.sql',
+  '20261123185421_growthos_foundation.sql',
+  '20261123185452_growthos_intelligence.sql',
+  '20261123185503_growthos_csv_import.sql',
+  '20261123222646_growthos_delete_prospect.sql',
+  '20261128194439_growthos_campaigns.sql',
   '20261128164319_growthos_gmail_connection.sql',
   '20261128182200_growthos_hunter_discovery_limiter.sql',
   '20261128184655_growthos_hunter_contacts.sql',
 ];
 const ALL = [
   ...NON_ATOMIC,
-  '20261201000002_task_assignment_notifications.sql',
-  '20261201000003_document_management.sql',
+  '20261220124951_task_assignment_notifications.sql',
+  '20261220125007_document_management.sql',
 ].sort();
 
 /** Split a migration into its statements, without needing a full SQL parser. */

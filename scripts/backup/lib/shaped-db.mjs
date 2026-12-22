@@ -9,9 +9,8 @@
  * It is not a copy of production. It is the repository's migration set applied to
  * a database that also carries the things production has and the repository does
  * not:
- *   - the five `enquiry_*` migrations that exist only in the hosted project
- *     (reconstructed from `supabase/enquiries.sql` and the repository's other
- *     enquiry SQL, which is where the base `enquiries` table comes from);
+ *   - the five historical Enquiries migrations, now represented directly in the
+ *     repository migration chain and reused by the fixture;
  *   - Supabase's per-role default privileges (`alter default privileges in schema
  *     public grant all on tables to anon, authenticated, service_role`), which is
  *     the mechanism that put `TRUNCATE` in `anon`'s hands;
@@ -26,7 +25,7 @@
  * prints a summary and exits.
  */
 import { readFileSync, readdirSync } from 'node:fs';
-import { enquiriesFullSql } from '../../db/base-schema.mjs';
+import { ENQUIRIES_HISTORY_MIGRATIONS, enquiriesFullSql } from '../../db/base-schema.mjs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
@@ -37,16 +36,16 @@ const require = createRequire(import.meta.url);
 const MIGRATIONS = 'supabase/migrations';
 
 /**
- * The production base schema.
- *
- * The definition now lives in the migration chain
- * (`supabase/migrations/20261121000000_enquiries_baseline.sql`) and is read from there, so
- * this fixture cannot drift from the chain. It previously carried its own transcription of
- * the table, which had already diverged from production once.
+ * The production base schema, constructed from the canonical first five migration files.
+ * A full migration-chain replay uses `includeBaseSchema: false` and applies them normally;
+ * this fixture pre-applies them only when it needs a production-shaped starting state.
  */
 const BASE_SCHEMA = `
   ${enquiriesFullSql()}
 `;
+const ENQUIRIES_HISTORY_FILES = new Set(
+  ENQUIRIES_HISTORY_MIGRATIONS.map((file) => path.basename(file)),
+);
 
 /**
  * The cluster floor a restore target must already have: the Supabase schemas, the three
@@ -155,18 +154,16 @@ export const CLUSTER_FLOOR = `
     grant execute on functions to postgres, anon, authenticated, service_role;
 `;
 
-const LISTED = [
-  '20261121150119 create_private_enquiries',
-  '20261121174336 enquiry_admin_and_metrics',
-  '20261122135550 enquiry_notification_diagnostics',
-  '20261123055948 enquiry_workflow_and_recycle_bin',
-  '20261123060651 enquiry_metrics_orders_months',
-];
+const LISTED = ENQUIRIES_HISTORY_MIGRATIONS.map((file) => {
+  const stem = path.basename(file, '.sql');
+  const separator = stem.indexOf('_');
+  return `${stem.slice(0, separator)} ${stem.slice(separator + 1)}`;
+});
 
 /** The two security migrations under preflight, applied only when asked. */
 const SECURITY_MIGRATIONS = [
-  '20261201000008_site_analytics_purge_hardening.sql',
-  '20261201000009_anon_privilege_hardening.sql',
+  '20261220130311_20261201000008_site_analytics_purge_hardening.sql',
+  '20261220130325_20261201000009_anon_privilege_hardening.sql',
 ];
 
 /**
@@ -203,8 +200,8 @@ export async function productionShaped({ applySecurity = false } = {}) {
   const db = await shapedScaffold();
   const { PGlite } = require('@electric-sql/pglite');
   void PGlite;
-  // Ledger entries for the production-only migrations, so the ledger in the
-  // shaped database matches production's rather than the repository's.
+  // The five Enquiries migrations were pre-applied as the shared base schema above;
+  // record their canonical ledger rows here rather than executing them a second time.
   for (const entry of LISTED) {
     const [version, ...rest] = entry.split(' ');
     await db.query(
@@ -214,6 +211,7 @@ export async function productionShaped({ applySecurity = false } = {}) {
   }
   const files = readdirSync(MIGRATIONS)
     .filter((f) => f.endsWith('.sql'))
+    .filter((f) => !ENQUIRIES_HISTORY_FILES.has(f))
     .filter((f) => applySecurity || !SECURITY_MIGRATIONS.includes(f))
     .sort();
   const failures = [];

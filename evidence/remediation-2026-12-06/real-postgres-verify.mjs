@@ -209,11 +209,9 @@ await src.exec(`
     select nullif(current_setting('request.jwt.claim.role', true), '') $$;
 `);
 
-// Apply the enquiries baseline — it is the table the dump and the rest of the schema hang off.
-// Use the repository's own record of which migrations PRODUCTION has applied, in production
-// order, rather than "every .sql file sorted by name". Alphabetical order is not application
-// order (000003 depends on 000001 creating the foundation tables), so a naive sort fails most of
-// the chain and produces a source database far smaller than the one the drill measures.
+// Apply the archived applied migration set, including the five historical Enquiries files.
+// Use the repository's explicit version-ordered record rather than "every .sql file sorted by
+// name"; later pending migrations must not be mixed into this production-shaped source.
 const fidelity = await import(path.join(REPO, 'scripts/db/production-fidelity.test.mjs'));
 const appliedList = fidelity.APPLIED_REPO_MIGRATIONS ?? [];
 const migrations = appliedList
@@ -245,8 +243,8 @@ report.migrations_applied = applied;
 report.migrations_total = migrations.length;
 report.migration_errors = migrationErrors.slice(0, 5);
 
-// The production-only objects no migration provides (see production-fidelity.mjs). Without
-// these the source is missing the enquiries baseline that the growth tables reference.
+// The archived Enquiries history is now applied above as five canonical migrations, so
+// the current fixture has no extra loose SQL base objects to apply.
 for (const rel of fidelity.LOOSE_BASE_SQL ?? []) {
   try {
     await src.exec('begin');

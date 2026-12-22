@@ -2,7 +2,7 @@
 
 ## Scope
 
-The un-applied Design B migration `supabase/migrations/20261206000000_growthos_c1_actor_kind.sql`
+The un-applied Design B migration `supabase/migrations/20261220130436_20261206000000_growthos_c1_actor_kind.sql`
 was applied twice to a disposable **local Supabase-shaped PostgreSQL 17.12** cluster. The test
 uses repository migrations and local fixtures for `auth.users`, `auth.uid()`, Storage, and Supabase
 roles. D1 ran as a non-superuser `CREATEROLE`/`BYPASSRLS` migration owner, not the bootstrap

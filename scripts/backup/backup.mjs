@@ -628,7 +628,7 @@ if (recordUrl && recordKey) {
     });
     runRecord.recorded = res.ok
       ? 'growth_backup_runs'
-      : `skipped (HTTP ${res.status}${res.status === 404 ? ' — migration 20261201000005 not applied' : ''})`;
+      : `skipped (HTTP ${res.status}${res.status === 404 ? ' — migration 20261220130215_20261201000005_backup_runs not applied' : ''})`;
   } catch (err) {
     runRecord.recorded = `skipped (${String(err.message).slice(0, 120)})`;
   }

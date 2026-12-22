@@ -27,11 +27,10 @@ const SCRIPT = path.join(repoRoot, 'scripts/db/schema-source-inventory.mjs');
  * currently outside the chain. Raising any of these numbers is a regression.
  */
 const BASELINE = {
-  // Was 5 / 14 / 6 before the enquiries baseline migration landed. `enquiries` and its three
-  // indexes and `enquiry_metrics()` moved INTO the migration chain when
-  // 20261121000000_enquiries_baseline.sql was added, so they are no longer "outside" it.
-  // LOOSE_ONLY is now 0: every object the loose files define is also chain-defined, which is
-  // exactly what "the repository can reconstruct production" means.
+  // Was 5 / 14 / 6 before the Enquiries history was added to the migration chain. `enquiries`,
+  // its indexes, and `enquiry_metrics()` are now established across the first five historical
+  // migration files, so they are no longer "outside" the chain. LOOSE_ONLY is 0: every object
+  // the loose files define is also chain-defined, which is exactly what a rebuildable schema means.
   LOOSE_ONLY: 0,
   STAGED_ONLY: 14,
   // Rose from 6 to 9 for a benign reason: the three enquiries objects are now defined BOTH in
@@ -43,10 +42,9 @@ const BASELINE = {
 
 /** Objects that must appear outside the chain — if one disappears, the inventory broke. */
 const MUST_APPEAR_OUTSIDE_CHAIN = [
-  // `enquiries` and `enquiry_metrics` were here until the baseline migration landed. They are
-  // deliberately removed: the whole point of that migration was that these objects should no
-  // longer be reachable only outside the chain. What remains is the staged access model,
-  // which is genuinely outside and must stay visible.
+  // `enquiries` and `enquiry_metrics` used to be outside the chain. The five historical
+  // migrations now establish them; what remains here is the staged access model, which is
+  // genuinely outside the chain and must stay visible.
   ['table', 'workspace_managers'],
   ['policy', 'growth_tasks_staff'],
 ];
@@ -66,10 +64,9 @@ const test = (name, fn) => {
 };
 
 test('the repository CAN now be rebuilt from migrations alone for the production schema', () => {
-  // Inverted on 2026-12-12. This previously asserted the opposite — that a migration-only
-  // reconstruction was impossible — because `enquiries` had no migration and its definition
-  // lived only in a loose file. The baseline migration fixed that, so the assertion now
-  // guards the fix rather than the defect.
+  // Inverted on 2026-12-12. This previously asserted the opposite because `enquiries` had no
+  // migration and its definition lived only in a loose file. The five-file historical chain
+  // now captures those changes, so this assertion guards the migration-only reconstruction.
   //
   // Scoped honestly: this covers the objects that correspond to the PRODUCTION schema. The
   // staged access model remains outside the chain by design and is counted separately below.

@@ -4404,14 +4404,16 @@ body::after {
     .kv-hero-figure figcaption,
     .kv-project figcaption,
     .kv-detail-hero > p:not(.kv-label),
-    .kv-service-tile > span:not([class]),
     .kv-faq details p,
     .kv-contact aside p
   ) {
   color: var(--stage-muted);
 }
-:root[data-palette='stage'] #main .kv-service-tile strong {
+:root[data-palette='stage'] #main .kv-service-tile > strong {
   color: var(--stage-text);
+}
+:root[data-palette='stage'] #main .kv-service-tile > span:not([class]) {
+  color: var(--stage-muted);
 }
 :root[data-palette='stage'] #main .svc-back {
   color: #253a5a;

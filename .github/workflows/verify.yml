@@ -63,6 +63,10 @@ jobs:
       # migration sequence, on an embedded PostgreSQL. No server needed.
       - name: Migration sequence (fresh install + resulting security state)
         run: npm run test:migrations
+      # Replays the full canonical history and compares every public table/view and
+      # column name against the reviewed local schema contract.
+      - name: Migration schema contract (all tables and fields created)
+        run: npm run test:migration-schema-contract
       # Atomicity: a migration that fails part-way must not leave a half-migrated schema.
       # Proves the property, not just the presence of BEGIN/COMMIT.
       - name: Migration atomicity (no partial application on failure)
@@ -98,11 +102,10 @@ jobs:
       # caught, so it does not pass vacuously.
       - name: Privilege regression guard (no future migration reopens the exposure)
         run: npm run test:privilege-regression
-      # The baseline migration was written by hand from captured ledger SQL. This applies it
-      # to an empty database and compares the CATALOG against recorded production truth,
-      # column name by column name. Mutation-tested against a renamed column and a reverted
-      # metrics body.
-      - name: Enquiries baseline fidelity (replay matches production truth)
+      # The five historical Enquiries migrations were reconstructed from archived ledger SQL.
+      # This replays them in order on an empty database and compares the CATALOG against
+      # recorded production truth, column name by column name.
+      - name: Enquiries history fidelity (replay matches production truth)
         run: npm run test:baseline-fidelity
       # Four loose SQL files are kept as provenance. This fails if a new one appears that
       # nobody classified, or if one starts declaring objects the chain does not establish.
@@ -134,16 +137,19 @@ jobs:
       # of the completeness suite and asserts row fidelity at production volume.
       - name: Restore drill (structure + data round trip)
         run: npm run test:dr-drill
-      # Compares each production ledger entry's stored SQL with the repository migration.
-      # Read-only: it reads an evidence file, never a database.
+      # Compares archived production SQL evidence with the current canonical migration paths.
+      # Read-only: it reads evidence files, never a database.
       - name: Migration ledger SQL equivalence
         run: npm run verify:ledger-sql
-      # Two prior documents establish the version/name mismatch; neither asked whether the
-      # repository files hold the SAME statements production recorded. This pins that answer:
-      # 11 of 12 shared migrations are statement-identical, so 9 version mismatches are
-      # bookkeeping. It also pins the one REAL divergence and forbids renumbering to hide it.
-      - name: Ledger content equivalence (no silent renumbering or history rewrite)
+      # The checked-in evidence records the pre-mapping version/name mismatches and SQL
+      # comparison. This verifies those historical findings remain documented, while the
+      # working migration directory matches the archived canonical 28-entry manifest.
+      - name: Ledger content evidence and canonical migration map
         run: npm run test:ledger-integrity
+      # Replays the mapped 28-file history against archived version/SQL evidence using only
+      # a disposable in-memory database; it never contacts Supabase.
+      - name: Migration-history reconstruction rehearsal (offline)
+        run: npm run test:migration-history-rehearsal
       # `public.enquiries` and its neighbours were originally created by
       # `create extension ... with schema public`, which parks extension objects in `public`.
       # This lints for extension creation without an explicit schema.

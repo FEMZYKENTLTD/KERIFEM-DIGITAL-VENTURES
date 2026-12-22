@@ -22,7 +22,7 @@ import './growth.css';
 
 export default async function GrowthLayout({ children }: { children: React.ReactNode }) {
   const db = await requireOwner();
-  // null → migration 20261201000002 not applied yet → badge simply hidden.
+  // null → task-assignment migration 20261220124951 not applied yet → badge simply hidden.
   const unread = await fetchUnreadNotificationCount(db);
   const links = [
     ['/admin', 'Owner dashboard', ArrowLeft],

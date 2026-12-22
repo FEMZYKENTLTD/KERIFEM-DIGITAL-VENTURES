@@ -1,14 +1,13 @@
 /**
- * Prove that production's recorded migration SQL is semantically the same as the repository's
- * migration files — despite different version numbers and (in one case) different statement
- * order.
+ * Compare archived production migration SQL with the repository's current canonical migration
+ * paths. The captured SQL evidence predates the version/name mapping now applied in this working
+ * tree; one historical entry also has a statement-grouping difference.
  *
  * Why this exists.
  *
- * The ledger reports 3 EXACT matches and 9 VERSION_DRIFT entries. "Version drift" sounds like
- * a defect, and the earlier reports treated it as one: the repository cannot reconstruct
- * production because the numbers do not line up. That framing is misleading, and this script
- * establishes what is actually true.
+ * The archived ledger recorded 3 exact and 9 drifted prefixes before reconciliation. Those
+ * labels are retained as historical evidence, while this test ensures the mapped local files
+ * preserve the captured SQL content and use the captured canonical versions.
  *
  * The `supabase_migrations.schema_migrations` table stores the *text of the SQL that was
  * applied* in a `statements` array. That is the ground truth for what production received —
@@ -71,7 +70,7 @@ const test = async (name, fn) => {
 
 const capture = JSON.parse(readFileSync(CAPTURE, 'utf8'));
 
-await test('capture: 12 version-drift entries are recorded', async () => {
+await test('capture: all twelve shared SQL entries are recorded', async () => {
   const n = Object.keys(capture.entries).length;
   if (n !== 12) throw new Error(`expected 12 captured entries, found ${n}`);
 });
@@ -84,11 +83,12 @@ const KNOWN_TEXT_DIFF = new Set(['growthos_gmail_connection']);
 const textResults = [];
 
 for (const [version, e] of Object.entries(capture.entries)) {
-  textResults.push({ version, name: e.name, file: e.repo_file, ...compareText(e) });
+  const file = `${version}_${e.name}.sql`;
+  textResults.push({ version, name: e.name, file, ...compareText(version, e) });
 }
 
-function compareText(e) {
-  const repoPath = path.join(MIGDIR, e.repo_file);
+function compareText(version, e) {
+  const repoPath = path.join(MIGDIR, `${version}_${e.name}.sql`);
   let body;
   try {
     body = readFileSync(repoPath, 'utf8');
@@ -143,7 +143,8 @@ await test('text: no migration file is missing from the repository', async () =>
 
 await test('semantics: statement sets match once order is disregarded', async () => {
   const e = capture.entries[capture.gmail_version];
-  const repoNorm = normalise(readFileSync(path.join(MIGDIR, e.repo_file), 'utf8'));
+  const repoFile = `${capture.gmail_version}_${e.name}.sql`;
+  const repoNorm = normalise(readFileSync(path.join(MIGDIR, repoFile), 'utf8'));
   const prodNorm = normalise(e.sql);
   const a = statementSet(repoNorm);
   const b = statementSet(prodNorm);
@@ -181,38 +182,26 @@ await test('semantics: the catalog equivalence result is recorded and is true', 
 // Version mechanics: why the numbers disagree at all.
 // ---------------------------------------------------------------------------------------
 
-await test('versions: the three EXACT entries share a version; the nine drifted ones do not', async () => {
-  // The distinction matters and was initially got wrong here. `growthos_gmail_connection`
-  // is an EXACT match — same version on both sides — yet its stored SQL still differs in
-  // statement grouping. So "exact version" and "identical SQL text" are independent
-  // questions, and a report that conflates them will mis-describe both.
-  const EXACT = [
-    'growthos_gmail_connection',
-    'growthos_hunter_discovery_limiter',
-    'growthos_hunter_contacts',
-  ];
+await test('versions: archived capture records 3 exact and 9 drifted prefixes before reconciliation', async () => {
   let exactSeen = 0;
   let driftSeen = 0;
   for (const [version, e] of Object.entries(capture.entries)) {
-    const isExact = EXACT.includes(e.name);
-    if (isExact) {
-      exactSeen++;
-      if (e.repo_version !== version) {
-        throw new Error(
-          `${e.name} is classified EXACT but versions differ (${e.repo_version} vs ${version})`,
-        );
-      }
-    } else {
-      driftSeen++;
-      if (e.repo_version === version) {
-        throw new Error(`${e.name} is classified drift but the versions match`);
-      }
-    }
+    if (e.repo_version === version) exactSeen++;
+    else driftSeen++;
   }
   if (exactSeen !== 3)
-    throw new Error(`expected 3 exact matches in the capture, found ${exactSeen}`);
+    throw new Error(`expected 3 exact entries in the archived capture, found ${exactSeen}`);
   if (driftSeen !== 9)
-    throw new Error(`expected 9 drifted entries in the capture, found ${driftSeen}`);
+    throw new Error(`expected 9 drifted entries in the archived capture, found ${driftSeen}`);
+});
+
+await test('versions: all twelve canonical migration prefixes now match their recorded ledger versions', async () => {
+  const mismatched = textResults.filter((entry) => entry.file.slice(0, 14) !== entry.version);
+  if (mismatched.length) {
+    throw new Error(
+      `canonical version-prefix mismatch: ${mismatched.map((entry) => entry.file).join(', ')}`,
+    );
+  }
 });
 
 await test('versions: an EXACT version match can still differ in SQL text', async () => {
@@ -225,14 +214,10 @@ await test('versions: an EXACT version match can still differ in SQL text', asyn
   }
 });
 
-await test('versions: the drift versions look application-timed, not hand-rounded', async () => {
-  // This is the mechanism finding. Repo files use round or explicit timestamps
-  // (20261123000000, 20261128164319); production's drifted versions carry a seconds
-  // component clustered around the time the migration was applied, not authored.
-  // Two known CLI-applied files legitimately match exactly; the rest must not be equal.
-  const exact = Object.keys(capture.exact_matches || {});
+await test('versions: the archived ledger versions are valid 14-digit timestamps', async () => {
+  // This validates the captured production labels. The current repository filenames now use
+  // those canonical prefixes; the pre-mapping local prefixes remain in the archived evidence.
   for (const [version, e] of Object.entries(capture.entries)) {
-    if (exact.includes(e.name)) continue;
     if (!/^\d{14}$/.test(version))
       throw new Error(`${e.name}: version ${version} is not a 14-digit timestamp`);
   }

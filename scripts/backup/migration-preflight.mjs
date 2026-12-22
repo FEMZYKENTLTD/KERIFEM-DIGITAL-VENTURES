@@ -19,8 +19,10 @@
  */
 import { productionShaped } from './lib/shaped-db.mjs';
 
-const MIGRATION_08 = 'supabase/migrations/20261201000008_site_analytics_purge_hardening.sql';
-const MIGRATION_09 = 'supabase/migrations/20261201000009_anon_privilege_hardening.sql';
+const MIGRATION_08 =
+  'supabase/migrations/20261220130311_20261201000008_site_analytics_purge_hardening.sql';
+const MIGRATION_09 =
+  'supabase/migrations/20261220130325_20261201000009_anon_privilege_hardening.sql';
 
 const read = async (db, sql, params = []) => (await db.query(sql, params)).rows;
 

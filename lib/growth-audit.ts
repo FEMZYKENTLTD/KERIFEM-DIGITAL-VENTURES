@@ -1,7 +1,7 @@
 /**
  * Fail-closed gate for lifecycle/CRM audit integrity.
  *
- * Migration 20261201000007 derives every CRM/project/task audit row from an
+ * Migration 20261220130253_20261201000007_audit_event_integrity derives every CRM/project/task audit row from an
  * owner-session trigger. If that migration is not present, the business tables
  * would accept writes with NO audit row (the old client-side inserts were
  * silently dropped by the event constraint). Mutating server actions therefore

@@ -17,16 +17,14 @@
  *     is only a problem if it is ever retried, and the release runbook says it must
  *     not be. The list is printed so a regression is visible.
  *
- * The production base schema (`enquiries`) and Supabase's `auth`/`storage` schemas
- * are stubbed to the shape the repository migrations actually depend on. They are
- * not in this repository — that is itself a documented release blocker — so the
- * stub is deliberately minimal and is called out in the output.
+ * The Enquiries table is created and evolved by the first five repository migrations.
+ * Supabase's `auth` and `storage` schemas are external platform prerequisites, so this
+ * test stubs only those surfaces to the shape the migration chain actually depends on.
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { enquiriesFullSql } from './base-schema.mjs';
 
 const require = createRequire(import.meta.url);
 import path from 'node:path';
@@ -76,11 +74,8 @@ const bootstrap = ({ supabaseDefaultPrivileges }) => `
     owner uuid, created_at timestamptz default now(), updated_at timestamptz
   );
 
-  -- Production base table created by a migration that is applied in the hosted
-  -- project but absent from this repository (deliverable 15). The stub mirrors
-  -- the live table's security posture too: production has RLS enabled with zero
-  -- policies, which is what makes it service-role-only. A stub without RLS would
-  -- make this test report a failure that exists only in the test.
+  -- Fresh-install tests do not pre-create public.enquiries: the first five canonical
+  -- history migrations create and evolve it, so this test must exercise them in order.
   ${
     supabaseDefaultPrivileges
       ? `grant usage on schema public to anon, authenticated, service_role;
@@ -88,13 +83,6 @@ const bootstrap = ({ supabaseDefaultPrivileges }) => `
             grant all on tables to anon, authenticated, service_role;`
       : ''
   }
-
-  -- The production base schema now lives in the migration chain
-  -- (supabase/migrations/20261121000000_enquiries_baseline.sql) and is read from there, so
-  -- this fixture cannot drift from it. It is still *stubbed before* the chain runs, because
-  -- this harness measures "apply every migration to a database that already looks like
-  -- production" — which is the situation the unapplied migrations will actually meet.
-  ${enquiriesFullSql()}
 `;
 
 const fresh = async (shape = { supabaseDefaultPrivileges: false }) => {
@@ -131,7 +119,9 @@ for (const file of files) {
 note(freshFailures === 0, `all ${files.length} migrations apply on a fresh database`);
 const installed = (
   await db.query(
-    `select count(*)::int as n from information_schema.tables where table_schema='public'`,
+    `select count(*)::int as n from pg_class c
+       join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind in ('r','p')`,
   )
 ).rows[0].n;
 

@@ -1,8 +1,8 @@
 -- Disposable PostgreSQL only. Synthetic users/rows. Everything rolls back.
--- Regression for 20261201000007: lifecycle/CRM audit integrity.
-\ir ../../supabase/migrations/20261201000007_audit_event_integrity.sql
+-- Regression for 20261220130253_20261201000007_audit_event_integrity.
+\ir ../../supabase/migrations/20261220130253_20261201000007_audit_event_integrity.sql
 -- Reapply to prove idempotence.
-\ir ../../supabase/migrations/20261201000007_audit_event_integrity.sql
+\ir ../../supabase/migrations/20261220130253_20261201000007_audit_event_integrity.sql
 begin;
 
 insert into auth.users(id,email,email_confirmed_at) values

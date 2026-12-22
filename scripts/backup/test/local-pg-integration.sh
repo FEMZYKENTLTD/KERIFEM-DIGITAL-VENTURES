@@ -52,38 +52,21 @@ echo "== applying fixture + real repo migrations"
 # roles, storage mock) — a disposable Supabase project provides these natively.
 "$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -q -d "$DB_DST" -f "$FIXTURE" >/dev/null
 "$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -q -d "$DB_SRC" -f "$FIXTURE" >/dev/null
-echo "== applying production SQL bootstrap (supabase/*.sql)"
-# ORDER MATTERS, and it used to be wrong.
-#
-# The four loose files under supabase/ all ALTER or GRANT ON `public.enquiries`, which the
-# baseline migration creates (20261121000000_enquiries_baseline). Applying them BEFORE the
-# migrations therefore failed on the first one with `relation "public.enquiries" does not exist`
-# and `set -e` aborted the whole drill -- which is why this suite had never actually reached
-# pg_dump. They are production-only patches to an EXISTING enquiries installation, so they belong
-# after the migration that creates it, exactly as production would have applied them.
-#
-# The enquiries baseline goes first and on its own, because it is a real migration and every one
-# of those loose files depends on the table it creates.
-"$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -q -d "$DB_SRC" \
-  -f "$ROOT/supabase/migrations/20261121000000_enquiries_baseline.sql" >/dev/null
-"$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -q -d "$DB_SRC" \
-  -c "insert into supabase_migrations.schema_migrations(version, name) values ('20261121000000', '20261121000000_enquiries_baseline.sql') on conflict do nothing;" >/dev/null
-for sql in "$ROOT"/supabase/*.sql; do
-  "$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -q -d "$DB_SRC" -f "$sql" >/dev/null
-done
+echo "== applying all canonical migration files in version order"
+# The five historical Enquiries entries are now ordinary canonical migrations. Loose SQL
+# files under supabase/ remain provenance/reference material and are not replayed here.
 for migration in "$ROOT"/supabase/migrations/*.sql; do
-  case "$(basename "$migration")" in
-    20261121000000_enquiries_baseline.sql) continue ;; # already applied above
-  esac
-  version="$(basename "$migration" | cut -d_ -f1)"
+  stem="$(basename "$migration" .sql)"
+  version="${stem%%_*}"
+  name="${stem#*_}"
   "$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -q -d "$DB_SRC" -f "$migration" >/dev/null
   "$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -q -d "$DB_SRC" \
-    -c "insert into supabase_migrations.schema_migrations(version, name) values ('$version', '$(basename "$migration")') on conflict do nothing;" >/dev/null
+    -c "insert into supabase_migrations.schema_migrations(version, name) values ('$version', '$name') on conflict do nothing;" >/dev/null
 done
 
 if [ "${GROWTHOS_DB_DRILL:-0}" = 1 ]; then
   echo "== reapply document identity migration on disposable schema"
-  "$PSQL" -v ON_ERROR_STOP=1 -q -d "$DB_SRC" -f "$ROOT/supabase/migrations/20261201000006_document_event_identity.sql"
+  "$PSQL" -v ON_ERROR_STOP=1 -q -d "$DB_SRC" -f "$ROOT/supabase/migrations/20261220130230_20261201000006_document_event_identity.sql"
 fi
 
 echo "== seeding synthetic data with tricky values"

@@ -1,7 +1,7 @@
 -- Provenance note: this repository file is SQL source, not execution-status metadata.
 -- Authorization, ledger presence, catalog evidence, and chronology are documented separately in
 -- docs/production-migration-execution-2026-12-06.md.
--- Hardens public.purge_site_analytics (created by 20261130000000_site_analytics).
+-- Hardens public.purge_site_analytics (created by 20261130173227_site_analytics).
 --
 -- Reproduced from the production catalog (read-only, project
 -- enhvqlqsuulfjyvmqxxv, 2026-12-06) and from the migration source:

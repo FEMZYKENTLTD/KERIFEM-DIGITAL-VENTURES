@@ -26,7 +26,7 @@ const MIGRATIONS = path.join(repoRoot, 'supabase/migrations');
 /** Apply every migration up to and including `upto` (or all when omitted). */
 async function buildTo(upto) {
   const { shapedScaffold } = await import('../backup/lib/shaped-db.mjs');
-  const db = await shapedScaffold();
+  const db = await shapedScaffold({ includeBaseSchema: false });
   const files = readdirSync(MIGRATIONS)
     .filter((f) => f.endsWith('.sql'))
     .sort();
@@ -50,7 +50,7 @@ const test = async (name, fn) => {
 };
 
 // State after the last pre-hardening migration: the "before" the package documents.
-const BEFORE = '20261201000005_backup_runs.sql';
+const BEFORE = '20261220130215_20261201000005_backup_runs.sql';
 
 await test('before: client roles can execute the purge function', async () => {
   const db = await buildTo(BEFORE);
@@ -241,9 +241,12 @@ await test('after: customer enquiries remain unreachable by BOTH client roles', 
 await test('migration 09 is safe to apply twice', async () => {
   // Forward-only does not mean un-runnable. If a partial release replays it, it must not
   // fail and must not leave anything open.
-  const db = await buildTo('20261201000009_anon_privilege_hardening.sql');
+  const db = await buildTo('20261220130325_20261201000009_anon_privilege_hardening.sql');
   await db.exec(
-    readFileSync(path.join(MIGRATIONS, '20261201000009_anon_privilege_hardening.sql'), 'utf8'),
+    readFileSync(
+      path.join(MIGRATIONS, '20261220130325_20261201000009_anon_privilege_hardening.sql'),
+      'utf8',
+    ),
   );
   const [r] = await rows(
     db,
@@ -260,7 +263,7 @@ await test('migration 10 guards every ALTER on the role existing (structural)', 
   // without Supabase role names (the harness cannot build one). An unguarded ALTER would
   // abort the whole migration on any environment lacking anon/authenticated/service_role.
   const sql = readFileSync(
-    path.join(MIGRATIONS, '20261201000010_default_privilege_hardening.sql'),
+    path.join(MIGRATIONS, '20261220130352_20261201000010_default_privilege_hardening.sql'),
     'utf8',
   );
   const open = sql.indexOf('do $$');

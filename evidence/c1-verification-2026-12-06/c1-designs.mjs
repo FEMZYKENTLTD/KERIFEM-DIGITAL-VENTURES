@@ -119,7 +119,9 @@ function build(tag) {
   );
   // This comparison deliberately applies the repository schema only through D8, before the D1 fix.
   for (const f of readdirSync(path.join(ROOT, 'supabase/migrations'))
-    .filter((x) => x.endsWith('.sql') && x !== '20261206000000_growthos_c1_actor_kind.sql')
+    .filter(
+      (x) => x.endsWith('.sql') && x !== '20261220130436_20261206000000_growthos_c1_actor_kind.sql',
+    )
     .sort()) {
     let sql = readFileSync(path.join(ROOT, 'supabase/migrations', f), 'utf8').replace(
       /create extension[^;]*;/gi,

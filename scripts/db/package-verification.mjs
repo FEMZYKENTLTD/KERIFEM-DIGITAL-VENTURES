@@ -235,9 +235,9 @@ await check('replay: rebuilt fixture reproduces 13 tables with no anon access', 
 
 // Apply the remediation in order and re-measure.
 const MIT = (f) => read(path.join(repoRoot, 'supabase/migrations', f));
-await fixture.db.exec(MIT('20261201000009_anon_privilege_hardening.sql'));
-await fixture.db.exec(MIT('20261201000008_site_analytics_purge_hardening.sql'));
-await fixture.db.exec(MIT('20261201000010_default_privilege_hardening.sql'));
+await fixture.db.exec(MIT('20261220130325_20261201000009_anon_privilege_hardening.sql'));
+await fixture.db.exec(MIT('20261220130311_20261201000008_site_analytics_purge_hardening.sql'));
+await fixture.db.exec(MIT('20261220130352_20261201000010_default_privilege_hardening.sql'));
 
 await check('replay: after remediation no table exposes anon TRUNCATE', async () => {
   const [r] = await rows(
@@ -257,24 +257,23 @@ await fixture.db.close();
 const { UNAPPLIED_MIGRATIONS, APPLIED_REPO_MIGRATIONS, measure } =
   await import('./production-fidelity.test.mjs');
 
-await check('inventory: repo has 24 migrations, split 12 applied / 12 unapplied', () => {
-  // The 23-file production-reconciliation inventory was extended by the draft C1 migration.
-  // The live ledger still maps 12 repository files as applied; the enquiries baseline and
-  // C1 draft are both absent from that ledger. This check is repository inventory only and
-  // does not authorize or assert production application of either file.
+await check('inventory: repo has 28 migrations, split 17 archived-applied / 11 later', () => {
+  // The five historical Enquiries entries are first-class migrations now, replacing the
+  // consolidated pseudo-baseline. This count is checked against the archived 17-row fixture;
+  // it does not assert the current live ledger state or authorize a production replay.
   const total = readdirSync(path.join(repoRoot, 'supabase/migrations')).filter((f) =>
     f.endsWith('.sql'),
   ).length;
-  if (total !== 24) throw new Error(`expected 24 migration files, found ${total}`);
-  if (APPLIED_REPO_MIGRATIONS.length !== 12 || UNAPPLIED_MIGRATIONS.length !== 12) {
+  if (total !== 28) throw new Error(`expected 28 migration files, found ${total}`);
+  if (APPLIED_REPO_MIGRATIONS.length !== 17 || UNAPPLIED_MIGRATIONS.length !== 11) {
     throw new Error(
-      `expected 12 applied and 12 unapplied repo migrations, got ` +
-        `${APPLIED_REPO_MIGRATIONS.length} applied / ${UNAPPLIED_MIGRATIONS.length} unapplied`,
+      `expected 17 archived-applied and 11 later repo migrations, got ` +
+        `${APPLIED_REPO_MIGRATIONS.length} applied / ${UNAPPLIED_MIGRATIONS.length} later`,
     );
   }
   if (
-    !UNAPPLIED_MIGRATIONS.includes('20261206000000_growthos_c1_actor_kind') ||
-    APPLIED_REPO_MIGRATIONS.includes('20261206000000_growthos_c1_actor_kind')
+    !UNAPPLIED_MIGRATIONS.includes('20261220130436_20261206000000_growthos_c1_actor_kind') ||
+    APPLIED_REPO_MIGRATIONS.includes('20261220130436_20261206000000_growthos_c1_actor_kind')
   ) {
     throw new Error('the C1 draft must remain classified as unapplied, not production-applied');
   }

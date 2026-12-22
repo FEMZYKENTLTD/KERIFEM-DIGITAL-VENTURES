@@ -19,6 +19,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { ENQUIRIES_HISTORY_MIGRATIONS } from './base-schema.mjs';
 
 const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const LEDGER = path.join(
@@ -28,50 +29,31 @@ const LEDGER = path.join(
 const MIGRATIONS = path.join(repoRoot, 'supabase/migrations');
 
 /**
- * How a production ledger name maps onto a repository migration, where the versions differ.
- *
- * This is the crux of the mismatch: nine production entries carry a different *version*
- * from the repository file that created the same objects. The mapping is by migration
- * NAME, which is stable, rather than by version, which is not.
- *
- * `basis` records WHY each row maps — a name match, an explicit human decision, or unknown.
- * Anything marked 'unknown' must not be presented as reconciled.
+ * Exact mapping from the archived production ledger names to canonical repository migration
+ * stems. The five historical Enquiries entries are now represented as separate migration
+ * files; the other twelve mapped entries use their recorded ledger version prefixes.
  */
+const enquiriesNameMap = Object.fromEntries(
+  ENQUIRIES_HISTORY_MIGRATIONS.map((file) => {
+    const stem = path.basename(file, '.sql');
+    return [stem.replace(/^\d+_/, ''), stem];
+  }),
+);
+
 const NAME_TO_REPO = {
-  growthos_foundation: '20261123000000_growthos_foundation',
-  growthos_intelligence: '20261123010000_growthos_intelligence',
-  growthos_csv_import: '20261123020000_growthos_csv_import',
-  growthos_function_privileges: '20261123030000_growthos_function_privileges',
-  growthos_restrict_service_role: '20261123040000_growthos_restrict_service_role',
-  growthos_delete_prospect: '20261123050000_growthos_delete_prospect',
-  growthos_campaigns: '20261128090000_growthos_campaigns',
+  ...enquiriesNameMap,
+  growthos_foundation: '20261123185421_growthos_foundation',
+  growthos_intelligence: '20261123185452_growthos_intelligence',
+  growthos_csv_import: '20261123185503_growthos_csv_import',
+  growthos_function_privileges: '20261123185719_growthos_function_privileges',
+  growthos_restrict_service_role: '20261123190625_growthos_restrict_service_role',
+  growthos_delete_prospect: '20261123222646_growthos_delete_prospect',
   growthos_gmail_connection: '20261128164319_growthos_gmail_connection',
   growthos_hunter_discovery_limiter: '20261128182200_growthos_hunter_discovery_limiter',
   growthos_hunter_contacts: '20261128184655_growthos_hunter_contacts',
-  site_analytics: '20261130000000_site_analytics',
-  growthos_lifecycle: '20261130000001_growthos_lifecycle',
-  // Production-only entries: applied directly, no repository migration file exists.
-  create_private_enquiries: null,
-  enquiry_admin_and_metrics: null,
-  enquiry_notification_diagnostics: null,
-  enquiry_workflow_and_recycle_bin: null,
-  enquiry_metrics_orders_months: null,
-};
-
-/**
- * Repository versions that create the objects for a production-only ledger entry.
- *
- * `create_private_enquiries` is now covered by the baseline migration, which is the single
- * definition of the enquiries table. The other four remain loose SQL: their content is
- * either a fragment of, or superseded by, what production actually has. See
- * deliverables/production-reconciliation-2026-12-12/08-migration-reconciliation.md.
- */
-const PRODUCTION_ONLY_SOURCE = {
-  create_private_enquiries: 'supabase/migrations/20261121000000_enquiries_baseline.sql',
-  enquiry_admin_and_metrics: 'supabase/enquiry-admin.sql + supabase/enquiry-metrics.sql',
-  enquiry_notification_diagnostics: 'supabase/enquiry-notification-detail.sql',
-  enquiry_workflow_and_recycle_bin: 'supabase/enquiry-workflow.sql',
-  enquiry_metrics_orders_months: 'supabase/enquiry-metrics.sql',
+  growthos_campaigns: '20261128194439_growthos_campaigns',
+  site_analytics: '20261130173227_site_analytics',
+  growthos_lifecycle: '20261130173246_growthos_lifecycle',
 };
 
 const ledgerDoc = JSON.parse(readFileSync(LEDGER, 'utf8'));
@@ -107,18 +89,6 @@ for (const entry of ledger) {
       repo_file: null,
       classification: 'UNMAPPED_NAME',
       detail: 'no mapping decision recorded for this ledger name',
-    });
-    continue;
-  }
-
-  if (mapped === null) {
-    rows.push({
-      production_version: entry.version,
-      production_name: entry.name,
-      repo_file: PRODUCTION_ONLY_SOURCE[entry.name] ?? null,
-      classification: 'PRODUCTION_ONLY',
-      detail: mapped === null ? 'applied to production; no repository migration file' : '',
-      has_repo_source: Boolean(PRODUCTION_ONLY_SOURCE[entry.name]),
     });
     continue;
   }
@@ -261,13 +231,9 @@ function objectsCreatedBy(sql) {
 }
 
 const unapplied = repoRows.filter((r) => r.classification === 'UNAPPLIED');
-const appliedByName = new Set(
-  ledger.map((e) => (NAME_TO_REPO[e.name] ? NAME_TO_REPO[e.name].replace(/^\d+_/, '') : e.name)),
-);
-
-// Objects that exist in production: everything created by an applied migration, plus the
-// production-only base objects. Used to tell "depends on something missing" apart from
-// "depends on something production has".
+// Objects present in the archived production schema: everything created by a mapped
+// historical migration, plus known catalog objects retained here as dependency-analysis
+// safeguards for constructs the lightweight SQL parser may not recognize.
 const appliedFiles = repoRows.filter((r) => r.classification !== 'UNAPPLIED');
 const existsInProduction = new Set();
 for (const r of appliedFiles) {
@@ -275,7 +241,7 @@ for (const r of appliedFiles) {
     existsInProduction.add(o);
   }
 }
-// Base objects that production definitely has (verified live 2026-12-12).
+// Additional objects present in the archived schema snapshot (read-only capture dated 2026-12-12).
 for (const t of [
   'enquiries',
   'growth_prospects',
@@ -336,7 +302,9 @@ const summary = {
   unapplied_blocked_on_missing_objects: orderedUnapplied.filter(
     (r) => r.safe_order === 'blocked-on-missing-object',
   ).length,
-  values_agree_with_production: rows.every((r) => r.classification !== 'UNMAPPED_NAME'),
+  values_agree_with_production: rows.every((r) =>
+    ['EXACT', 'PRODUCTION_ONLY'].includes(r.classification),
+  ),
 };
 
 const result = {

@@ -59,8 +59,8 @@ const INTENTIONAL = {
     'The fixture builds the repository migration set, including C1. The baseline encodes a ' +
     'pre-C1/pre-hardening object state; separate current production evidence records the ' +
     'later ledger and catalog observations. This fixture does not establish live parity or ' +
-    'execution chronology. Production also has the five enquiry_* migrations that exist ' +
-    'only in the hosted project, reconstructed in the fixture from supabase/enquiries.sql. ' +
+    'execution chronology. The five historical Enquiries entries are now represented by ' +
+    'the first five canonical repository migrations and reused by the shaped fixture. ' +
     'Objects that differ from the captured baseline are listed as KNOWN_GAPS below rather ' +
     'than hidden.',
   forceRls: 'Neither side uses FORCE ROW LEVEL SECURITY; asserted equal, not assumed.',
@@ -255,8 +255,8 @@ check(
 // This fixture intentionally represents the 2026-12-10 pre-hardening baseline by
 // applying the repository set with applySecurity:false. Functions absent from that
 // captured baseline are therefore fixture-only here; this does not describe the current
-// production schema.
-const prodOnlyExpected = ['enquiry_metrics'];
+// production schema. The five historical Enquiries migrations now create enquiry_metrics()
+// in the repository, so it belongs in the compared set on both sides.
 const fixtureOnlyExpected = [
   ...(baseline.privilege_facts.functions_created_by_unapplied_december_migrations ?? []),
   // C1 was absent from the 2026-12-10 baseline; this historical fixture contains it.
@@ -276,17 +276,9 @@ const prodPinned = baseline.privilege_facts.functions_search_path_pinned_by_name
 const fxPinnedEmpty = fxPinned.filter(
   (f) => f !== 'purge_site_analytics' && !fixtureOnlyExpected.includes(f),
 );
-// Production IS compared on enquiry_metrics.
-//
-// This used to strip `prodOnlyExpected` (= ['enquiry_metrics']) from the PRODUCTION side while
-// leaving it on the fixture side. Both sides have it pinned to an empty search_path, so the
-// only effect was to report it as "fixture-only" and fail the check -- a false negative that
-// asserted nothing. `prodOnlyExpected` means "production has it and the repository migrations
-// do not create it"; it never meant "skip comparing it". The fixture reconstructs it from
-// supabase/enquiry-metrics.sql, which is exactly the reconstruction this check exists to
-// verify, so excluding it disabled the verification of its own declared gap.
+// The Enquiries history, including enquiry_metrics(), is represented in the canonical
+// migration files. Compare its pinned search_path like every other shared function.
 const prodPinnedEmpty = prodPinned.filter((f) => f !== 'purge_site_analytics');
-void prodOnlyExpected;
 check(
   'the same functions pin search_path empty, by name',
   prodPinnedEmpty.length > 0 &&
@@ -359,13 +351,8 @@ const KNOWN_GAPS = [
     impact:
       'this is a fixture-versus-historical-baseline difference only. The owner decision recorded 2026-12-06 authorized C1, and separate execution/catalog evidence supports application; this test does not establish event timing or live production parity.',
   },
-  {
-    what: 'enquiry_metrics is reconstructed from the prod-only migration rather than reproduced from its file, which is not in this repository.',
-    impact:
-      'its body may differ in detail; what is asserted is that it exists, is pinned to an empty search_path, and is SECURITY INVOKER.',
-  },
 ];
-check('every known gap is declared', KNOWN_GAPS.length === 6, `${KNOWN_GAPS.length} gaps declared`);
+check('every known gap is declared', KNOWN_GAPS.length === 5, `${KNOWN_GAPS.length} gaps declared`);
 
 const failed = results.filter((r) => !r.ok);
 console.log(

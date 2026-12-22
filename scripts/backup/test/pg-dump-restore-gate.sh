@@ -107,20 +107,15 @@ echo "== building the source database"
 "$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -q -d "$DB_DST" \
   -f "$ROOT/scripts/backup/test/local-pg-fixture.sql" >/dev/null
 
-# The enquiries baseline creates the table every loose supabase/*.sql patches.
-"$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -q -d "$DB_SRC" \
-  -f "$ROOT/supabase/migrations/20261121000000_enquiries_baseline.sql" >/dev/null
-"$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -q -d "$DB_SRC" \
-  -c "insert into supabase_migrations.schema_migrations(version,name) values ('20261121000000','20261121000000_enquiries_baseline.sql') on conflict do nothing;" >/dev/null
-for sql in "$ROOT"/supabase/*.sql; do
-  "$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -q -d "$DB_SRC" -f "$sql" >/dev/null
-done
+# The five historical Enquiries entries are now ordinary canonical migrations. The loose
+# SQL files under supabase/ remain provenance/reference material and are not replayed here.
 for migration in "$ROOT"/supabase/migrations/*.sql; do
-  case "$(basename "$migration")" in 20261121000000_enquiries_baseline.sql) continue ;; esac
-  version="$(basename "$migration" | cut -d_ -f1)"
+  stem="$(basename "$migration" .sql)"
+  version="${stem%%_*}"
+  name="${stem#*_}"
   "$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -q -d "$DB_SRC" -f "$migration" >/dev/null
   "$PSQL" -h 127.0.0.1 -p "$PORT" -U postgres -q -d "$DB_SRC" \
-    -c "insert into supabase_migrations.schema_migrations(version,name) values ('$version','$(basename "$migration")') on conflict do nothing;" >/dev/null
+    -c "insert into supabase_migrations.schema_migrations(version,name) values ('$version','$name') on conflict do nothing;" >/dev/null
 done
 
 echo "== seeding representative data"

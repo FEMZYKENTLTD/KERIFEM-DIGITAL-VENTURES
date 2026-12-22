@@ -135,7 +135,7 @@ export default async function BackupPage({
     },
     {
       label:
-        'Backup runs ledger migration applied (supabase/migrations/20261201000005_backup_runs.sql)',
+        'Backup runs ledger migration applied (supabase/migrations/20261220130215_20261201000005_backup_runs.sql)',
       state: ledgerReady ? 'done' : 'pending',
     },
   ];
@@ -161,16 +161,16 @@ export default async function BackupPage({
       <div className="backup-banner" role="status">
         <strong>Honest status:</strong> no off-site backup is configured yet, and no
         disposable-project restore drill has been run. Everything below reads from the backup ledger
-        (<code>growth_backup_runs</code>) once migration <code>20261201000005_backup_runs.sql</code>{' '}
-        is applied — until then this page reports what is missing rather than implying protection
-        that does not exist.
+        (<code>growth_backup_runs</code>) once migration{' '}
+        <code>20261220130215_20261201000005_backup_runs.sql</code> is applied — until then this page
+        reports what is missing rather than implying protection that does not exist.
       </div>
 
       {!ledgerReady && (
         <div className="admin-notice" role="alert">
           The backup ledger is not readable yet ({error?.message?.slice(0, 140)}). Apply the pending
-          migration <code>supabase/migrations/20261201000005_backup_runs.sql</code> when the owner
-          approves. Automated backup runs will still print their own evidence logs.
+          migration <code>supabase/migrations/20261220130215_20261201000005_backup_runs.sql</code>{' '}
+          when the owner approves. Automated backup runs will still print their own evidence logs.
         </div>
       )}
 

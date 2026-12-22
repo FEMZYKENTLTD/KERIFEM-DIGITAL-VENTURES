@@ -5,23 +5,24 @@
  *
  * The repository already has a "production-shaped" fixture (`productionShaped()` in
  * scripts/backup/lib/shaped-db.mjs`), but it applies the WHOLE repository migration set,
- * including the December migrations that production has never received. Measured on
- * 2026-12-12:
+ * including later migrations absent from the archived production snapshot. Recorded in the
+ * read-only 2026-12-12 evidence:
  *
- *     productionShaped()            -> 34 tables, 2 tables with anon TRUNCATE
- *     production (live)             -> 28 tables, 15 tables with anon TRUNCATE
+ *     productionShaped()                 -> 34 tables, 2 tables with anon TRUNCATE
+ *     archived production snapshot       -> 28 tables, 15 tables with anon TRUNCATE
  *
- * That is not a rounding error. `20261201000004_growthos_lifecycle_owner_policies` —
+ * That is not a rounding error. `20261220125021_growthos_lifecycle_owner_policies` —
  * whose stated purpose is creating owner policies — also revokes ALL table privileges from
  * `anon` across thirteen tables. So the moment that migration is applied, every
- * anon-TRUNCATE measurement in the fixture collapses from 15 to 2. Any preflight that
- * builds its "before" from the full repository set is measuring a state production has
- * never been in, and will report a smaller exposure than the real one.
+ * anon-TRUNCATE measurement in the fixture collapses from 15 to 2. A preflight that
+ * builds its "before" from the full repository set therefore does not reproduce the
+ * archived 28-table snapshot and reports a smaller exposure than that capture.
  *
- * This harness builds the ACTUAL production state: the scaffold plus exactly the twelve
- * migrations production has applied (under their production versions), and nothing more.
- * Verified against live read-only queries: 28 tables, 15 anon-TRUNCATE, 34 policies,
- * 15 functions, 8 enquiries columns.
+ * This harness builds the archived 17-entry production state: the Supabase-shaped scaffold
+ * plus exactly the five Enquiries and twelve mapped migrations recorded in that snapshot.
+ * The archived capture records 28 tables, 15 anon-TRUNCATE, 34 policies, 15 functions,
+ * and 8 Enquiries columns. This test reproduces those saved metrics locally; it performs
+ * no live query.
  *
  * It also provides the ordered-application environment used to prove that the pending
  * migrations can be applied, in order, without violating a dependency — and that the same
@@ -33,58 +34,48 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { ENQUIRIES_HISTORY_MIGRATIONS } from './base-schema.mjs';
 
 const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const MIGRATIONS = path.join(repoRoot, 'supabase/migrations');
 
 /**
- * Production's ledger, mapped to repository files, in production application order.
- * Sources: supabase_migrations.schema_migrations (17 entries, read-only 2026-12-12) and
- * the name->version mapping in scripts/db/ledger-reconciliation.mjs.
- *
- * The five production-only entries (`create_private_enquiries` and the four `enquiry_*`)
- * have no repository migration; their objects come from `supabase/enquiries.sql` and the
- * sibling loose SQL files, which is exactly the architecture defect this phase documents.
- * The scaffold supplies them so the base state matches.
+ * The 17 migrations recorded in the archived 2026-12-12 ledger snapshot, in exact version order.
+ * The five Enquiries entries are ordinary canonical files now; the remaining twelve are the
+ * earlier GrowthOS/site migrations.
  */
 export const APPLIED_REPO_MIGRATIONS = [
-  '20261123000000_growthos_foundation',
-  '20261123010000_growthos_intelligence',
-  '20261123020000_growthos_csv_import',
-  '20261123030000_growthos_function_privileges',
-  '20261123040000_growthos_restrict_service_role',
-  '20261123050000_growthos_delete_prospect',
-  '20261128090000_growthos_campaigns',
+  ...ENQUIRIES_HISTORY_MIGRATIONS.map((file) => path.basename(file, '.sql')),
+  '20261123185421_growthos_foundation',
+  '20261123185452_growthos_intelligence',
+  '20261123185503_growthos_csv_import',
+  '20261123185719_growthos_function_privileges',
+  '20261123190625_growthos_restrict_service_role',
+  '20261123222646_growthos_delete_prospect',
   '20261128164319_growthos_gmail_connection',
   '20261128182200_growthos_hunter_discovery_limiter',
   '20261128184655_growthos_hunter_contacts',
-  '20261130000000_site_analytics',
-  '20261130000001_growthos_lifecycle',
+  '20261128194439_growthos_campaigns',
+  '20261130173227_site_analytics',
+  '20261130173246_growthos_lifecycle',
 ];
 
-/** The twelve repository migrations not represented in production's ledger, in dependency order. */
+/** The 11 later repository files, in dependency/version order, for the disposable fixture. */
 export const UNAPPLIED_MIGRATIONS = [
-  // The enquiries baseline. Production already HAS these objects (they were created through
-  // ledger entries that have no repository migration), so the ledger has no entry for this
-  // version. It is unapplied in the ledger sense, and harmless to apply: every statement in
-  // it is `if not exists` / conditional.
-  '20261121000000_enquiries_baseline',
-  '20261201000001_attribution_view_service_role',
-  '20261201000002_task_assignment_notifications',
-  '20261201000003_document_management',
-  '20261201000004_growthos_lifecycle_owner_policies',
-  '20261201000005_backup_runs',
-  '20261201000006_document_event_identity',
-  '20261201000007_audit_event_integrity',
-  '20261201000008_site_analytics_purge_hardening',
-  '20261201000009_anon_privilege_hardening',
-  '20261201000010_default_privilege_hardening',
-  // A draft C1 migration absent from the hosted migration ledger. It is included only in
-  // this disposable fixture; its presence here is not production approval or application.
-  '20261206000000_growthos_c1_actor_kind',
+  '20261220124909_20261201000001_attribution_view_service_role',
+  '20261220124951_task_assignment_notifications',
+  '20261220125007_document_management',
+  '20261220125021_growthos_lifecycle_owner_policies',
+  '20261220130215_20261201000005_backup_runs',
+  '20261220130230_20261201000006_document_event_identity',
+  '20261220130253_20261201000007_audit_event_integrity',
+  '20261220130311_20261201000008_site_analytics_purge_hardening',
+  '20261220130325_20261201000009_anon_privilege_hardening',
+  '20261220130352_20261201000010_default_privilege_hardening',
+  '20261220130436_20261206000000_growthos_c1_actor_kind',
 ];
 
-/** Live production values, read-only, 2026-12-12. The harness must reproduce these. */
+/** Archived read-only values recorded 2026-12-12; not a fresh live production query. */
 export const PRODUCTION_TRUTH = {
   tables: 28,
   policies: 15,
@@ -108,36 +99,14 @@ async function applyFiles(db, files) {
   return failures;
 }
 
-/**
- * The base objects that production has but no migration creates.
- *
- * Production's ledger records five migrations for which the repository has no migration
- * file at all (`create_private_enquiries` and the four `enquiry_*` entries). Their objects
- * live in standalone SQL under `supabase/`. The scaffold reproduces `enquiries` itself but
- * NOT `enquiry_metrics`, so without this the harness is one function short of production:
- * 14 functions instead of 15.
- *
- * That gap is the architecture defect in miniature — the harness cannot reach the real
- * state using only version-controlled migrations, because the migrations do not describe
- * the whole schema. Applying this file is a TEST-FIXTURE action reproducing what production
- * already has; it is not a claim that this is how production should be built.
- */
-export const LOOSE_BASE_SQL = ['supabase/enquiry-metrics.sql'];
+/** No extra loose SQL is needed: the recorded Enquiries history is in the canonical chain. */
+export const LOOSE_BASE_SQL = [];
 
-/** A database in the real production state. */
+/** Rebuild the archived 17-entry production state from migration files only. */
 export async function productionBase() {
   const { shapedScaffold } = await import('../backup/lib/shaped-db.mjs');
-  const db = await shapedScaffold();
+  const db = await shapedScaffold({ includeBaseSchema: false });
   const failures = await applyFiles(db, APPLIED_REPO_MIGRATIONS);
-  // Reproduce the production-only objects that no migration provides. Failures here are
-  // recorded, not swallowed, so a genuine problem cannot masquerade as a fixture detail.
-  for (const rel of LOOSE_BASE_SQL) {
-    try {
-      await db.exec(readFileSync(path.join(repoRoot, rel), 'utf8'));
-    } catch (err) {
-      failures.push({ file: rel, error: err.message.split('\n')[0] });
-    }
-  }
   return { db, failures };
 }
 
@@ -212,13 +181,13 @@ if (isMain) {
     }
   };
 
-  await test('the twelve applied migrations all apply cleanly', async () => {
+  await test('the 17 migrations in the archived applied set all apply cleanly', async () => {
     const { db, failures } = await productionBase();
     await db.close();
     assert.deepEqual(failures, [], `migrations failed: ${JSON.stringify(failures)}`);
   });
 
-  await test('the base state reproduces production exactly', async () => {
+  await test('the base state reproduces the archived production snapshot metrics', async () => {
     const { db } = await productionBase();
     const m = await measure(db);
     await db.close();
@@ -255,7 +224,7 @@ if (isMain) {
     );
   });
 
-  await test('all twelve pending migrations apply, in order, with no failures', async () => {
+  await test('all eleven later migrations apply, in order, with no failures', async () => {
     const { db, failures } = await productionPlusPending();
     await db.close();
     assert.deepEqual(
@@ -343,7 +312,10 @@ if (isMain) {
     let failed = null;
     try {
       await db.exec(
-        readFileSync(path.join(MIGRATIONS, '20261201000006_document_event_identity.sql'), 'utf8'),
+        readFileSync(
+          path.join(MIGRATIONS, '20261220130230_20261201000006_document_event_identity.sql'),
+          'utf8',
+        ),
       );
     } catch (err) {
       failed = err.message;

@@ -46,9 +46,9 @@ do $$ begin
   end if;
 end $$;
 
-\ir ../../supabase/migrations/20261201000009_anon_privilege_hardening.sql
+\ir ../../supabase/migrations/20261220130325_20261201000009_anon_privilege_hardening.sql
 -- Idempotence.
-\ir ../../supabase/migrations/20261201000009_anon_privilege_hardening.sql
+\ir ../../supabase/migrations/20261220130325_20261201000009_anon_privilege_hardening.sql
 
 do $$
 declare
