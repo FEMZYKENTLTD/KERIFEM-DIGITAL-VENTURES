@@ -234,6 +234,10 @@ jobs:
       # Every variable the code reads must be documented for a fresh clone.
       - name: Environment variable documentation
         run: npm run test:env-example
+      # Vercel Git integration must skip production releases unless explicitly authorized,
+      # while continuing to build PR and branch previews.
+      - name: Vercel deployment authorization guard
+        run: npm run test:vercel-ignore-build
       # Six incompatible D-numbering schemes accumulated because nothing checked them, and
       # "approve D7" resolved to two different actions depending on which document was open.
       # This fails if any document defines a decision register without either being the
