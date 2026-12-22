@@ -199,22 +199,9 @@ export default async function ServiceDetail({ params }: Props) {
         </section>
 
         <section className="kv-section" aria-labelledby="budget-guidance" data-reveal>
-          <p className="kv-label">{sec(7)} / BUDGET GUIDANCE</p>
-          <h2 id="budget-guidance">Indicative starting point</h2>
-          <div className="kv-split mt-6">
-            <ServicePricing budgetBand={funnel.budgetBand} />
-            <div>
-              <p>{funnel.budgetNote}</p>
-              <p className="mt-3">
-                Bands are scoping aids, not fixed packages and not a quote. Final figures are agreed
-                per project after a short brief. See the full{' '}
-                <Link className="kv-text-link" href="/contact">
-                  budget bands on the quote form
-                </Link>
-                .
-              </p>
-            </div>
-          </div>
+          <p className="kv-label">{sec(7)} / SERVICE PRICING</p>
+          <h2 id="budget-guidance">Service pricing</h2>
+          <ServicePricing budgetBand={funnel.budgetBand} serviceLabel={label} />
         </section>
 
         <section className="kv-section" aria-labelledby="service-faq" data-reveal>

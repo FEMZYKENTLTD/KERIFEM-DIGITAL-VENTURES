@@ -2,17 +2,17 @@ export const aboutContent = {
   history: {
     title: 'Where the work began',
     answer:
-      'FEMZYK originated in 2023. The name still appears in public repositories and projects, including FEMZYK MARKET and the Knowledge Land CBT Suite. Those projects show an early focus on turning specific operational needs into usable software.',
+      'FEMZYK began in 2023, with early projects including FEMZYK MARKET and the Knowledge Land CBT Suite. Both reflect a focus on turning specific operational needs into usable software.',
   },
   identity: {
     title: 'Our primary business identity',
     answer:
-      'KERIFEM DIGITAL VENTURES is the CAC-registered business name. The separate SMEDAN record uses FEMZYK ENTERPRISES LTD. FEMZYK remains part of our brand history and portfolio. Formal wording about the relationship between the names should be reviewed before use in legal documents.',
+      'KERIFEM DIGITAL VENTURES is the CAC-registered business name. FEMZYK remains part of our brand history and portfolio.',
   },
   founder: {
     title: 'Meet the Founder',
     answer:
-      'Olufemi Benua Keripe is the founder and is credited as lead developer of the Knowledge Land CBT Suite. The direction for KERIFEM DIGITAL VENTURES is to pair hands-on engineering with documentation and support so the people who rely on a system can understand and maintain it.',
+      'Olufemi Benua Keripe is the founder and is credited as lead developer of the Knowledge Land CBT Suite. His approach pairs hands-on engineering with documentation and support so teams can understand and maintain the systems they rely on.',
   },
   toolkit: {
     title: 'Technologies we work with',
@@ -27,7 +27,7 @@ export const aboutContent = {
   approach: {
     title: 'Clarity, care and accountability',
     answer:
-      'Start with the workflow and the people using it. Agree on scope before building, make trade-offs visible and document what is delivered. We’re developing deeper AI integration capabilities around scoped prototypes, with human review where the output matters.',
+      'Start with the workflow and the people who use it. Agree on scope before building, make trade-offs clear and document what is delivered. For AI-enabled work, we evaluate a scoped prototype and include human review where outputs inform important decisions.',
   },
 } as const;
 

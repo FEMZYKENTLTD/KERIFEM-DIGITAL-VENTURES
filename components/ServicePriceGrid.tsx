@@ -1,20 +1,24 @@
 import Link from 'next/link';
-import { serviceFunnel } from '@/lib/service-funnel';
-import { services } from '@/lib/services';
+import { ServicePriceValues } from './ServicePricing';
+import { FESTIVE_PRICING_BADGE, SERVICE_PRICE_BANDS } from '@/lib/service-pricing';
 
 export default function ServicePriceGrid() {
   return (
-    <ul
-      className="kv-grid svc-price-grid"
-      aria-label="Indicative service price ranges in US dollars"
-    >
-      {services.map(([slug, label], index) => (
+    <ul className="kv-grid svc-price-grid" aria-label="Festive service prices in US dollars">
+      {SERVICE_PRICE_BANDS.map(({ slug, label, budgetBand, standardBudgetBand }, index) => (
         <li key={slug}>
           <Link className="kv-card svc-price-card" href={`/services/${slug}`}>
             <span className="kv-label">
               0{index + 1} / {label}
             </span>
-            <strong>{serviceFunnel[slug].budgetBand} USD</strong>
+            <div
+              className="svc-price-card-prices"
+              role="group"
+              aria-label={`Festive offer pricing for ${label}, in US dollars`}
+            >
+              <span className="svc-promo-kicker">{FESTIVE_PRICING_BADGE}</span>
+              <ServicePriceValues currentPrice={budgetBand} standardPrice={standardBudgetBand} />
+            </div>
             <span className="kv-text-link">View service details →</span>
           </Link>
         </li>

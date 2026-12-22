@@ -49,9 +49,9 @@ export default function HomePage() {
               <span className="studio-hero-line studio-amber-text">Real-world impact.</span>
             </h1>
             <p className="studio-hero-copy">
-              KERIFEM DIGITAL VENTURES is a remote-first digital technology studio building
-              software, websites, AI integration and automation for teams across the US, Europe,
-              Africa and beyond — engineered to do real work, not just look good in a screenshot.
+              KERIFEM DIGITAL VENTURES is a remote-first digital studio helping teams across the US,
+              Europe, Africa and beyond build software, websites, AI integrations and automation —
+              with clear scope, thoughtful design and practical engineering.
             </p>
             <div className="kv-actions studio-hero-actions">
               <Quote />
@@ -155,16 +155,12 @@ export default function HomePage() {
       </section>
       <section className="kv-wrap kv-section" id="pricing" data-reveal>
         <SectionTitle
-          label="INDICATIVE USD PRICING"
+          label="SERVICE PRICING / USD"
           title="Plan your project budget"
           href="/services#pricing"
-          link="How quotes are scoped"
+          link="View all service prices"
         />
         <ServicePricing budgetBand={OVERALL_SERVICE_BUDGET_BAND} compact />
-        <p className="mt-5 max-w-3xl">
-          These ranges are indicative and shown in USD. Focused engagements start at $100; your
-          deliverables, timeline and final price are agreed after we understand the scope.
-        </p>
         <ServicePriceGrid />
       </section>
       <section className="kv-wrap kv-section" id="portfolio" data-reveal>

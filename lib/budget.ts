@@ -83,5 +83,5 @@ export function budgetDetail(value?: string | null) {
   return value;
 }
 
-export const BUDGET_DISCLAIMER =
-  'These bands are indicative scope guidance, not fixed packages and not a quotation. The final price depends on scope, complexity, integrations, timeline and support. You are never charged for selecting a band.';
+export const BUDGET_HELP =
+  'Choose the project budget range that fits best, or select Undecided for help with scoping.';

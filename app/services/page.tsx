@@ -30,7 +30,7 @@ export default function ServicesPage() {
         <Link href="#pricing" className="kv-service-tile">
           <span className="kv-label">USD / PRICING</span>
           <strong>Plan your budget</strong>
-          <span>See indicative pricing and how we scope your quote.</span>
+          <span>See prices for all seven services.</span>
           <span className="kv-text-link">View pricing ↓</span>
         </Link>
       </nav>
@@ -61,22 +61,13 @@ export default function ServicesPage() {
               ))}
             </ul>
             <p className="kv-stack">{tools}</p>
-            <p>
-              Focused engagements start at the $100 USD business minimum. This is not a package
-              price; scope is quoted individually.
-            </p>
           </div>
         </section>
       ))}
       <section className="kv-section" id="pricing">
-        <p className="kv-label">INDICATIVE PRICING / USD</p>
+        <p className="kv-label">SERVICE PRICING / USD</p>
         <h2>Across all services</h2>
         <ServicePricing budgetBand={OVERALL_SERVICE_BUDGET_BAND} compact />
-        <p className="mt-5 max-w-2xl">
-          Entry-level engagements start at $100 USD. Complexity, integrations, delivery requirements
-          and support shape the quote. Enterprise work can exceed $10,000; there is no fixed
-          maximum.
-        </p>
       </section>
     </div>
   );

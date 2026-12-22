@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 
 const PALETTES = ['luminous', 'obsidian', 'champagne', 'stage'] as const;
 type Palette = (typeof PALETTES)[number];
@@ -19,10 +19,14 @@ const THEME_COLORS: Record<Palette, string> = {
   stage: '#f6f8fc',
 };
 
+// Match the selected palette before the browser paints hydrated UI, while
+// retaining a server-safe effect for the pre-rendered default state.
+const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
 export default function ThemeToggle() {
   const [palette, setPalette] = useState<Palette>('luminous');
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const current = document.documentElement.dataset.palette;
     if (PALETTES.includes(current as Palette)) setPalette(current as Palette);
   }, []);

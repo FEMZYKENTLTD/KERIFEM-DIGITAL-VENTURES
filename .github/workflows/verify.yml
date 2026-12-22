@@ -339,6 +339,22 @@ jobs:
               report "$file" "$engine"
             fi
           done
+          echo "::group::theme, first-visit and returning-visitor checks"
+          LOCAL_BASE_URL=http://127.0.0.1:3210 node scripts/browser/theme-check.cjs
+          code=$?
+          echo "::endgroup::"
+          if [ "$code" -ne 0 ]; then
+            status=1
+            echo "::error title=theme persistence or visibility checks failed::theme-check.cjs exited $code"
+          fi
+          echo "::group::quote journey (mocked submission, attribution and mobile)"
+          LOCAL_BASE_URL=http://127.0.0.1:3210 node scripts/browser/contact-check.cjs
+          code=$?
+          echo "::endgroup::"
+          if [ "$code" -ne 0 ]; then
+            status=1
+            echo "::error title=quote journey failed::contact-check.cjs exited $code"
+          fi
           echo "::group::site-wide link, image and metadata audit"
           LOCAL_BASE_URL=http://127.0.0.1:3210 node scripts/site/audit.cjs
           code=$?
@@ -393,11 +409,19 @@ jobs:
             curl -sf -o /dev/null http://127.0.0.1:3212/ && break
             sleep 2
           done
-          BROWSER_ENGINE=chromium LOCAL_BASE_URL=http://127.0.0.1:3212 \
-            node scripts/browser/a11y-check.cjs
-          code=$?
+          status=0
+          for palette in luminous obsidian champagne stage; do
+            echo "::group::axe-core / $palette"
+            THEME_PALETTE="$palette" BROWSER_ENGINE=chromium LOCAL_BASE_URL=http://127.0.0.1:3212 \
+              node scripts/browser/a11y-check.cjs
+            code=$?
+            echo "::endgroup::"
+            if [ "$code" -ne 0 ]; then
+              status=1
+            fi
+          done
           pkill -f 'next-server' || true
-          exit $code
+          exit $status
       - name: Fail the job if any browser or accessibility suite failed
         if: always()
         env:

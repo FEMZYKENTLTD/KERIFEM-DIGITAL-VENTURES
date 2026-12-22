@@ -58,7 +58,7 @@ export default function LegalPage({ doc }: { doc: LegalDoc }) {
             ))}
           </div>
 
-          <section className="mt-12 rounded-xl border border-white/[0.07] bg-[#0B0B0B] p-6">
+          <section className="legal-contact-card mt-12 rounded-xl border border-white/[0.07] bg-[#0B0B0B] p-6">
             <h2 className="text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-gold">
               Contact
             </h2>

@@ -21,7 +21,14 @@ const base = process.env.LOCAL_BASE_URL || 'http://127.0.0.1:3000';
 if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base))
   throw new Error('Only an isolated localhost server is allowed');
 const engine = process.env.BROWSER_ENGINE || 'chromium';
-const resultsFile = process.env.RESULTS_FILE || `docs/qa-2026-12-06/a11y-results-${engine}.json`;
+const PALETTES = ['luminous', 'obsidian', 'champagne', 'stage'];
+const palette = process.env.THEME_PALETTE || 'luminous';
+if (!PALETTES.includes(palette)) throw new Error(`Unsupported theme palette: ${palette}`);
+const defaultResultsFile =
+  palette === 'luminous'
+    ? `docs/qa-2026-12-06/a11y-results-${engine}.json`
+    : `docs/qa-2026-12-06/a11y-results-${palette}-${engine}.json`;
+const resultsFile = process.env.RESULTS_FILE || defaultResultsFile;
 const axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 
 // Every public page the app itself declares, so a new page is scanned without
@@ -40,6 +47,9 @@ const BLOCKING = new Set(['serious', 'critical']);
       viewport: { width: 1280, height: 900 },
       reducedMotion: 'reduce',
     });
+    await context.addInitScript((selectedPalette) => {
+      window.localStorage.setItem('kerifem-palette-v3', selectedPalette);
+    }, palette);
     const page = await context.newPage();
     // External hosts are blocked exactly as in the other suites: nothing in this
     // repository should need to reach the network to render.
@@ -50,6 +60,10 @@ const BLOCKING = new Set(['serious', 'critical']);
       return r.continue();
     });
     await page.goto(base + route, { waitUntil: 'load', timeout: 120000 });
+    await page.waitForFunction(
+      (selectedPalette) => document.documentElement.dataset.palette === selectedPalette,
+      palette,
+    );
     await page.waitForTimeout(1200);
     await page.evaluate(axeSource);
     const run = await page.evaluate(async () => {
@@ -81,6 +95,7 @@ const BLOCKING = new Set(['serious', 'critical']);
     JSON.stringify(
       {
         browser: `${engine} ${version}`,
+        palette,
         standard: 'WCAG 2.0/2.1 A+AA, WCAG 2.2 AA',
         routes: ROUTES,
         blockingImpacts: [...BLOCKING],
@@ -101,7 +116,7 @@ const BLOCKING = new Set(['serious', 'critical']);
       );
   }
   console.log(
-    `${engine} ${version}: ${ROUTES.length} routes, ${results.length} rule violation(s), ${blocking.length} blocking (serious/critical)`,
+    `${engine} ${version} / ${palette}: ${ROUTES.length} routes, ${results.length} rule violation(s), ${blocking.length} blocking (serious/critical)`,
   );
   if (blocking.length > 0) process.exitCode = 1;
 })().catch((error) => {

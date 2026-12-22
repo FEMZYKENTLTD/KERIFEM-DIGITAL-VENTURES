@@ -1080,6 +1080,9 @@ body.bg-ink {
   border-color: var(--kv-accent);
   color: var(--kv-ink);
 }
+.kv-links a.kv-button {
+  color: var(--kv-ink);
+}
 .kv-nav .kv-button:hover,
 .kv-button:hover {
   background: var(--kv-hover);
@@ -1290,6 +1293,12 @@ body.bg-ink {
 :root[data-palette='obsidian'] .kv-faq details p {
   color: #e6e0d6;
 }
+:root[data-palette='obsidian'] .kv-links a.kv-button {
+  color: var(--kv-ink);
+}
+:root[data-palette='obsidian'] .kv-footer-signal span {
+  color: var(--kv-secondary-accent);
+}
 :root[data-palette='champagne'] .kv-nav nav a,
 :root[data-palette='champagne'] .kv-links a,
 :root[data-palette='champagne'] .kv-card p:not(.kv-label),
@@ -1299,6 +1308,12 @@ body.bg-ink {
 :root[data-palette='champagne'] .kv-story p:not(.kv-label),
 :root[data-palette='champagne'] .kv-faq details p {
   color: #efe7d8;
+}
+:root[data-palette='champagne'] .kv-links a.kv-button {
+  color: var(--kv-ink);
+}
+:root[data-palette='champagne'] .kv-footer-signal span {
+  color: var(--kv-secondary-accent);
 }
 
 .kv-receipt {
@@ -3170,7 +3185,7 @@ html.reveal-ready [data-reveal].reveal-visible {
     monospace;
   letter-spacing: 0.24em;
   text-transform: uppercase;
-  color: #5f7ca6;
+  color: #9bb2d6;
   white-space: nowrap;
 }
 .kv-footer-signal-line {
@@ -3286,11 +3301,12 @@ html.reveal-ready [data-reveal].reveal-visible {
 }
 .svc-promo-price {
   display: grid;
-  gap: 8px;
+  justify-items: start;
+  gap: 6px;
   width: min(100%, 430px);
   min-width: 0;
   padding: 16px 18px;
-  border: 1px solid color-mix(in srgb, var(--svc-accent, #8ff0ff) 42%, #5c709b);
+  border: 1px solid var(--kv-line);
   border-radius: 14px;
   color: #e2eaf7;
   background: linear-gradient(145deg, rgba(16, 23, 54, 0.98), rgba(5, 8, 26, 0.98));
@@ -3299,49 +3315,62 @@ html.reveal-ready [data-reveal].reveal-visible {
 .svc-promo-price--compact {
   width: min(100%, 390px);
   padding: 12px 14px;
-  gap: 5px;
+  gap: 4px;
   margin-block: 16px;
 }
 .svc-promo-kicker,
-.svc-promo-line,
-.svc-promo-note {
+.svc-promo-standard,
+.svc-promo-current {
   margin: 0;
 }
 .svc-promo-kicker {
-  color: var(--svc-accent, #8ff0ff);
+  color: var(--kv-accent);
   font:
     700 10px/1.45 ui-monospace,
     monospace;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }
-.svc-promo-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-  font:
-    500 12px/1.5 ui-monospace,
-    monospace;
-}
-.svc-promo-label {
+.svc-promo-standard {
   color: #c7d5e9;
-}
-.svc-promo-current strong {
-  color: #ffffff;
-  font-size: 13px;
-  font-weight: 700;
+  font:
+    500 0.82rem/1.45 ui-monospace,
+    monospace;
   overflow-wrap: anywhere;
 }
-.svc-promo-note {
-  color: #c7d5e9;
-  font-size: 12px;
-  line-height: 1.6;
+.svc-promo-standard del {
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: currentColor;
 }
-.svc-promo-price--compact .svc-promo-note {
-  font-size: 12px;
-  line-height: 1.5;
+.svc-promo-current {
+  color: #f4f9ff;
+  font-family: var(--font-sans);
+  font-size: clamp(1.12rem, 2.4vw, 1.48rem);
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.svc-promo-current strong {
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  overflow-wrap: anywhere;
+}
+.svc-price-card-prices {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+}
+.svc-price-card-prices .svc-promo-kicker {
+  font-size: 0.6rem;
+  letter-spacing: 0.09em;
+}
+.svc-price-card-prices .svc-promo-standard {
+  font-size: 0.74rem;
+}
+.svc-price-card-prices .svc-promo-current {
+  font-size: clamp(1rem, 2.1vw, 1.35rem);
 }
 .svc-price-grid {
   margin-top: 24px;
@@ -4484,11 +4513,11 @@ body::after {
 :root[data-palette='stage'] #main .svc-promo-kicker {
   color: #704900;
 }
-:root[data-palette='stage'] #main .svc-promo-label,
-:root[data-palette='stage'] #main .svc-promo-note {
-  color: var(--stage-muted);
+:root[data-palette='stage'] #main .svc-promo-standard {
+  color: #52617a;
 }
-:root[data-palette='stage'] #main .svc-promo-current strong {
+:root[data-palette='stage'] #main .svc-promo-current,
+:root[data-palette='stage'] #main .svc-price-card strong {
   color: var(--stage-text);
 }
 :root[data-palette='stage'] :is(.kv-button, .kv-nav .kv-button) {
@@ -4637,6 +4666,12 @@ body::after {
 }
 :root[data-palette='stage'] #main .field-invalid {
   border-color: #b4232f !important;
+}
+:root[data-palette='stage'] #main .legal-contact-card {
+  color: var(--stage-text);
+  background: rgb(255 255 255 / 0.94);
+  border-color: #7587a2;
+  box-shadow: 0 12px 34px rgb(23 36 59 / 0.1);
 }
 :root[data-palette='stage'] .kv-footer-signal span {
   color: #43516a;

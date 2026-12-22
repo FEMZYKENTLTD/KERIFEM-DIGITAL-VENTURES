@@ -38,6 +38,15 @@ function contrastAgainstWhite(rgb) {
   const record = (name, ok, detail = '') =>
     results.push({ name, status: ok ? 'PASS' : 'FAIL', detail });
   const slugs = ['software', 'web', 'ai', 'automation', 'design', 'writing', 'training'];
+  const expectedPrices = {
+    software: { standard: '$2,000–$19,998+', current: '$1,000–$9,999+' },
+    web: { standard: '$500–$9,998+', current: '$250–$4,999+' },
+    ai: { standard: '$1,000–$20,000+', current: '$500–$10,000+' },
+    automation: { standard: '$1,000–$20,000+', current: '$500–$10,000+' },
+    design: { standard: '$500–$998+', current: '$250–$499+' },
+    writing: { standard: '$500–$998+', current: '$250–$499+' },
+    training: { standard: '$200–$598+', current: '$100–$299+' },
+  };
   async function protect(context) {
     await context.route('**/*', (route) => {
       const req = route.request();
@@ -170,37 +179,48 @@ function contrastAgainstWhite(rgb) {
       for (const slug of slugs) {
         await page.goto(base + `/services/${slug}`, { waitUntil: 'domcontentloaded' });
         await page.waitForTimeout(200);
-        const servicePresentation = await page.evaluate(() => {
+        const servicePresentation = await page.evaluate((expected) => {
           const selectors = [
             ['service title', '.svc-hero h1'],
             ['back link', '.svc-back'],
             ['service description', '.svc-hero-copy'],
-            ['pricing heading', '.svc-promo-kicker'],
-            ['price label', '.svc-promo-label'],
+            ['offer badge', '.svc-promo-kicker'],
+            ['standard price', '.svc-promo-standard'],
             ['current price', '.svc-promo-current strong'],
-            ['pricing note', '.svc-promo-note'],
           ];
           const colors = selectors.map(([label, selector]) => {
             const element = document.querySelector(selector);
             return { label, color: element ? getComputedStyle(element).color : '' };
           });
           const pricing = document.querySelector('.svc-promo-price');
-          const pricingText = pricing?.textContent ?? '';
-          const pricingHeading =
-            document.querySelector('.svc-promo-kicker')?.textContent?.trim() ?? '';
-          const currentPrice = document.querySelector('.svc-promo-current')?.textContent ?? '';
+          const standard = pricing?.querySelector('.svc-promo-standard');
+          const current = pricing?.querySelector('.svc-promo-current');
+          const standardText = standard?.textContent?.trim() ?? '';
+          const currentText = current?.textContent?.trim() ?? '';
           return {
             colors,
-            hasIndicativeLabel: /^indicative pricing$/i.test(pricingHeading),
+            hasOfferBadge: /festive offer · 50% off/i.test(pricing?.textContent ?? ''),
+            hasStandardPrice:
+              standardText === `${expected.standard} USD` &&
+              Boolean(standard?.querySelector('del')) &&
+              getComputedStyle(standard.querySelector('del')).textDecorationLine.includes(
+                'line-through',
+              ),
             hasCurrentPrice:
-              /indicative price/i.test(currentPrice) &&
-              /\$\d[\d,]*(?:–\$\d[\d,]+)?\+?\s+USD/.test(currentPrice),
-            hasReferencePrice: Boolean(pricing?.querySelector('del, .svc-promo-reference')),
-            hasSavingsClaim: /\b(save|saving|discount|was \$|\d+% off)\b/i.test(pricingText),
-            hasCampaignCopy: /\b(festive|rush promo|limited-time offer)\b/i.test(pricingText),
-            hasDuplicateCurrency: /\bUSD\s+USD\b/.test(pricingText),
+              currentText === `${expected.current} USD` &&
+              Boolean(current?.querySelector('strong')),
+            ordered: Boolean(
+              standard &&
+              current &&
+              standard.getBoundingClientRect().top < current.getBoundingClientRect().top,
+            ),
+            hasNoInternalCopy:
+              !pricing?.querySelector('.svc-promo-note, .svc-promo-label') &&
+              !/indicative pricing|current range unchanged|2\s*[×x]\s*reference|previous quote/i.test(
+                pricing?.textContent ?? '',
+              ),
           };
-        });
+        }, expectedPrices[slug]);
         const contrasts = servicePresentation.colors.map(({ color }) =>
           contrastAgainstWhite(color),
         );
@@ -215,14 +235,13 @@ function contrastAgainstWhite(rgb) {
             : `minimum ${Math.min(...contrasts).toFixed(2)}:1 across service and price text`,
         );
         record(
-          `Daylight ${slug} indicative price display is honest and complete`,
-          servicePresentation.hasIndicativeLabel &&
+          `Daylight ${slug} festive prices are exact, ordered and clean`,
+          servicePresentation.hasOfferBadge &&
+            servicePresentation.hasStandardPrice &&
             servicePresentation.hasCurrentPrice &&
-            !servicePresentation.hasReferencePrice &&
-            !servicePresentation.hasSavingsClaim &&
-            !servicePresentation.hasCampaignCopy &&
-            !servicePresentation.hasDuplicateCurrency,
-          `label=${servicePresentation.hasIndicativeLabel}; current=${servicePresentation.hasCurrentPrice}; reference=${servicePresentation.hasReferencePrice}; savings=${servicePresentation.hasSavingsClaim}; campaign=${servicePresentation.hasCampaignCopy}; duplicate USD=${servicePresentation.hasDuplicateCurrency}`,
+            servicePresentation.ordered &&
+            servicePresentation.hasNoInternalCopy,
+          `badge=${servicePresentation.hasOfferBadge}; standard=${servicePresentation.hasStandardPrice}; current=${servicePresentation.hasCurrentPrice}; order=${servicePresentation.ordered}; no internal copy=${servicePresentation.hasNoInternalCopy}`,
         );
       }
       await page.evaluate(() => {
