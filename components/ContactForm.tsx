@@ -7,7 +7,9 @@ import { schema, MIN_MESSAGE, MAX_MESSAGE, type FormValues } from '@/lib/enquiry
 import { AlertTriangle, Loader2, Send } from 'lucide-react';
 
 import { CONTACT_METHODS, SERVICE_OPTIONS, TIMELINES } from '@/lib/content';
-import { BUDGET_BANDS, BUDGET_DISCLAIMER, serviceBudgetNote } from '@/lib/budget';
+import { BUDGET_BANDS, BUDGET_HELP } from '@/lib/budget';
+import ServicePricing from '@/components/ServicePricing';
+import { OVERALL_SERVICE_BUDGET_BAND, servicePriceBandForLabel } from '@/lib/service-pricing';
 import { track } from '@/lib/analytics/client';
 import { cn } from '@/lib/utils';
 import { CONTACT } from '@/lib/site';
@@ -68,6 +70,8 @@ export default function ContactForm({ initialService = '' }: { initialService?: 
   });
 
   const messageLength = watch('message').trim().length;
+  const selectedService = watch('service');
+  const selectedServicePrice = servicePriceBandForLabel(selectedService);
   const showStatus = status === 'error' || status === 'unconfigured' || status === 'provider-error';
 
   /* Reset the inline status whenever the visitor edits after an error. */
@@ -288,6 +292,14 @@ export default function ContactForm({ initialService = '' }: { initialService?: 
           </Field>
         </div>
 
+        <div aria-live="polite" aria-atomic="true">
+          <ServicePricing
+            budgetBand={selectedServicePrice ?? OVERALL_SERVICE_BUDGET_BAND}
+            compact
+            serviceLabel={selectedService || 'All services'}
+          />
+        </div>
+
         <Field
           label="Project Description"
           required
@@ -320,10 +332,10 @@ export default function ContactForm({ initialService = '' }: { initialService?: 
 
         <fieldset>
           <legend className="field-label">
-            Budget Range (USD) <span className="text-white/45">(optional)</span>
+            Project Budget (USD) <span className="text-white/45">(optional)</span>
           </legend>
           <p className="-mt-1 mb-2.5 max-w-2xl text-[0.72rem] leading-relaxed text-white/55">
-            {BUDGET_DISCLAIMER}
+            {BUDGET_HELP}
           </p>
           <div
             className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3"
@@ -371,11 +383,6 @@ export default function ContactForm({ initialService = '' }: { initialService?: 
               );
             })}
           </div>
-          {serviceBudgetNote(watch('service')) ? (
-            <p className="mt-2 max-w-2xl text-[0.72rem] leading-relaxed text-cyan-200/80">
-              {serviceBudgetNote(watch('service'))}
-            </p>
-          ) : null}
         </fieldset>
 
         <div className="grid gap-5 sm:grid-cols-2">
@@ -539,14 +546,14 @@ function StatusMessage({ status }: { status: Status }) {
     return (
       <div role="alert" className="rounded-lg border border-gold/35 bg-gold/[0.06] px-4 py-3.5">
         <p className="text-sm leading-relaxed text-gold">
-          The enquiry form is not connected yet on this deployment. Please{' '}
+          We could not send your enquiry just now. Please contact us on{' '}
           <a
             href={CONTACT.whatsapp.primary.href}
             target="_blank"
             rel="noopener noreferrer"
             className="link-underline font-medium text-white"
           >
-            message us on WhatsApp
+            WhatsApp
           </a>{' '}
           or email{' '}
           <a

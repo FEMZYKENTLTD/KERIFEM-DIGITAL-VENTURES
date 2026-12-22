@@ -178,6 +178,32 @@ function normalise(href) {
       .replace(/<[^>]+>/g, ' ');
     const placeholderText = visible.match(/\b(lorem ipsum|todo|tbd|coming soon|placeholder)\b/i);
     if (placeholderText) fail('content', route, `placeholder wording: "${placeholderText[0]}"`);
+    const internalCopy = [
+      [
+        'obsolete pricing explanation',
+        /\b(?:current range unchanged|2\s*[×x]\s*reference|previous quote explanation)\b/i,
+      ],
+      ['obsolete indicative price label', /\bindicative (?:pricing|price)\b/i],
+      ['form configuration detail', /\bnot connected yet on this deployment\b/i],
+      [
+        'internal attribution explanation',
+        /\b(?:utm_(?:source|medium|campaign|content|term)|first[- ]touch attribution)\b/i,
+      ],
+      [
+        'unreviewed developer note',
+        /\bformal wording.{0,100}reviewed before use in legal documents\b/i,
+      ],
+      ['unfinished capability note', /\b(?:we are|we're) developing.{0,100}capabilit(?:y|ies)\b/i],
+      ['test or debug label', /\b(?:debug mode|testing only|browser qa|test submission)\b/i],
+    ];
+    for (const [label, pattern] of internalCopy) {
+      const match = visible.match(pattern);
+      if (match) fail('content', route, `${label}: "${match[0]}"`);
+    }
+    for (const href of extract(html, ANCHOR)) {
+      if (/^\/?admin(?:\/|$)/i.test(decode(href)))
+        fail('content', route, `public link exposes an administrative route: ${decode(href)}`);
+    }
   }
 
   // 5b. The contact journey's terminal pages.

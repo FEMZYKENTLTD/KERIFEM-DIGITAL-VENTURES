@@ -6,7 +6,6 @@ import { Suspense } from 'react';
 import Attribution from '@/components/Attribution';
 import SiteTelemetry from '@/components/SiteTelemetry';
 import AnalyticsTracker from '@/components/AnalyticsTracker';
-import SiteGuide from '@/components/SiteGuide';
 import JsonLd from '@/components/seo/JsonLd';
 import Reveal from '@/components/Reveal';
 import { pageMetadata } from '@/lib/metadata';
@@ -48,7 +47,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{const p=localStorage.getItem('kerifem-palette-v3');const colors={luminous:'#05081a',obsidian:'#0b1321',champagne:'#191207',stage:'#f6f8fc'};if(colors[p]){document.documentElement.dataset.palette=p;const m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',colors[p])}}catch{}",
+              "try{const p=localStorage.getItem('kerifem-palette-v3');const colors={luminous:'#05081a',obsidian:'#0b1321',champagne:'#191207',stage:'#f6f8fc'};if(Object.prototype.hasOwnProperty.call(colors,p)){document.documentElement.dataset.palette=p;const m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',colors[p])}}catch{}",
           }}
         />
       </head>
@@ -68,7 +67,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <CorporateFooter />
         <AnalyticsTracker />
         <Reveal />
-        <SiteGuide />
         <JsonLd
           data={{
             '@context': 'https://schema.org',

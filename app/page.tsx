@@ -6,6 +6,9 @@ import { Capabilities, Quote, SectionTitle, Work } from '@/components/Corporate'
 import Image from 'next/image';
 import ImmersiveScene from '@/components/ImmersiveScene';
 import StudioImageParallax from '@/components/StudioImageParallax';
+import ServicePricing from '@/components/ServicePricing';
+import ServicePriceGrid from '@/components/ServicePriceGrid';
+import { OVERALL_SERVICE_BUDGET_BAND } from '@/lib/service-pricing';
 
 const homeServiceLinks = [
   ['Software', 'software'],
@@ -46,9 +49,9 @@ export default function HomePage() {
               <span className="studio-hero-line studio-amber-text">Real-world impact.</span>
             </h1>
             <p className="studio-hero-copy">
-              KERIFEM DIGITAL VENTURES is a remote-first digital technology studio building
-              software, websites, AI integration and automation for teams across the US, Europe,
-              Africa and beyond — engineered to do real work, not just look good in a screenshot.
+              KERIFEM DIGITAL VENTURES is a remote-first digital studio helping teams across the US,
+              Europe, Africa and beyond build software, websites, AI integrations and automation —
+              with clear scope, thoughtful design and practical engineering.
             </p>
             <div className="kv-actions studio-hero-actions">
               <Quote />
@@ -149,6 +152,16 @@ export default function HomePage() {
           link="Explore services"
         />
         <Capabilities />
+      </section>
+      <section className="kv-wrap kv-section" id="pricing" data-reveal>
+        <SectionTitle
+          label="SERVICE PRICING / USD"
+          title="Plan your project budget"
+          href="/services#pricing"
+          link="View all service prices"
+        />
+        <ServicePricing budgetBand={OVERALL_SERVICE_BUDGET_BAND} compact />
+        <ServicePriceGrid />
       </section>
       <section className="kv-wrap kv-section" id="portfolio" data-reveal>
         <SectionTitle

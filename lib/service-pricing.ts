@@ -1,39 +1,44 @@
-const PRICE_RANGE = /^\$(?<minimum>[\d,]+)–\$(?<maximum>[\d,]+)(?<openEnded>\+)?$/;
+import { serviceFunnel } from './service-funnel';
+import { services } from './services';
 
-function parseAmount(value: string) {
-  const amount = Number(value.replaceAll(',', ''));
-  if (!Number.isSafeInteger(amount) || amount <= 0) {
-    throw new Error(`Invalid service price amount: ${value}`);
+export const FESTIVE_PRICING_BADGE = 'Festive offer · 50% off';
+export const OVERALL_SERVICE_BUDGET_BAND = '$100–$10,000+';
+
+/** Return the exact 2× display range for a customer-facing promotional price. */
+export function doublePriceBand(currentBand: string) {
+  if (!/^\$[\d,]+(?:–\$[\d,]+)?\+?$/.test(currentBand)) {
+    throw new Error(`Unsupported service price range: ${currentBand}`);
   }
-  return amount;
+
+  return currentBand.replace(/\$([\d,]+)/g, (_match, amount: string) => {
+    const doubled = Number(amount.replaceAll(',', '')) * 2;
+    return `$${doubled.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+  });
 }
 
-function formatAmount(value: number) {
-  return new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(value);
+export const OVERALL_SERVICE_STANDARD_BAND = doublePriceBand(OVERALL_SERVICE_BUDGET_BAND);
+
+export const SERVICE_PRICE_BANDS: ReadonlyArray<{
+  slug: string;
+  label: string;
+  budgetBand: string;
+  standardBudgetBand: string;
+}> = services.map(([slug, label]) => {
+  const budgetBand = serviceFunnel[slug].budgetBand;
+  return {
+    slug,
+    label,
+    budgetBand,
+    standardBudgetBand: doublePriceBand(budgetBand),
+  };
+});
+
+export function servicePriceBandForLabel(serviceLabel?: string | null) {
+  if (!serviceLabel) return undefined;
+  return SERVICE_PRICE_BANDS.find(({ label }) => label === serviceLabel)?.budgetBand;
 }
 
-/**
- * Build the promotion's clearly labelled comparison range from the current
- * indicative band. The lower bound is doubled exactly; the upper threshold is
- * doubled and rounded up to one significant figure for a readable reference.
- * This is a comparison only, not a claim about a previously charged price.
- */
-export function doubleReferenceBudgetBand(budgetBand: string) {
-  const match = PRICE_RANGE.exec(budgetBand);
-  if (!match?.groups) {
-    throw new Error(`Unsupported indicative service price range: ${budgetBand}`);
-  }
-
-  const minimum = parseAmount(match.groups.minimum);
-  const maximum = parseAmount(match.groups.maximum);
-  if (minimum > maximum) {
-    throw new Error(`Service price range minimum exceeds maximum: ${budgetBand}`);
-  }
-
-  const doubledMaximum = maximum * 2;
-  const magnitude = 10 ** Math.floor(Math.log10(doubledMaximum));
-  const roundedMaximum = Math.ceil(doubledMaximum / magnitude) * magnitude;
-  const openEnded = match.groups.openEnded ?? '';
-
-  return `$${formatAmount(minimum * 2)}–$${formatAmount(roundedMaximum)}${openEnded}`;
+export function standardPriceBandForLabel(serviceLabel?: string | null) {
+  if (!serviceLabel) return undefined;
+  return SERVICE_PRICE_BANDS.find(({ label }) => label === serviceLabel)?.standardBudgetBand;
 }

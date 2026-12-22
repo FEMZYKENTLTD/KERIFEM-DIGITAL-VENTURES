@@ -1,33 +1,46 @@
-import { doubleReferenceBudgetBand } from '@/lib/service-pricing';
+import React from 'react';
+import { doublePriceBand, FESTIVE_PRICING_BADGE } from '@/lib/service-pricing';
+
+type PriceValuesProps = {
+  currentPrice: string;
+  standardPrice?: string;
+};
 
 type Props = {
   budgetBand: string;
   compact?: boolean;
+  serviceLabel?: string;
 };
 
-export default function ServicePricing({ budgetBand, compact = false }: Props) {
-  const referenceBand = doubleReferenceBudgetBand(budgetBand);
+export function ServicePriceValues({ currentPrice, standardPrice }: PriceValuesProps) {
+  const standard = standardPrice ?? doublePriceBand(currentPrice);
+
+  return (
+    <>
+      <p className="svc-promo-standard">
+        <del>{standard} USD</del>
+      </p>
+      <p className="svc-promo-current">
+        <strong>{currentPrice} USD</strong>
+      </p>
+    </>
+  );
+}
+
+export default function ServicePricing({ budgetBand, compact = false, serviceLabel }: Props) {
+  const standardPrice = doublePriceBand(budgetBand);
+  const groupLabel = serviceLabel
+    ? `Festive service pricing for ${serviceLabel}, in US dollars`
+    : 'Festive service pricing in US dollars';
 
   return (
     <div
       className={compact ? 'svc-promo-price svc-promo-price--compact' : 'svc-promo-price'}
       role="group"
-      aria-label="Festive period rush promotional pricing"
+      aria-label={groupLabel}
     >
-      <p className="svc-promo-kicker">Festive period rush promo</p>
-      <p className="svc-promo-line svc-promo-reference">
-        <span className="svc-promo-label">2× reference:</span>
-        <del>{referenceBand} USD</del>
-      </p>
-      <p className="svc-promo-line svc-promo-current">
-        <span className="svc-promo-label">Indicative:</span>
-        <strong>{budgetBand} USD</strong>
-      </p>
-      <p className="svc-promo-note">
-        {compact
-          ? 'Current range unchanged. The 2× reference is not a previous quote.'
-          : 'Your current indicative range is unchanged. The crossed-out range is a 2× comparison, not a previous quote or a fixed package price. Final pricing is agreed after scoping.'}
-      </p>
+      <p className="svc-promo-kicker">{FESTIVE_PRICING_BADGE}</p>
+      <ServicePriceValues currentPrice={budgetBand} standardPrice={standardPrice} />
     </div>
   );
 }

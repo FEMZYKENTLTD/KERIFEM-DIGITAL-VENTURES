@@ -138,7 +138,10 @@ export default async function ServiceDetail({ params }: Props) {
               </ul>
             </article>
             <article className="kv-card">
-              <h3>What changes for you</h3>
+              <h3>Potential outcomes</h3>
+              <p className="mt-2 text-sm text-fog">
+                Possible benefits depend on the agreed scope, available inputs and project context.
+              </p>
               <ul>
                 {funnel.benefits.map((item) => (
                   <li key={item}>{item}</li>
@@ -196,22 +199,9 @@ export default async function ServiceDetail({ params }: Props) {
         </section>
 
         <section className="kv-section" aria-labelledby="budget-guidance" data-reveal>
-          <p className="kv-label">{sec(7)} / BUDGET GUIDANCE</p>
-          <h2 id="budget-guidance">Indicative starting point</h2>
-          <div className="kv-split mt-6">
-            <ServicePricing budgetBand={funnel.budgetBand} />
-            <div>
-              <p>{funnel.budgetNote}</p>
-              <p className="mt-3">
-                Bands are scoping aids, not fixed packages and not a quote. Final figures are agreed
-                per project after a short brief. See the full{' '}
-                <Link className="kv-text-link" href="/contact">
-                  budget bands on the quote form
-                </Link>
-                .
-              </p>
-            </div>
-          </div>
+          <p className="kv-label">{sec(7)} / SERVICE PRICING</p>
+          <h2 id="budget-guidance">Service pricing</h2>
+          <ServicePricing budgetBand={funnel.budgetBand} serviceLabel={label} />
         </section>
 
         <section className="kv-section" aria-labelledby="service-faq" data-reveal>
@@ -234,10 +224,8 @@ export default async function ServiceDetail({ params }: Props) {
           </div>
           <div>
             <p>
-              Tell us what you need, your timeline and your budget. Focused engagements start at
-              $100 USD; we quote based on the agreed scope. Campaign links to this page carry their
-              UTM parameters straight into the enquiry, so you will always know which message
-              brought you here.
+              Tell us what you need and when you hope to deliver it. Focused engagements start at
+              $100 USD; we share the scope, timeline and price for your approval before work begins.
             </p>
             <Link className="kv-button" href={`/contact?service=${id}`}>
               Request a Quote →
