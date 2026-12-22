@@ -12,6 +12,7 @@ try {
     process.execPath,
     [
       require.resolve('typescript/bin/tsc'),
+      '--ignoreConfig',
       '--outDir',
       temp,
       '--target',
@@ -20,6 +21,8 @@ try {
       'commonjs',
       '--strict',
       '--skipLibCheck',
+      '--types',
+      'node',
       'lib/guide-search.ts',
       'lib/guide-answers.ts',
       'lib/public-pages.ts',
