@@ -15,8 +15,8 @@ klc-2.webp ← klc-exam-portal/docs/screenshots/19_admin_exam_manager.png
 klc-3.webp ← klc-exam-portal/docs/screenshots/25_admin_grading_scale.png
 klc-4.webp ← klc-exam-portal/docs/screenshots/39b_practice_exam.png
 klc-5.webp ← klc-exam-portal/docs/screenshots/40_exam_screen.png
-fleet-1.webp ← FEMZYK-Enterprise-Fleet-and-Transport-Management-System/release/screenshots/dashboard.png [existing source path; freshness not reverified because GitHub returned 403]
-fleet-2.webp ← FEMZYK-Enterprise-Fleet-and-Transport-Management-System/release/screenshots/reports.png [existing source path; freshness not reverified because GitHub returned 403]
+fleet-1.webp ← FEMZYK-Enterprise-Fleet-and-Transport-Management-System@459a022f140ee16b150ebd4296bdb593bf837669/release/screenshots/dashboard.png [Java desktop dashboard; latest matching desktop capture]
+fleet-2.webp ← FEMZYK-Enterprise-Fleet-and-Transport-Management-System@459a022f140ee16b150ebd4296bdb593bf837669/release/screenshots/reports.png [Java desktop reporting workspace; latest matching desktop capture]
 contacts-1.webp ← Contact_Book_Pro/screenshots/add_contact.png
 contacts-2.webp ← Contact_Book_Pro/screenshots/recycle_bin_empty_and _recovery_feature.png
 stock-1.webp ← stock-analysis-javafx/assets/asset1.png
@@ -33,7 +33,7 @@ reflow-lab-narrow.webp ← Reflow-Lab@e73904b25ddedeb7438d99981ca213ddd9a0047f/d
 femzyk-weather-newyork-day.webp ← FEMZYK-WeatherApp@8316eac52362d97b8e24ee80e5ebc041988b4c27/docs/screenshot-newyork-day.png
 femzyk-weather-tokyo-night.webp ← FEMZYK-WeatherApp@8316eac52362d97b8e24ee80e5ebc041988b4c27/docs/screenshot-tokyo-night.png
 
-Source freshness audit recorded 2026-12-06 (latest default-branch trees and image-path histories):
+Source freshness audit for previously checked repositories (recorded 2026-12-06; default-branch trees and image-path histories):
 - Resume-Screening-Classifier @ d467b864b7e96538e144321fc8a69964d30758be; DASHBOARD.png current in tree, last image update 01be5388acb3.
 - Contact_Book_Pro @ a75e2983c6c3617dd50d1b2e892719578fcf4fde; the registered add-contact and recycle-bin images are current source files; screenshot set last updated 064b54b85b7d.
 - stock-analysis-javafx @ 58c69cf548a8cd60ba43f4a41d1fd8908c222ac5; assets/asset1.png through asset5.png are the latest screenshot set; last updated 51b35c996955.
@@ -45,7 +45,14 @@ Source freshness audit recorded 2026-12-06 (latest default-branch trees and imag
 - Northline-Contact-Kit @ 535aab61de1c41933a065bd0b8d207055a57bbc8; the two docs images remain the latest captures, last updated 177e5d2d6cb8.
 - Reflow-Lab @ e73904b25ddedeb7438d99981ca213ddd9a0047f; the three docs captures remain the latest app screenshots.
 - FEMZYK-WeatherApp @ 8316eac52362d97b8e24ee80e5ebc041988b4c27; the selected city screenshots are current; error-handling and imperial screenshots are different UI states from the same image update 1a50e0489239.
-- klc-exam-portal and FEMZYK-Enterprise-Fleet-and-Transport-Management-System returned 403 to the configured GitHub integration and Git. Their previously documented source paths and current images are retained, but latest-image status is explicitly unverified. No image was replaced or removed in this audit.
+- klc-exam-portal returned 403 to the configured GitHub integration and Git. Its previously documented source paths and six images are retained; latest-image status remains unverified.
+
+Fleet follow-up source audit:
+- Source repository `FEMZYKENTLTD/FEMZYK-Enterprise-Fleet-and-Transport-Management-System` is now publicly readable. The repository `main` revision inspected was `bdc4c2ed4570f4de2d54e51d767f3e0e523b569c`; its Arena branch `arena/d6dc5785-femzyk-enterprise-fleet-and-tr` was `266f3dd8ecd041dfad56541e078eea04bde374d3`.
+- The desktop captures at `release/screenshots/dashboard.png` and `release/screenshots/reports.png` were last committed together at `459a022f140ee16b150ebd4296bdb593bf837669`. They are also byte-for-byte identical to the PNGs at `femzyk-fleet-desktop-2.0.0/screenshots/dashboard.png` and `femzyk-fleet-desktop-2.0.0/screenshots/reports.png` in `downloads/femzyk-fleet-desktop-2.0.0.zip`. The existing portfolio WebPs are visually faithful re-encodes of those 1140×760 desktop captures.
+- The default branch has later updates to `screenshots/v2/dashboard.png` at `7e7c2fb297abfd5584c5911c389edc0225e41d61` and `screenshots/v2/reports.png` at `73af2b2126f20f9951f6b8b1d5d7b57f70767261`. Those are browser captures of the separate web edition, not the Java desktop UI in this portfolio case study. The source README labels the directory as version 2.0.0/demo screenshots, but the candidate images visibly show browser chrome and web-app pages; they are not interchangeable replacements. The source repository's Arena branch still has the desktop screenshots at these `screenshots/v2/` paths.
+- No newer desktop dashboard/report screenshots were found in the checked source branches, desktop release assets, or path history. The repository's desktop v2.0.0 ZIP contains the exact `release/screenshots/` PNGs; the web v3.0.0 ZIP contains no dashboard/report screenshot files. The GitHub Releases API exposes only the older v1.0.0 Windows ZIP; the v3.0.0 tag has no associated published Release. This source-artifact check does not verify that either web deployment is live.
+- No portfolio image was replaced or removed.
 
 Portfolio screenshots now in active use (verified genuine — each was opened and
 visually confirmed to be the real application UI before being referenced):
