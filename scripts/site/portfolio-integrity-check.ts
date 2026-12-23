@@ -149,6 +149,7 @@ assert.match(
 assert.match(project('Reflow Lab').copy, /prototype/i);
 assert.match(project('FEMZYK Weather').copy, /Educational project/i);
 assert.match(project('FEMZYK Fleet & Transport Management').stack, /^Desktop:/);
+assert.match(study('femzyk-fleet').solution, /deployment has not been independently verified/i);
 assert.match(
   study('femzyk-fleet').solution,
   /screenshots show the desktop interface, not the web app/i,

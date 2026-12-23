@@ -66,7 +66,11 @@ export default async function CasePage({ params }: Props) {
             Source repository
           </a>
         )}
-        {'live' in study && <a href={study.live}>Visit the Fleet web edition</a>}
+        {'live' in study && (
+          <a href={study.live} target="_blank" rel="noopener noreferrer">
+            Fleet web edition (deployment not verified)
+          </a>
+        )}
         <Link href="/portfolio">All projects</Link>
         <Quote />
       </div>

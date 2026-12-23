@@ -19,7 +19,7 @@ export const cases = [
     problem:
       'Fleet operators need vehicle, driver, trip and cost records to stay connected across daily operations.',
     solution:
-      'The Java desktop edition stores fleet records and reports locally. A separate web edition is linked below; the portfolio screenshots show the desktop interface, not the web app.',
+      'The Java desktop edition stores fleet records and reports locally. A separate web edition is linked below, but its deployment has not been independently verified. The portfolio screenshots show the desktop interface, not the web app.',
     contribution: 'Olufemi Benua Keripe developed the fleet system as a SIWES project.',
     features: [
       'Vehicle and driver records',

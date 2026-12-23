@@ -26,7 +26,7 @@ export const work: Project[] = [
   {
     title: 'FEMZYK Fleet & Transport Management',
     category: 'Fleet operations software',
-    copy: 'A desktop fleet system with a separate web edition, covering vehicles, driver assignments, trips, fuel, maintenance, expenses and reporting.',
+    copy: 'A desktop fleet system for vehicles, driver assignments, trips, fuel, maintenance, expenses and reporting, with a separately linked web edition whose deployment is not independently verified.',
     stack: 'Desktop: Java 17 · Swing · SQLite',
     // Private repository: no public source link.
     shots: screenshots.fleet,
