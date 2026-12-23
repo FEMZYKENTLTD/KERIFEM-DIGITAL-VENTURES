@@ -25,9 +25,9 @@ export const work: Project[] = [
   },
   {
     title: 'FEMZYK Fleet & Transport Management',
-    category: 'Operations software',
-    copy: 'Fleet operations software covering vehicles, assignments, trips, fuel and reporting, with desktop and web editions.',
-    stack: 'Java 17 · Swing · SQLite',
+    category: 'Fleet operations software',
+    copy: 'A desktop fleet system with a separate web edition, covering vehicles, driver assignments, trips, fuel, maintenance, expenses and reporting.',
+    stack: 'Desktop: Java 17 · Swing · SQLite',
     // Private repository: no public source link.
     shots: screenshots.fleet,
   },
@@ -80,7 +80,7 @@ export const work: Project[] = [
   {
     title: 'Airline & WhatsApp AI Bot',
     category: 'Automation & AI',
-    copy: 'A multi-channel service-request platform integrating WhatsApp and Telegram with airline flight search (Amadeus API + scraping), Azure OpenAI RAG, JWT admin API, SQLite and Docker.',
+    copy: 'A .NET 8 multi-channel service-request implementation for WhatsApp and Telegram, airline flight search, Azure OpenAI RAG, a JWT admin API and SQLite. No public deployment is linked or verified.',
     stack: '.NET 8 · Azure OpenAI · WhatsApp · Telegram',
     repo: `${github}AIRLINE-SCRAPING-WHATSAPP-BOT`,
     // No genuine screenshot has been captured: this project needs the .NET 8 SDK
@@ -109,12 +109,75 @@ export const work: Project[] = [
   {
     title: 'FEMZYK MARKET',
     category: 'Web storefront',
-    copy: 'A Next.js 15 storefront and operations app with customer accounts, guest checkout, admin console, support tickets, service-project workspaces and payment-provider adapters.',
+    copy: 'A Next.js 15 storefront and operations app with customer accounts, guest checkout, support tools and configurable payment adapters. Portfolio screenshots use a local sample-data run; live payment, authentication and admin workflows are not verified.',
     stack: 'Next.js 15 · TypeScript · Tailwind · SQLite',
     repo: `${github}FeMzYK-MARKET`,
     shots: [
       ['/projects/femzyk-market-storefront.webp', 'FEMZYK MARKET local storefront'],
+      [
+        '/projects/femzyk-market-catalog.webp',
+        'FEMZYK MARKET local product catalogue with sample data',
+      ],
       ['/projects/femzyk-market-product.webp', 'FEMZYK MARKET sample product detail'],
+    ],
+  },
+  {
+    title: 'Civic Relay',
+    category: 'Event-driven systems',
+    copy: 'A synthetic traffic observatory for a fictional city, with timestamped readings, independent corridor and feed-quality projections, and replayable scenarios. It does not ingest live traffic.',
+    stack: 'Python 3.13 · FastAPI · SQLite · SVG/JavaScript',
+    repo: `${github}Civic-Relay`,
+    shots: [
+      [
+        '/projects/civic-relay-observatory.webp',
+        'Civic Relay synthetic morning-surge scenario with a replay timeline',
+      ],
+    ],
+  },
+  {
+    title: 'Northline Contact Kit',
+    category: 'Web tools & integrations',
+    copy: 'A reusable fictional contact desk and embeddable form with server-side validation and review-before-submit. It sends no email and stores no submissions.',
+    stack: 'Node.js · HTML · JavaScript · iframe',
+    repo: `${github}Northline-Contact-Kit`,
+    shots: [
+      [
+        '/projects/northline-contact-desk.webp',
+        'Northline Contact Kit fictional contact desk with server preview',
+      ],
+      [
+        '/projects/northline-embed-studio.webp',
+        'Northline Embed Studio configuring a themed iframe preview',
+      ],
+    ],
+  },
+  {
+    title: 'Reflow Lab',
+    category: 'Responsive web design',
+    copy: 'A one-page lesson prototype that reflows for narrow and wide screens while preserving reading order, transcript access and the video’s 16:9 frame.',
+    stack: 'HTML · CSS · JavaScript',
+    repo: `${github}Reflow-Lab`,
+    shots: [
+      ['/projects/reflow-lab-cover.webp', 'Reflow Lab responsive lesson prototype cover'],
+      ['/projects/reflow-lab-wide.webp', 'Reflow Lab wide lesson layout with transcript and map'],
+      ['/projects/reflow-lab-narrow.webp', 'Reflow Lab narrow mobile lesson layout'],
+    ],
+  },
+  {
+    title: 'FEMZYK Weather',
+    category: 'Educational desktop software',
+    copy: 'A JavaFX Open-Meteo client for city search, current conditions and an eight-hour forecast, with local unit conversion and saved search history. Educational project (CS 1103-01, Unit 8).',
+    stack: 'Java · JavaFX · Maven · Open-Meteo',
+    repo: `${github}FEMZYK-WeatherApp`,
+    shots: [
+      [
+        '/projects/femzyk-weather-newyork-day.webp',
+        'FEMZYK Weather JavaFX New York day view and forecast strip',
+      ],
+      [
+        '/projects/femzyk-weather-tokyo-night.webp',
+        'FEMZYK Weather JavaFX Tokyo night view in Fahrenheit',
+      ],
     ],
   },
 ];

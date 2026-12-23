@@ -1,94 +1,59 @@
-# Project Screenshot Manifest
+# Project Screenshot Manifest — current portfolio
 
-**Source of truth:** `lib/corporate.ts` — `work` array (10 projects total, 4 newly added)
-**Target directory:** `public/projects/` (exists, contains real screenshots for 6 existing projects)
-**Placeholder SVGs:** 4 files for newly added projects (clearly marked as pending replacement)
+**Snapshot:** 2026-12-06
+**Project registry:** `lib/corporate.ts` and `lib/screenshots.ts`
+**Current portfolio:** 13 projects · 31 genuine project captures referenced · 0 placeholder images
+**Image directory:** `public/projects/`
+**Provenance:** `public/projects/README.txt`
 
----
+This manifest replaces the earlier placeholder-era inventory. Historical reports
+remain useful for context, but this file and the current registries describe the
+assets in use now.
 
-## Existing Projects — Real Screenshots (from `public/projects/`)
+## Current project imagery
 
-| Project                  | Screenshot Files                 | Source Repository                                       | Caption                                                                                          |
-| ------------------------ | -------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Knowledge Land CBT Suite | klc-splash.png, klc-1..5.webp    | klc-exam-portal                                         | Startup screen, question importer, exam manager, grading scale, practice exam, student interface |
-| FEMZYK Fleet & Transport | fleet-1.webp, fleet-2.webp       | FEMZYK-Enterprise-Fleet-and-Transport-Management-System | Dashboard, reporting workspace                                                                   |
-| Contact Book Pro         | contacts-1.webp, contacts-2.webp | Contact_Book_Pro                                        | New contact form, recycle bin                                                                    |
-| Stock Analysis JavaFX    | stock-1..5.webp                  | stock-analysis-javafx                                   | Workspace, average, maximum, occurrence, cumulative sum                                          |
-| ResumeRank               | resumerank.webp                  | Resume-Screening-Classifier                             | Document screening dashboard                                                                     |
+| Project                             | Screenshots in use                                                                          | Count | Verification / notes                                                                                                                                        |
+| ----------------------------------- | ------------------------------------------------------------------------------------------- | ----: | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Knowledge Land CBT Suite            | `klc-splash.png`, `klc-1.webp`–`klc-5.webp`                                                 |     6 | Application captures; original repository paths are documented in `public/projects/README.txt`.                                                             |
+| FEMZYK Fleet & Transport Management | `fleet-1.webp`, `fleet-2.webp`                                                              |     2 | Genuine dashboard and reporting captures of the desktop edition. The web edition is linked from its case study; no web screenshot is claimed.               |
+| ResumeRank                          | `resumerank.webp`                                                                           |     1 | Cropped dashboard capture from the public source repository; see provenance note.                                                                           |
+| Contact Book Pro                    | `contacts-1.webp`, `contacts-2.webp`                                                        |     2 | Contact-entry and recycle-bin captures from the public source repository.                                                                                   |
+| Stock Analysis JavaFX App           | `stock-1.webp`–`stock-5.webp`                                                               |     5 | Five source-repository UI captures.                                                                                                                         |
+| FEMZYK E-Commerce System            | `femzyk-ecommerce-gui.png`, `femzyk-ecommerce-validation.png`                               |     2 | Exact binary matches for the current source repository's `screenshot-gui.png` and `screenshot-gui-validation.png`.                                          |
+| Airline & WhatsApp AI Bot           | **No image**                                                                                |     0 | The repository has no genuine screenshot. Do not substitute the portfolio case-page capture or generated artwork.                                           |
+| FEMZYK Chat Application             | `femzyk-chat-multiclient.png`, `femzyk-chat-client.png`                                     |     2 | Exact binary matches for the current source repository's multi-client and client screenshots.                                                               |
+| FEMZYK MARKET                       | `femzyk-market-storefront.webp`, `femzyk-market-catalog.webp`, `femzyk-market-product.webp` |     3 | Local application captures using sample data. The new catalog view is sourced from `docs/qa-2026-12-06/market-listing.png`; it is not a production capture. |
+| Civic Relay                         | `civic-relay-observatory.webp`                                                              |     1 | Source-repository UI capture of a synthetic morning-surge scenario; no live traffic is shown.                                                               |
+| Northline Contact Kit               | `northline-contact-desk.webp`, `northline-embed-studio.webp`                                |     2 | Source-repository captures of a fictional contact desk and embed configurator; no real contact data or message delivery.                                    |
+| Reflow Lab                          | `reflow-lab-cover.webp`, `reflow-lab-wide.webp`, `reflow-lab-narrow.webp`                   |     3 | Source-repository captures of an original responsive lesson prototype, including wide and narrow layouts.                                                   |
+| FEMZYK Weather                      | `femzyk-weather-newyork-day.webp`, `femzyk-weather-tokyo-night.webp`                        |     2 | Source-repository captures from an educational JavaFX project; the displayed weather values are dated UI captures, not current conditions.                  |
 
-**Evidence:** `public/projects/README.txt` documents each screenshot's source repository and original file path.
+All referenced paths are local, exist, and are recorded in the project registries.
+The previous four project placeholder SVGs were removed on 2026-12-06.
 
----
+## Latest Market catalog capture
 
-## Newly Added Projects — Capture Status
+`public/projects/femzyk-market-catalog.webp` is an optimized 1200×750 WebP of the
+1440×900 local Chromium capture at `docs/qa-2026-12-06/market-listing.png`. The
+source QA record identifies the disposable local clone and application commit
+`2b07f4ebf87767b3c55077469a3686bac128aa12`. The screenshot displays the sample
+catalog; it does **not** establish that purchasing, payments, authentication, or
+admin workflows were verified. Detailed limits are recorded in
+`docs/qa-2026-12-06/README.md`.
 
-| Project                   | Placeholder File                       | Real Screenshot Needed?                        | Repository                                                    |
-| ------------------------- | -------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------- |
-| FEMZYK E-Commerce System  | `femzyk-ecommerce-placeholder.svg`     | ✅ Yes                                         | https://github.com/FEMZYKENTLTD/FEMZYK-ECommerceSystem        |
-| Airline & WhatsApp AI Bot | `airline-whatsapp-bot-placeholder.svg` | ✅ Yes                                         | https://github.com/FEMZYKENTLTD/AIRLINE-SCRAPING-WHATSAPP-BOT |
-| FEMZYK Chat Application   | `femzyk-chat-placeholder.svg`          | ✅ Yes                                         | https://github.com/FEMZYKENTLTD/FEMZYK-ChatApplication        |
-| FEMZYK MARKET             | `femzyk-market-storefront.webp`        | Homepage captured locally; other views pending | https://github.com/FEMZYKENTLTD/FeMzYK-MARKET                 |
+## New source-captured project imagery
 
----
+The Civic Relay, Northline Contact Kit, Reflow Lab and FEMZYK Weather images were
+retrieved from their public source repositories at the commits recorded in
+`public/projects/README.txt`. Each was visually checked, resized without
+upscaling, stripped of metadata and re-encoded as WebP. Repository file paths and
+SHA-pinned provenance are recorded there. These are source-repository captures,
+not claims that the referenced demos are currently live.
 
-## Screenshot Recommendations for New Projects
+## Outstanding image gap
 
-### 1. FEMZYK E-Commerce System (Java/JavaFX)
-
-**Suggested captures:**
-
-- Main product catalog window
-- Shopping cart view
-- Order placement dialog
-- Input validation error state
-
-**Where to find:** Check `FEMZYK-ECommerceSystem` repo for `docs/screenshots/` or `assets/` directories. If none exist, capture from a local build.
-
-### 2. Airline & WhatsApp AI Bot (.NET 8)
-
-**Suggested captures:**
-
-- WhatsApp/Telegram chat interface
-- Flight search results
-- Admin API dashboard
-- Azure OpenAI conversation
-
-**Where to find:** Check `AIRLINE-SCRAPING-WHATSAPP-BOT` repo for `docs/screenshots/` or `assets/` directories. If none exist, capture from a local build or deployment.
-
-### 3. FEMZYK Chat Application (Java Sockets)
-
-**Suggested captures:**
-
-- Chat server console
-- Client chat window
-- Multiple concurrent clients
-- User ID assignment
-
-**Where to find:** Check `FEMZYK-ChatApplication` repo for `docs/screenshots/` or `assets/` directories.
-
-### 4. FEMZYK MARKET (Next.js 15)
-
-**Suggested captures:**
-
-- Storefront homepage
-- Customer account page
-- Admin console
-- Support ticket interface
-
-**Where to find:** Check `FeMzYK-MARKET` repo for `docs/screenshots/` or `public/` screenshots. May also have a live demo at the Vercel URL if deployed.
-
----
-
-## How to Integrate Screenshots
-
-1. **Capture** screenshots from the actual running application or repository docs
-2. **Optimize** (WebP recommended, max width 1200px)
-3. **Place** in `public/projects/` with descriptive filename (e.g., `femzyk-ecommerce-catalog.webp`)
-4. **Update** `lib/corporate.ts` — replace the placeholder SVG path with the real screenshot path and update the caption
-5. **Update** `lib/cases.ts` — optionally add a `live` or `screenshot` field if needed
-
-### Local Market storefront capture (2026-12-06)
-
-`public/projects/femzyk-market-storefront.webp` is a Chromium capture of the actual local storefront at repository commit `2b07f4ebf87767b3c55077469a3686bac128aa12`. It was re-encoded as WebP, without metadata. The app used an isolated local SQLite database; no live payments or customer records were used. This image shows only the homepage, not evidence of checkout or admin functionality. The original placeholder remains in the repository.
-
-`public/projects/femzyk-market-product.webp` shows a real local product detail view using the Market application's sample data, not a real purchase or verification of cart/checkout. Captured at repository commit `2b07f4ebf87767b3c55077469a3686bac128aa12`, then resized to 1200px and re-encoded as WebP.
+The Airline & WhatsApp AI Bot remains the only current project without an
+application screenshot. Its source repository contains no screenshots, and the
+.NET build could not be run in this environment because the SDK/NuGet endpoints
+were unavailable. Keep the image slot empty until a genuine capture can be made;
+do not generate a mock image or reuse a screenshot of the portfolio page.

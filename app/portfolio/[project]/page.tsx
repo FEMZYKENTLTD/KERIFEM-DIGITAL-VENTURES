@@ -61,7 +61,11 @@ export default async function CasePage({ params }: Props) {
         </div>
       )}
       <div className="kv-links">
-        <a href={project.repo}>Source repository</a>
+        {project.repo && (
+          <a href={project.repo} target="_blank" rel="noopener noreferrer">
+            Source repository
+          </a>
+        )}
         {'live' in study && <a href={study.live}>Visit the Fleet web edition</a>}
         <Link href="/portfolio">All projects</Link>
         <Quote />

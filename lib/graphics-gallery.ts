@@ -5,9 +5,9 @@
  * attachments) can be added by appending entries here and dropping the
  * matching image file into public/graphics/. No component changes required.
  *
- * `image` is a local path under /public/graphics/. All binary assets below
- * have been extracted from the supplied Google Drive folder and placed in
- * public/graphics/.
+ * `image` is a local path under /public/graphics/. The registry references
+ * checked-in originals in public/graphics/; provenance is recorded in the
+ * asset manifest rather than inferred from a shared folder.
  *
  * `aspectRatio` (width / height) reserves the correct frame size so images
  * never cause layout shift while loading.
@@ -37,13 +37,13 @@ export type GraphicDesignItem = {
  *
  * The originals in this registry are multi-megabyte PNG/JPEG exports (the folder
  * totals ~70 MB), so serving them directly makes the gallery the slowest part of
- * the page. Every item therefore has pre-generated WebP variants at fixed widths
- * under `/graphics/opt/<name>-<width>.webp` (built with ImageMagick:
- * `-resize <w>x> -strip -quality 78`, never upscaled past the source width).
+ * the page. Every item has pre-generated WebP variants under
+ * `/graphics/opt/<name>-<width>.webp`: the standard 320/640/960/1440 widths plus
+ * the source-sized maximum for files narrower than 1440px. These are built with
+ * ImageMagick (`-resize <w>x> -strip -quality 78`) and never upscaled.
  *
- * Widths that would exceed an item's intrinsic width are omitted rather than
- * upscaled. If a variant is missing the browser simply falls back to the
- * next entry, and `image` (the original) is always the final fallback.
+ * Widths above the source size are omitted. Keep the generated width list in
+ * sync with the local files; `ASSET-MANIFEST.md` records the checked inventory.
  */
 export const GALLERY_VARIANT_WIDTHS = [320, 640, 960, 1440] as const;
 
@@ -53,10 +53,11 @@ export function optimizedSrc(image: string, width: number): string {
   return `/graphics/opt/${name}-${width}.webp`;
 }
 
-/** Every usable width for an item, ascending, capped at its intrinsic width. */
+/** Standard widths plus the largest generated candidate, capped at the source. */
 export function variantWidths(item: GraphicDesignItem): number[] {
-  const max = item.width ?? 1440;
-  return GALLERY_VARIANT_WIDTHS.filter((w) => w <= max);
+  const ceiling = GALLERY_VARIANT_WIDTHS[GALLERY_VARIANT_WIDTHS.length - 1];
+  const largest = Math.min(item.width ?? ceiling, ceiling);
+  return [...GALLERY_VARIANT_WIDTHS.filter((w) => w < largest), largest];
 }
 
 export type GraphicDesignGalleryProps = {
@@ -71,10 +72,8 @@ export type GraphicDesignGalleryProps = {
 /**
  * Reusable gallery item registry. Add new designs here.
  *
- * All 14 entries below reference actual image files extracted from the
- * supplied Google Drive folder (https://drive.google.com/drive/folders/1JxhIk-KOGEh_tgQFxIojaexhsHGBiUFv)
- * and placed in public/graphics/. Files were not modified, cropped, or
- * recoloured — original proportions and quality are preserved.
+ * The entries below point to actual local design files in public/graphics/.
+ * The registry and responsive variants are audited in `ASSET-MANIFEST.md`.
  *
  * If an image file is missing, the gallery renders an accessible fallback
  * (no broken image icon, no layout shift).
@@ -513,17 +512,10 @@ export const GRAPHICS_GALLERY_ITEMS: GraphicDesignItem[] = [
 ];
 
 /**
- * Canonical source location for all assets in this registry.
- *
- * All 14 images were extracted from the Google Drive folder:
- *   https://drive.google.com/drive/folders/1JxhIk-KOGEh_tgQFxIojaexhsHGBiUFv
- *
- * Files were placed in public/graphics/ with clean filenames. Original
- * proportions, quality, and content are preserved — no cropping,
- * recolouring, or compression was applied.
- *
- * Duplicates were detected and excluded: the two podcast thumbnails are
- * near-identical variants and both are retained as distinct designs.
+ * The current local gallery inventory has 43 entries. Fourteen source files
+ * are documented in the original Google Drive extraction report; later assets
+ * were added in separate updates. See `ASSET-MANIFEST.md` for the live registry
+ * and `GRAPHICS-EXTRACTION-REPORT.md` for the historical 14-file import.
  */
 export const GRAPHICS_ASSET_SOURCE_NOTE =
-  'All 14 gallery images extracted from Google Drive folder 1JxhIk-KOGEh_tgQFxIojaexhsHGBiUFv and stored in public/graphics/';
+  '43 locally registered design assets; provenance is documented separately';
