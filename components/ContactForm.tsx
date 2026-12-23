@@ -332,7 +332,7 @@ export default function ContactForm({ initialService = '' }: { initialService?: 
 
         <fieldset>
           <legend className="field-label">
-            Project Budget (USD) <span className="text-white/45">(optional)</span>
+            Project Budget (USD) - Festive Offer <span className="text-white/45">(optional)</span>
           </legend>
           <p className="-mt-1 mb-2.5 max-w-2xl text-[0.72rem] leading-relaxed text-white/55">
             {BUDGET_HELP}
