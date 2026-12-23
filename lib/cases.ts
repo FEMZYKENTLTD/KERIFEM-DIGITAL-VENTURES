@@ -15,17 +15,17 @@ export const cases = [
   },
   {
     id: 'femzyk-fleet',
-    status: 'Desktop operations suite · separate web edition',
+    status: 'Java Desktop Edition · separate Web Edition',
     problem:
       'Fleet operators need vehicle, driver, trip and cost records to stay connected across daily operations.',
     solution:
-      'The Java desktop edition stores fleet records and reports locally. A separate web edition is linked below, but its deployment has not been independently verified. The portfolio screenshots show the desktop interface, not the web app.',
+      'The Java Desktop Edition stores fleet records and reports locally. The separate browser-based Web Edition has its own dashboard and reports gallery below. These are static source-repository captures; they do not verify a current public deployment.',
     contribution: 'Olufemi Benua Keripe developed the fleet system as a SIWES project.',
     features: [
       'Vehicle and driver records',
       'Trips, assignments and maintenance',
       'Fuel, expenses and reporting',
-      'Separate web edition linked for review',
+      'Separate browser-based Web Edition with distinct dashboard and reports captures',
     ],
     live: 'https://femzyk-fleet.vercel.app',
   },

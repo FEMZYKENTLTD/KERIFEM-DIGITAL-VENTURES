@@ -13,6 +13,10 @@ type Project = {
    */
   repo?: string;
   shots: readonly (readonly [string, string])[];
+  shotGroups?: readonly {
+    label: string;
+    shots: readonly (readonly [string, string])[];
+  }[];
 };
 export const work: Project[] = [
   {
@@ -26,10 +30,15 @@ export const work: Project[] = [
   {
     title: 'FEMZYK Fleet & Transport Management',
     category: 'Fleet operations software',
-    copy: 'A desktop fleet system for vehicles, driver assignments, trips, fuel, maintenance, expenses and reporting, with a separately linked web edition whose deployment is not independently verified.',
-    stack: 'Desktop: Java 17 · Swing · SQLite',
+    copy: 'The Java Desktop Edition manages vehicles, drivers, trips, fuel, maintenance, expenses and reporting. A separate browser-based Web Edition is shown below; its deployment has not been independently verified.',
+    stack:
+      'Java Desktop: Java 17 · Swing · SQLite | Web: Next.js 16 · React 19 · PostgreSQL (Supabase)',
     // Private repository: no public source link.
-    shots: screenshots.fleet,
+    shots: [...screenshots.fleet, ...screenshots.fleetWeb],
+    shotGroups: [
+      { label: 'Java Desktop Edition', shots: screenshots.fleet },
+      { label: 'Web Edition', shots: screenshots.fleetWeb },
+    ],
   },
   {
     title: 'ResumeRank',

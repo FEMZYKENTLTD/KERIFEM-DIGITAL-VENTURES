@@ -50,7 +50,7 @@ const screenshots = work.flatMap(({ title, shots }) => {
 });
 assert.equal(
   screenshots.length,
-  31,
+  33,
   'update the screenshot manifest when the project image count changes',
 );
 assert.equal(
@@ -148,15 +148,39 @@ assert.match(
 );
 assert.match(project('Reflow Lab').copy, /prototype/i);
 assert.match(project('FEMZYK Weather').copy, /Educational project/i);
-assert.match(project('FEMZYK Fleet & Transport Management').stack, /^Desktop:/);
-assert.match(study('femzyk-fleet').solution, /deployment has not been independently verified/i);
+const fleetProject = project('FEMZYK Fleet & Transport Management');
+const fleetStudy = study('femzyk-fleet');
 assert.match(
-  study('femzyk-fleet').solution,
-  /screenshots show the desktop interface, not the web app/i,
+  fleetProject.stack,
+  /Java Desktop: Java 17.*Web: Next\.js 16.*PostgreSQL \(Supabase\)/,
+);
+assert.deepEqual(
+  fleetProject.shotGroups?.map(({ label }) => label),
+  ['Java Desktop Edition', 'Web Edition'],
+  'Fleet galleries must keep desktop and browser-edition captures distinct',
+);
+assert.deepEqual(
+  fleetProject.shotGroups?.map(({ shots }) => shots.map(([src]) => src)),
+  [
+    ['/projects/fleet-1.webp', '/projects/fleet-2.webp'],
+    ['/projects/fleet-web-dashboard.webp', '/projects/fleet-web-reports.webp'],
+  ],
+  'each Fleet edition must use only its own screenshot assets',
+);
+assert.deepEqual(
+  fleetProject.shotGroups?.flatMap(({ shots }) => shots),
+  fleetProject.shots,
+  'the card image list and the edition gallery groups must stay aligned',
+);
+assert.match(fleetStudy.solution, /Java Desktop Edition/);
+assert.match(fleetStudy.solution, /separate browser-based Web Edition/);
+assert.match(
+  fleetStudy.solution,
+  /static source-repository captures.*do not verify a current public deployment/i,
 );
 assert.ok(
-  'live' in study('femzyk-fleet'),
-  'Fleet web edition link must remain attached to the Fleet case study',
+  'live' in fleetStudy,
+  'Fleet Web Edition link must remain attached to the Fleet case study',
 );
 
 console.log(

@@ -6,8 +6,10 @@
  * Playwright install with its browser downloaded (CI). See scripts/browser/launch.cjs.
  */
 const fs = require('node:fs');
+const path = require('node:path');
 const { createLauncher } = require('./launch.cjs');
 const base = process.env.LOCAL_BASE_URL || 'http://127.0.0.1:3001';
+const screenshotDir = process.env.SCREENSHOT_DIR || 'docs/qa-2026-12-06';
 // Chromium is the default engine. BROWSER_ENGINE=firefox|webkit runs the same
 // assertions against a real second engine, which is the only way the
 // cross-browser claim is ever backed by evidence.
@@ -126,6 +128,107 @@ function contrastAgainstWhite(rgb) {
         record(`${name} ${route}`, false, String(err.message).slice(0, 300));
       }
     }
+    const fleetResponse = await page.goto(base + '/portfolio/femzyk-fleet', {
+      waitUntil: 'domcontentloaded',
+      timeout: 60000,
+    });
+    let fleetImagesLoaded = false;
+    try {
+      await page.waitForFunction(
+        () => {
+          const images = [...document.querySelectorAll('.kv-edition-gallery img')];
+          return (
+            images.length === 4 && images.every((image) => image.complete && image.naturalWidth > 0)
+          );
+        },
+        null,
+        { timeout: 15000 },
+      );
+      fleetImagesLoaded = true;
+    } catch {}
+    const fleetGallery = await page.evaluate(() => {
+      const groups = [...document.querySelectorAll('.kv-edition-gallery')].map((section) => {
+        const heading = section.querySelector(':scope > h2, :scope > h4');
+        return {
+          label: heading?.textContent?.trim() ?? '',
+          labelled: Boolean(heading?.id && section.getAttribute('aria-labelledby') === heading.id),
+          sources: [...section.querySelectorAll('.kv-shot-grid a[href]')].map((link) =>
+            link.getAttribute('href'),
+          ),
+        };
+      });
+      const images = [...document.querySelectorAll('.kv-edition-gallery img')].map((image) => {
+        const link = image.closest('a[href]');
+        const srcset = image.getAttribute('srcset') ?? '';
+        const sizes = image.getAttribute('sizes') ?? '';
+        let optimized = false;
+        try {
+          const current = new URL(image.currentSrc);
+          optimized =
+            current.pathname === '/_next/image' &&
+            current.searchParams.get('url') === link?.getAttribute('href');
+        } catch {}
+        return {
+          alt: image.getAttribute('alt') ?? '',
+          responsive:
+            srcset.split(',').length > 1 && /\d+w(?:,|$)/.test(srcset) && /vw(?:,|$)/.test(sizes),
+          optimized,
+          loaded: image.complete && image.naturalWidth > 0,
+          width: image.getBoundingClientRect().width,
+        };
+      });
+      return {
+        groups,
+        images,
+        h1Count: document.querySelectorAll('h1').length,
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+        deploymentNotice: document.querySelector('.kv-story')?.textContent ?? '',
+        webEditionLink:
+          [...document.querySelectorAll('.kv-links a')]
+            .find((link) => link.getAttribute('href') === 'https://femzyk-fleet.vercel.app')
+            ?.textContent?.trim() ?? '',
+      };
+    });
+    const expectedFleetGalleries = [
+      {
+        label: 'Java Desktop Edition',
+        sources: ['/projects/fleet-1.webp', '/projects/fleet-2.webp'],
+      },
+      {
+        label: 'Web Edition',
+        sources: ['/projects/fleet-web-dashboard.webp', '/projects/fleet-web-reports.webp'],
+      },
+    ];
+    record(
+      `${name} Fleet desktop and web galleries stay distinct`,
+      fleetResponse?.status() === 200 &&
+        JSON.stringify(fleetGallery.groups.map(({ label, sources }) => ({ label, sources }))) ===
+          JSON.stringify(expectedFleetGalleries) &&
+        fleetGallery.groups.every((group) => group.labelled),
+      `HTTP ${fleetResponse?.status()}; ${JSON.stringify(fleetGallery.groups)}`,
+    );
+    record(
+      `${name} Fleet images load with responsive Next.js variants`,
+      fleetImagesLoaded &&
+        fleetGallery.images.length === 4 &&
+        fleetGallery.images.every((image) => image.loaded && image.responsive && image.optimized),
+      `${fleetGallery.images.filter((image) => image.loaded).length}/4 loaded; ${fleetGallery.images.filter((image) => image.responsive && image.optimized).length}/4 responsive and optimized`,
+    );
+    record(
+      `${name} Fleet case accessibility and deployment wording`,
+      fleetGallery.h1Count === 1 &&
+        fleetGallery.images.every((image) => image.alt.trim()) &&
+        /static source-repository captures; they do not verify a current public deployment/i.test(
+          fleetGallery.deploymentNotice,
+        ) &&
+        /deployment not verified/i.test(fleetGallery.webEditionLink),
+      `h1=${fleetGallery.h1Count}; missing image alts=${fleetGallery.images.filter((image) => !image.alt.trim()).length}; static-capture notice present=${/static source-repository captures; they do not verify a current public deployment/i.test(fleetGallery.deploymentNotice)}; deployment-not-verified link=${/deployment not verified/i.test(fleetGallery.webEditionLink)}`,
+    );
+    record(
+      `${name} Fleet case has no horizontal overflow`,
+      fleetGallery.overflow <= 1 && fleetGallery.images.every((image) => image.width > 0),
+      `horizontal overflow ${fleetGallery.overflow}px; image widths ${fleetGallery.images.map((image) => Math.round(image.width)).join(', ')}`,
+    );
     await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
     const adminFooterLink = page.locator('.kv-footer-bottom a[href="/admin/sign-in"]');
     const adminFooterCount = await adminFooterLink.count();
@@ -423,8 +526,10 @@ function contrastAgainstWhite(rgb) {
       !/^none 0px/.test(focus.outline) || Boolean(focus.text),
       focus.outline,
     );
-    if (engine === 'chromium')
-      await page.screenshot({ path: `docs/qa-2026-12-06/${name}-portfolio.png` });
+    if (engine === 'chromium') {
+      fs.mkdirSync(screenshotDir, { recursive: true });
+      await page.screenshot({ path: path.join(screenshotDir, `${name}-portfolio.png`) });
+    }
     await context.close();
     await browser.close();
   }

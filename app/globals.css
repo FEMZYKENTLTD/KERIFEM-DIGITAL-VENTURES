@@ -864,6 +864,29 @@
   gap: 12px;
   padding: 0 22px 22px;
 }
+.kv-project-galleries {
+  display: grid;
+  gap: 24px;
+}
+.kv-edition-gallery {
+  overflow: hidden;
+  border: 1px solid var(--kv-line);
+  border-radius: 12px;
+  background: var(--kv-surface);
+}
+.kv-edition-gallery > :is(h2, h4) {
+  margin: 0;
+  padding: 18px 22px 0;
+  color: var(--kv-accent);
+  font-family: var(--font-display);
+  line-height: 1.2;
+}
+.kv-edition-gallery > h2 {
+  font-size: clamp(22px, 2.7vw, 30px);
+}
+.kv-edition-gallery > h4 {
+  font-size: 18px;
+}
 .kv-project-image {
   display: block;
   background: #0c0c0c;
