@@ -69,6 +69,7 @@ export function CorporateFooter() {
             <Link href="/privacy-policy">Privacy</Link>
             <Link href="/terms-of-service">Terms</Link>
             <Link href="/cookie-policy">Cookies</Link>
+            <Link href="/admin/sign-in">Admin sign in</Link>
           </div>
         </div>
       </div>

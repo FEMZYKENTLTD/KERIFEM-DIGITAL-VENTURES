@@ -126,6 +126,35 @@ function contrastAgainstWhite(rgb) {
         record(`${name} ${route}`, false, String(err.message).slice(0, 300));
       }
     }
+    await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
+    const adminFooterLink = page.locator('.kv-footer-bottom a[href="/admin/sign-in"]');
+    const adminFooterCount = await adminFooterLink.count();
+    let footerLinkDetails = { label: '', visible: false, inViewport: false };
+    if (adminFooterCount === 1) {
+      await adminFooterLink.scrollIntoViewIfNeeded();
+      footerLinkDetails = await adminFooterLink.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return {
+          label: element.textContent?.trim() ?? '',
+          visible:
+            style.display !== 'none' &&
+            style.visibility !== 'hidden' &&
+            rect.width > 0 &&
+            rect.height > 0,
+          inViewport: rect.left >= 0 && rect.right <= window.innerWidth + 1,
+        };
+      });
+    }
+    record(
+      `${name} footer Admin sign in link`,
+      adminFooterCount === 1 &&
+        footerLinkDetails.label === 'Admin sign in' &&
+        footerLinkDetails.visible &&
+        footerLinkDetails.inViewport,
+      `count=${adminFooterCount}; href=/admin/sign-in; visible=${footerLinkDetails.visible}; within viewport=${footerLinkDetails.inViewport}`,
+    );
+    await page.goto(base + '/portfolio', { waitUntil: 'domcontentloaded' });
     if (name === 'desktop') {
       await page.goto(base + '/services', { waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(200);

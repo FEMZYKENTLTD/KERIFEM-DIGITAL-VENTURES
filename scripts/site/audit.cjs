@@ -201,8 +201,13 @@ function normalise(href) {
       if (match) fail('content', route, `${label}: "${match[0]}"`);
     }
     for (const href of extract(html, ANCHOR)) {
-      if (/^\/?admin(?:\/|$)/i.test(decode(href)))
-        fail('content', route, `public link exposes an administrative route: ${decode(href)}`);
+      const target = decode(href);
+      const pathname = target.split(/[?#]/, 1)[0].replace(/^\/+/, '').toLowerCase();
+      // The public sign-in page is an intentional footer destination. Keep every
+      // protected admin route out of public navigation; authorization is tested
+      // separately by the admin authorization suite.
+      if (/^admin(?:\/|$)/i.test(pathname) && pathname !== 'admin/sign-in')
+        fail('content', route, `public link exposes a protected administrative route: ${target}`);
     }
   }
 
