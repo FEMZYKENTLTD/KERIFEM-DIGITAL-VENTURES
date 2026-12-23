@@ -4,6 +4,44 @@ const { createLauncher } = require('./launch.cjs');
 const modules = process.env.BROWSER_MODULES;
 const base = process.env.LOCAL_BASE_URL || 'http://127.0.0.1:3210';
 if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base)) throw new Error('local target required');
+const expectedBudgetBands = [
+  {
+    value: '$100–$249',
+    level: 'Entry-Level',
+    description: 'Focused tasks, small improvements and clearly bounded deliverables.',
+  },
+  {
+    value: '$250–$499',
+    level: 'Growth',
+    description: 'Small projects and meaningful feature development.',
+  },
+  {
+    value: '$500–$999',
+    level: 'Professional',
+    description: 'More complete deliverables and multi-stage work.',
+  },
+  {
+    value: '$1,000–$2,499',
+    level: 'Advanced',
+    description: 'Larger builds, integrations and more involved requirements.',
+  },
+  {
+    value: '$2,500–$9,999',
+    level: 'Enterprise',
+    description: 'Complex systems, multiple workstreams and structured delivery.',
+  },
+  {
+    value: '$10,000+',
+    level: 'Full Commitment',
+    description: 'Extensive engagements, strategic builds and longer-term delivery.',
+  },
+  {
+    value: 'Undecided',
+    level: 'Help Me Scope It',
+    description:
+      "You have a goal but aren't sure of the figure — that's fine, share it and we'll scope it together.",
+  },
+];
 (async () => {
   const { launch } = createLauncher(modules);
   const browser = await launch();
@@ -69,6 +107,37 @@ if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base)) throw new Error('local target req
       { waitUntil: 'networkidle' },
     );
     await page.waitForFunction(() => window.sessionStorage.getItem('kerifem-attribution-v1'));
+    const budgetCopy = await page.locator('[aria-label="Budget range"]').evaluate((group) => {
+      const fieldset = group.closest('fieldset');
+      return {
+        heading: fieldset.querySelector('legend')?.textContent.replace(/\s+/g, ' ').trim(),
+        help: fieldset.querySelector('legend + p')?.textContent.trim(),
+        bands: [...group.querySelectorAll('label')].map((label) => {
+          const [row, description] = [...label.querySelectorAll(':scope > span')];
+          const [value, level] = [...(row?.children ?? [])];
+          return {
+            value: label.querySelector('input')?.value,
+            level: level?.textContent.trim(),
+            description: description?.textContent.trim(),
+          };
+        }),
+      };
+    });
+    assert.equal(
+      budgetCopy.heading,
+      'Project Budget (USD) - Festive Offer (optional)',
+      'budget heading uses the exact festive-offer wording',
+    );
+    assert.equal(
+      budgetCopy.help,
+      'Choose the project budget range that fits best, or select Undecided for help with scoping.',
+      'the explanatory sentence remains unchanged',
+    );
+    assert.deepEqual(
+      budgetCopy.bands,
+      expectedBudgetBands,
+      'budget options and descriptions remain unchanged',
+    );
     assert.match(
       await page.locator('.svc-promo-current').innerText(),
       /\$100–\$10,000\+ USD/,

@@ -203,6 +203,147 @@ async function checkHero(page, viewportName, palette) {
   }
 }
 
+async function checkBottomStrip(page, viewportName, palette) {
+  const output = await page.evaluate(() => {
+    const strip = document.querySelector('.kv-strip');
+    const wrap = strip?.querySelector('.kv-wrap');
+    if (!strip || !wrap) return { found: false, items: [] };
+
+    const spans = [...wrap.children].filter((element) => element.tagName === 'SPAN');
+    const normalize = (value) => value.replace(/\s+/g, ' ').trim();
+    const requested = [
+      {
+        label: 'availability statement',
+        text: 'Available to US, European and international clients',
+      },
+      { label: 'Software', text: 'Software' },
+      { label: 'Web', text: 'Web' },
+      { label: 'AI & Automation', text: 'AI & Automation' },
+    ];
+    const parseColor = (value) => {
+      const parts = value.match(/[\d.]+/g)?.map(Number);
+      if (!parts || parts.length < 3) return null;
+      const alpha = parts[3] === undefined ? 1 : parts[3] > 1 ? parts[3] / 100 : parts[3];
+      return { rgb: parts.slice(0, 3), alpha };
+    };
+    const luminance = (rgb) =>
+      rgb
+        .map((channel) => {
+          const value = channel / 255;
+          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        })
+        .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+    const background = parseColor(getComputedStyle(strip).backgroundColor);
+    const backgroundOverBlack = background?.rgb.map((channel) => channel * background.alpha);
+    const wrapRect = wrap.getBoundingClientRect();
+
+    const items = requested.map(({ label, text }) => {
+      const walker = document.createTreeWalker(wrap, NodeFilter.SHOW_TEXT);
+      let node;
+      let match = null;
+      while ((node = walker.nextNode())) {
+        const index = node.nodeValue.indexOf(text);
+        if (index === -1) continue;
+        const range = document.createRange();
+        range.setStart(node, index);
+        range.setEnd(node, index + text.length);
+        const color = getComputedStyle(node.parentElement).color;
+        const foreground = parseColor(color);
+        const foregroundLuminance = foreground ? luminance(foreground.rgb) : NaN;
+        const backgroundLuminance = backgroundOverBlack ? luminance(backgroundOverBlack) : NaN;
+        const contrast =
+          Number.isFinite(foregroundLuminance) && Number.isFinite(backgroundLuminance)
+            ? (Math.max(foregroundLuminance, backgroundLuminance) + 0.05) /
+              (Math.min(foregroundLuminance, backgroundLuminance) + 0.05)
+            : 0;
+        let ancestor = node.parentElement;
+        let visible = true;
+        while (ancestor) {
+          const style = getComputedStyle(ancestor);
+          visible &&=
+            style.display !== 'none' &&
+            style.visibility === 'visible' &&
+            Number(style.opacity) > 0.95;
+          if (ancestor === strip) break;
+          ancestor = ancestor.parentElement;
+        }
+        const rects = [...range.getClientRects()].map((rect) => ({
+          left: rect.left,
+          right: rect.right,
+          top: rect.top,
+          bottom: rect.bottom,
+          width: rect.width,
+          height: rect.height,
+        }));
+        match = {
+          label,
+          present: true,
+          visible,
+          color,
+          contrast,
+          rendered: rects.length > 0 && rects.every((rect) => rect.width > 0 && rect.height > 0),
+          insideWrapper: rects.every(
+            (rect) =>
+              rect.left >= wrapRect.left - 1 &&
+              rect.right <= wrapRect.right + 1 &&
+              rect.top >= wrapRect.top - 1 &&
+              rect.bottom <= wrapRect.bottom + 1,
+          ),
+        };
+        break;
+      }
+      return match ?? { label, present: false, visible: false, rendered: false, contrast: 0 };
+    });
+
+    return {
+      found: true,
+      palette: document.documentElement.dataset.palette,
+      wrapperColor: getComputedStyle(wrap).color,
+      backgroundColor: getComputedStyle(strip).backgroundColor,
+      copyMatches:
+        normalize(spans[0]?.textContent ?? '') ===
+          'Available to US, European and international clients' &&
+        normalize(spans[1]?.textContent ?? '') === 'Software Web AI & Automation',
+      items,
+      noHorizontalOverflow:
+        document.documentElement.scrollWidth <= window.innerWidth + 1 &&
+        strip.scrollWidth <= strip.clientWidth + 1 &&
+        wrap.scrollWidth <= wrap.clientWidth + 1,
+    };
+  });
+
+  if (palette.id === 'stage') {
+    record(
+      `${viewportName} Daylight strip preserves the exact availability and service copy`,
+      output.found && output.copyMatches,
+      output.found
+        ? `foreground=${output.wrapperColor}; background=${output.backgroundColor}`
+        : 'strip missing',
+    );
+    for (const item of output.items) {
+      record(
+        `${viewportName} Daylight ${item.label} is visible at WCAG AA contrast`,
+        item.present && item.visible && item.rendered && item.insideWrapper && item.contrast >= 4.5,
+        item.present
+          ? `color=${item.color}; contrast=${item.contrast.toFixed(2)}:1; visible=${item.visible}; inside=${item.insideWrapper}`
+          : 'requested text not found',
+      );
+    }
+    record(
+      `${viewportName} Daylight strip has no clipping or horizontal overflow`,
+      output.found &&
+        output.noHorizontalOverflow &&
+        output.items.every((item) => item.insideWrapper),
+    );
+  } else {
+    record(
+      `${viewportName} ${palette.label} strip foreground remains unchanged`,
+      output.found && output.wrapperColor === 'rgb(193, 187, 176)',
+      `foreground=${output.wrapperColor}; background=${output.backgroundColor}`,
+    );
+  }
+}
+
 async function checkServicePricing(page, viewport, palette) {
   const response = await page.goto(base + '/services/software', { waitUntil: 'domcontentloaded' });
   await waitForPalette(page, palette);
@@ -279,6 +420,7 @@ async function checkServicePricing(page, viewport, palette) {
       firstVisit.labels.join(', '),
     );
     await checkHero(page, viewport.name, palettes[0]);
+    await checkBottomStrip(page, viewport.name, palettes[0]);
 
     let currentPalette = 'luminous';
     for (const nextPalette of palettes.slice(1).concat(palettes[0])) {
@@ -331,6 +473,7 @@ async function checkServicePricing(page, viewport, palette) {
       await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
       await waitForPalette(page, selected);
       await checkHero(page, viewport.name, selected);
+      await checkBottomStrip(page, viewport.name, selected);
       await checkServicePricing(page, viewport, selected);
       currentPalette = selected.id;
       await page.goto(base + '/', { waitUntil: 'domcontentloaded' });

@@ -4445,6 +4445,11 @@ body::after {
   :is(.kv-nav nav a:hover, .kv-links a:hover, .kv-footer-brand:hover strong) {
   color: #704900;
 }
+/* The shared strip wrapper sets its own muted fallback color, which otherwise
+   wins over the Daylight foreground inherited from the translucent strip. */
+:root[data-palette='stage'] #main .kv-strip .kv-wrap {
+  color: var(--stage-text);
+}
 :root[data-palette='stage']
   :is(
     .kv-card,
