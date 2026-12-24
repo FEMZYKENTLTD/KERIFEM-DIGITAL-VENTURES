@@ -26,13 +26,13 @@ export function resolvePronounFollowUp(question: string, lastHref?: string): Fol
 
     if (/how much|cost|price|pricing|budget|rate|fee|quote|charge/.test(q))
       return {
-        answer: `${name} typically starts around ${funnel.budgetBand} USD. ${funnel.budgetNote}`,
+        answer: `The displayed planning band for ${name} is ${funnel.budgetBand} USD, not a fixed quote. ${funnel.budgetNote} We confirm the fee after agreeing scope in writing.`,
         href: `/services/${id}#budget-guidance`,
         label: `Budget guidance for ${name}`,
       };
     if (/how long|timeline|deadline|turnaround|delivery time|when will/.test(q))
       return {
-        answer: `Timelines for ${name} are agreed per project and depend on scope, dependencies and review speed. Share your deadline in the quote form and we will confirm an honest estimate — we do not pad or invent schedules.`,
+        answer: `${funnel.timeline.range} ${funnel.timeline.context}`,
         href: `/contact?service=${id}`,
         label: `Discuss your ${name} timeline`,
       };
@@ -55,7 +55,7 @@ export function resolvePronounFollowUp(question: string, lastHref?: string): Fol
       return funnel.evidence.length
         ? {
             answer: `Relevant work for ${name}:\n${funnel.evidence.map((e) => `- ${e.title}: ${e.note}`).join('\n')}`,
-            href: `/portfolio/${funnel.evidence[0].id}`,
+            href: funnel.evidence[0].href,
             label: `See ${funnel.evidence[0].title}`,
           }
         : {

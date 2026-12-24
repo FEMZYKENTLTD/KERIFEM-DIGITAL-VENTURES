@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, Code2, Mail, MessageCircle } from 'lucide-react';
 import { services } from '@/lib/services';
 import { work } from '@/lib/corporate';
+import { PrivacySettingsButton } from '@/components/AnalyticsConsentProvider';
 import { BRAND, CONTACT } from '@/lib/site';
 
 export function Quote() {
@@ -69,6 +70,7 @@ export function CorporateFooter() {
             <Link href="/privacy-policy">Privacy</Link>
             <Link href="/terms-of-service">Terms</Link>
             <Link href="/cookie-policy">Cookies</Link>
+            <PrivacySettingsButton />
             <Link href="/admin/sign-in">Admin sign in</Link>
           </div>
         </div>

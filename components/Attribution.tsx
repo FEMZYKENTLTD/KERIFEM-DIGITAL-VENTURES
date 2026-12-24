@@ -3,21 +3,24 @@
 import { useEffect } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { ATTRIBUTION_KEY, parseAttribution } from '@/lib/attribution';
+import { useAnalyticsConsent } from '@/components/AnalyticsConsentProvider';
 
 /**
  * First-touch campaign attribution.
  *
- * When any page loads with UTM parameters, they (plus the landing path) are
- * stored in sessionStorage — the first capture wins for the tab, so later
- * internal navigation never overwrites it. Quote forms read the same key and
- * submit it with the enquiry. No network calls, no personal data beyond what
- * the visitor already chooses to send.
+ * Only after explicit optional-analytics consent, the first visited URL is
+ * parsed and its UTM fields plus landing path are stored in sessionStorage for
+ * this tab. Later internal navigation never overwrites the first capture. Quote
+ * forms include it with the enquiry; declining or withdrawing consent clears
+ * it, and storage failures never block navigation or submission.
  */
 export default function Attribution() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const analyticsEnabled = useAnalyticsConsent();
 
   useEffect(() => {
+    if (!analyticsEnabled) return;
     try {
       if (window.sessionStorage.getItem(ATTRIBUTION_KEY)) return;
       const attribution = parseAttribution(
@@ -28,7 +31,7 @@ export default function Attribution() {
     } catch {
       // Storage blocked — attribution is best-effort and never blocks navigation.
     }
-  }, [pathname, searchParams]);
+  }, [analyticsEnabled, pathname, searchParams]);
 
   return null;
 }

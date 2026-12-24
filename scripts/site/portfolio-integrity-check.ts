@@ -50,7 +50,7 @@ const screenshots = work.flatMap(({ title, shots }) => {
 });
 assert.equal(
   screenshots.length,
-  33,
+  32,
   'update the screenshot manifest when the project image count changes',
 );
 assert.equal(
@@ -161,10 +161,7 @@ assert.deepEqual(
 );
 assert.deepEqual(
   fleetProject.shotGroups?.map(({ shots }) => shots.map(([src]) => src)),
-  [
-    ['/projects/fleet-1.webp', '/projects/fleet-2.webp'],
-    ['/projects/fleet-web-dashboard.webp', '/projects/fleet-web-reports.webp'],
-  ],
+  [['/projects/fleet-1.webp', '/projects/fleet-2.webp'], ['/projects/fleet-web-dashboard.webp']],
   'each Fleet edition must use only its own screenshot assets',
 );
 assert.deepEqual(
@@ -176,11 +173,16 @@ assert.match(fleetStudy.solution, /Java Desktop Edition/);
 assert.match(fleetStudy.solution, /separate browser-based Web Edition/);
 assert.match(
   fleetStudy.solution,
-  /static source-repository captures.*do not verify a current public deployment/i,
+  /static source-repository capture.*do not verify a current public deployment/i,
 );
 assert.ok(
-  'live' in fleetStudy,
-  'Fleet Web Edition link must remain attached to the Fleet case study',
+  'unverifiedDeploymentUrl' in fleetStudy,
+  'the Fleet Web Edition reference must remain explicitly unverified',
+);
+assert.doesNotMatch(
+  fleetProject.shots.map(([src]) => src).join(' '),
+  /fleet-web-reports\.webp/i,
+  'the public Fleet gallery must not expose the driver/licence report screenshot',
 );
 
 console.log(

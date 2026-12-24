@@ -6,6 +6,7 @@ import { Suspense } from 'react';
 import Attribution from '@/components/Attribution';
 import SiteTelemetry from '@/components/SiteTelemetry';
 import AnalyticsTracker from '@/components/AnalyticsTracker';
+import AnalyticsConsentProvider from '@/components/AnalyticsConsentProvider';
 import JsonLd from '@/components/seo/JsonLd';
 import Reveal from '@/components/Reveal';
 import { pageMetadata } from '@/lib/metadata';
@@ -59,13 +60,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           Skip to main content
         </a>
-        <Suspense fallback={null}>
-          <Attribution />
-        </Suspense>
         <CorporateNav />
         <main id="main">{children}</main>
-        <CorporateFooter />
-        <AnalyticsTracker />
         <Reveal />
         <JsonLd
           data={{
@@ -78,7 +74,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             ...(INDEXABLE ? { url: SITE_URL } : {}),
           }}
         />
-        {process.env.VERCEL_ENV === 'production' && <SiteTelemetry />}
+        <AnalyticsConsentProvider>
+          <CorporateFooter />
+          <AnalyticsTracker />
+          <Suspense fallback={null}>
+            <Attribution />
+          </Suspense>
+          {process.env.VERCEL_ENV === 'production' && <SiteTelemetry />}
+        </AnalyticsConsentProvider>
       </body>
     </html>
   );

@@ -60,6 +60,8 @@
     "test:site": "node scripts/site/audit.cjs",
     "test:smoke": "node scripts/smoke.mjs",
     "test:service-pricing": "tsx scripts/service-pricing-check.ts",
+    "test:service-pages": "tsx scripts/service-pages-check.ts",
+    "test:service-pages-browser": "node scripts/browser/service-pages-check.cjs",
     "test:theme": "node scripts/browser/theme-check.cjs",
     "test:vercel-ignore-build": "node scripts/site/vercel-ignore-build.test.mjs",
     "test:contact-browser": "node scripts/browser/contact-check.cjs",

@@ -348,38 +348,28 @@ async function checkServicePricing(page, viewport, palette) {
   const response = await page.goto(base + '/services/software', { waitUntil: 'domcontentloaded' });
   await waitForPalette(page, palette);
   const price = await page.evaluate(() => {
-    const group = document.querySelector('.svc-promo-price');
-    const standard = group?.querySelector('.svc-promo-standard');
-    const current = group?.querySelector('.svc-promo-current');
+    const group = document.querySelector('.svc-price-band');
+    const label = group?.querySelector('.svc-price-band-label');
+    const amount = group?.querySelector('.svc-price-band-amount');
     return {
       overflow: document.documentElement.scrollWidth - window.innerWidth,
-      badge: group?.querySelector('.svc-promo-kicker')?.textContent?.trim(),
-      standard: standard?.textContent?.trim(),
-      current: current?.textContent?.trim(),
-      struck:
-        Boolean(standard?.querySelector('del')) &&
-        getComputedStyle(standard.querySelector('del')).textDecorationLine.includes('line-through'),
-      order: Boolean(
-        standard &&
-        current &&
-        standard.getBoundingClientRect().top < current.getBoundingClientRect().top,
-      ),
-      visible: Boolean(
-        standard?.getBoundingClientRect().width && current?.getBoundingClientRect().width,
-      ),
+      label: label?.textContent?.trim(),
+      amount: amount?.textContent?.trim(),
+      visible: Boolean(amount?.getBoundingClientRect().width),
+      hasNoComparison: !group?.querySelector('del, s'),
+      hasNoDiscountClaim: !/festive|50\s*%\s*off/i.test(group?.textContent ?? ''),
     };
   });
   record(
-    `${viewport.name} ${palette.label} service pricing is visible, ordered and unclipped`,
+    `${viewport.name} ${palette.label} indicative pricing is visible and unclipped`,
     response?.status() === 200 &&
       price.overflow <= 1 &&
-      price.badge?.toLowerCase() === 'festive offer · 50% off' &&
-      price.standard === '$2,000–$19,998+ USD' &&
-      price.current === '$1,000–$9,999+ USD' &&
-      price.struck &&
-      price.order &&
-      price.visible,
-    `HTTP ${response?.status()}; standard=${price.standard}; current=${price.current}; overflow=${price.overflow}px`,
+      price.label === 'Indicative USD planning band' &&
+      price.amount === '$1,000–$9,999+ USD' &&
+      price.visible &&
+      price.hasNoComparison &&
+      price.hasNoDiscountClaim,
+    `HTTP ${response?.status()}; label=${price.label}; band=${price.amount}; overflow=${price.overflow}px`,
   );
 }
 
@@ -435,7 +425,7 @@ async function checkServicePricing(page, viewport, palette) {
         viewport.name === 'mobile'
           ? page.locator('.kv-mobile-menu-actions .kv-palette')
           : page.locator('.kv-nav-actions .kv-palette');
-      await toggle.click();
+      await toggle.click({ noWaitAfter: true });
       const selected = palettes.find((item) => item.id === nextPalette.id);
       const state = await page.evaluate(() => ({
         palette: document.documentElement.dataset.palette,
@@ -476,13 +466,12 @@ async function checkServicePricing(page, viewport, palette) {
       await checkBottomStrip(page, viewport.name, selected);
       await checkServicePricing(page, viewport, selected);
       currentPalette = selected.id;
-      await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
-      await waitForPalette(page, selected);
     }
 
     if (viewport.name === 'desktop') {
       const desktopToggle = page.locator('.kv-nav-actions .kv-palette');
-      for (let attempt = 0; attempt < 3; attempt += 1) await desktopToggle.click();
+      for (let attempt = 0; attempt < 3; attempt += 1)
+        await desktopToggle.click({ noWaitAfter: true });
       const state = await context.storageState();
       const returningContext = await browser.newContext({
         storageState: state,

@@ -19,15 +19,15 @@ export const cases = [
     problem:
       'Fleet operators need vehicle, driver, trip and cost records to stay connected across daily operations.',
     solution:
-      'The Java Desktop Edition stores fleet records and reports locally. The separate browser-based Web Edition has its own dashboard and reports gallery below. These are static source-repository captures; they do not verify a current public deployment.',
+      'The Java Desktop Edition stores fleet records and reports locally. The separate browser-based Web Edition has its own dashboard, shown in a static source-repository capture. Screenshots document the interface only and do not verify a current public deployment.',
     contribution: 'Olufemi Benua Keripe developed the fleet system as a SIWES project.',
     features: [
       'Vehicle and driver records',
       'Trips, assignments and maintenance',
       'Fuel, expenses and reporting',
-      'Separate browser-based Web Edition with distinct dashboard and reports captures',
+      'Separate browser-based Web Edition with its own dashboard capture',
     ],
-    live: 'https://femzyk-fleet.vercel.app',
+    unverifiedDeploymentUrl: 'https://femzyk-fleet.vercel.app',
   },
   {
     id: 'resumerank',

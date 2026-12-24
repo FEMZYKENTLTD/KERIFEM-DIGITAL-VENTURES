@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { useForm, type Resolver } from 'react-hook-form';
+import { useForm, useWatch, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { schema, MIN_MESSAGE, MAX_MESSAGE, type FormValues } from '@/lib/enquiry';
 import { AlertTriangle, Loader2, Send } from 'lucide-react';
 
 import { CONTACT_METHODS, SERVICE_OPTIONS, TIMELINES } from '@/lib/content';
+import { services } from '@/lib/services';
 import { BUDGET_BANDS, BUDGET_HELP } from '@/lib/budget';
 import ServicePricing from '@/components/ServicePricing';
 import { OVERALL_SERVICE_BUDGET_BAND, servicePriceBandForLabel } from '@/lib/service-pricing';
@@ -58,7 +59,7 @@ export default function ContactForm({ initialService = '' }: { initialService?: 
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setFocus,
     formState: { errors, isSubmitting, dirtyFields },
   } = useForm<FormValues>({
@@ -69,8 +70,11 @@ export default function ContactForm({ initialService = '' }: { initialService?: 
     defaultValues: { ...EMPTY, service: initialService },
   });
 
-  const messageLength = watch('message').trim().length;
-  const selectedService = watch('service');
+  const message = useWatch({ control, name: 'message' }) ?? '';
+  const selectedService = useWatch({ control, name: 'service' }) ?? '';
+  const selectedBudget = useWatch({ control, name: 'budget' });
+  const selectedContactMethod = useWatch({ control, name: 'contactMethod' });
+  const messageLength = message.trim().length;
   const selectedServicePrice = servicePriceBandForLabel(selectedService);
   const showStatus = status === 'error' || status === 'unconfigured' || status === 'provider-error';
 
@@ -85,7 +89,8 @@ export default function ContactForm({ initialService = '' }: { initialService?: 
   const onFormStart = () => {
     if (formStarted.current) return;
     formStarted.current = true;
-    track({ event: 'form_start', path: window.location.pathname });
+    const service = services.find(([, label]) => label === selectedService)?.[0];
+    track({ event: 'form_start', path: window.location.pathname, service });
   };
 
   const pending = useRef(false);
@@ -113,7 +118,8 @@ export default function ContactForm({ initialService = '' }: { initialService?: 
       }
       const ok = response.ok && result?.success === true;
       if (ok) {
-        track({ event: 'form_submit', path: window.location.pathname });
+        const service = services.find(([, label]) => label === values.service)?.[0];
+        track({ event: 'form_submit', path: window.location.pathname, service });
         setReceipt({
           values,
           reference: typeof result.reference === 'string' ? result.reference : '',
@@ -332,7 +338,7 @@ export default function ContactForm({ initialService = '' }: { initialService?: 
 
         <fieldset>
           <legend className="field-label">
-            Project Budget (USD) - Festive Offer <span className="text-white/45">(optional)</span>
+            Project Budget (USD) <span className="text-white/45">(optional)</span>
           </legend>
           <p className="-mt-1 mb-2.5 max-w-2xl text-[0.72rem] leading-relaxed text-white/55">
             {BUDGET_HELP}
@@ -343,7 +349,7 @@ export default function ContactForm({ initialService = '' }: { initialService?: 
             aria-label="Budget range"
           >
             {BUDGET_BANDS.map((band) => {
-              const selected = watch('budget') === band.value;
+              const selected = selectedBudget === band.value;
               const spotlight = band.value === 'Undecided';
               return (
                 <label
@@ -397,7 +403,7 @@ export default function ContactForm({ initialService = '' }: { initialService?: 
                   className={cn(
                     'flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors duration-200',
                     'has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-gold',
-                    watch('contactMethod') === method
+                    selectedContactMethod === method
                       ? 'border-gold/70 bg-gold/[0.10] text-white'
                       : 'border-white/10 bg-charcoal/50 text-white/60 hover:border-gold/35 hover:text-white',
                     errors.contactMethod && 'field-invalid',

@@ -84,9 +84,9 @@ export default async function CasePage({ params }: Props) {
             Source repository
           </a>
         )}
-        {'live' in study && (
-          <a href={study.live} target="_blank" rel="noopener noreferrer">
-            Web Edition (deployment not verified)
+        {'unverifiedDeploymentUrl' in study && (
+          <a href={study.unverifiedDeploymentUrl} target="_blank" rel="noopener noreferrer">
+            Web Edition reference (deployment not verified)
           </a>
         )}
         <Link href="/portfolio">All projects</Link>

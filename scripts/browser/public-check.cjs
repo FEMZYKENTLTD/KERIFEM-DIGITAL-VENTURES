@@ -40,14 +40,14 @@ function contrastAgainstWhite(rgb) {
   const record = (name, ok, detail = '') =>
     results.push({ name, status: ok ? 'PASS' : 'FAIL', detail });
   const slugs = ['software', 'web', 'ai', 'automation', 'design', 'writing', 'training'];
-  const expectedPrices = {
-    software: { standard: '$2,000–$19,998+', current: '$1,000–$9,999+' },
-    web: { standard: '$500–$9,998+', current: '$250–$4,999+' },
-    ai: { standard: '$1,000–$20,000+', current: '$500–$10,000+' },
-    automation: { standard: '$1,000–$20,000+', current: '$500–$10,000+' },
-    design: { standard: '$500–$998+', current: '$250–$499+' },
-    writing: { standard: '$500–$998+', current: '$250–$499+' },
-    training: { standard: '$200–$598+', current: '$100–$299+' },
+  const expectedPriceBands = {
+    software: '$1,000–$9,999+',
+    web: '$250–$4,999+',
+    ai: '$500–$10,000+',
+    automation: '$500–$10,000+',
+    design: '$250–$499+',
+    writing: '$250–$499+',
+    training: '$100–$299+',
   };
   async function protect(context) {
     await context.route('**/*', (route) => {
@@ -138,7 +138,7 @@ function contrastAgainstWhite(rgb) {
         () => {
           const images = [...document.querySelectorAll('.kv-edition-gallery img')];
           return (
-            images.length === 4 && images.every((image) => image.complete && image.naturalWidth > 0)
+            images.length === 3 && images.every((image) => image.complete && image.naturalWidth > 0)
           );
         },
         null,
@@ -196,7 +196,7 @@ function contrastAgainstWhite(rgb) {
       },
       {
         label: 'Web Edition',
-        sources: ['/projects/fleet-web-dashboard.webp', '/projects/fleet-web-reports.webp'],
+        sources: ['/projects/fleet-web-dashboard.webp'],
       },
     ];
     record(
@@ -210,19 +210,19 @@ function contrastAgainstWhite(rgb) {
     record(
       `${name} Fleet images load with responsive Next.js variants`,
       fleetImagesLoaded &&
-        fleetGallery.images.length === 4 &&
+        fleetGallery.images.length === 3 &&
         fleetGallery.images.every((image) => image.loaded && image.responsive && image.optimized),
-      `${fleetGallery.images.filter((image) => image.loaded).length}/4 loaded; ${fleetGallery.images.filter((image) => image.responsive && image.optimized).length}/4 responsive and optimized`,
+      `${fleetGallery.images.filter((image) => image.loaded).length}/3 loaded; ${fleetGallery.images.filter((image) => image.responsive && image.optimized).length}/3 responsive and optimized`,
     );
     record(
       `${name} Fleet case accessibility and deployment wording`,
       fleetGallery.h1Count === 1 &&
         fleetGallery.images.every((image) => image.alt.trim()) &&
-        /static source-repository captures; they do not verify a current public deployment/i.test(
+        /static source-repository capture.*do not verify a current public deployment/i.test(
           fleetGallery.deploymentNotice,
         ) &&
         /deployment not verified/i.test(fleetGallery.webEditionLink),
-      `h1=${fleetGallery.h1Count}; missing image alts=${fleetGallery.images.filter((image) => !image.alt.trim()).length}; static-capture notice present=${/static source-repository captures; they do not verify a current public deployment/i.test(fleetGallery.deploymentNotice)}; deployment-not-verified link=${/deployment not verified/i.test(fleetGallery.webEditionLink)}`,
+      `h1=${fleetGallery.h1Count}; missing image alts=${fleetGallery.images.filter((image) => !image.alt.trim()).length}; static-capture notice present=${/static source-repository capture.*do not verify a current public deployment/i.test(fleetGallery.deploymentNotice)}; deployment-not-verified link=${/deployment not verified/i.test(fleetGallery.webEditionLink)}`,
     );
     record(
       `${name} Fleet case has no horizontal overflow`,
@@ -311,48 +311,30 @@ function contrastAgainstWhite(rgb) {
       for (const slug of slugs) {
         await page.goto(base + `/services/${slug}`, { waitUntil: 'domcontentloaded' });
         await page.waitForTimeout(200);
-        const servicePresentation = await page.evaluate((expected) => {
+        const servicePresentation = await page.evaluate((expectedBand) => {
           const selectors = [
             ['service title', '.svc-hero h1'],
             ['back link', '.svc-back'],
             ['service description', '.svc-hero-copy'],
-            ['offer badge', '.svc-promo-kicker'],
-            ['standard price', '.svc-promo-standard'],
-            ['current price', '.svc-promo-current strong'],
+            ['planning-band label', '.svc-price-band-label'],
+            ['planning-band amount', '.svc-price-band-amount'],
           ];
           const colors = selectors.map(([label, selector]) => {
             const element = document.querySelector(selector);
             return { label, color: element ? getComputedStyle(element).color : '' };
           });
-          const pricing = document.querySelector('.svc-promo-price');
-          const standard = pricing?.querySelector('.svc-promo-standard');
-          const current = pricing?.querySelector('.svc-promo-current');
-          const standardText = standard?.textContent?.trim() ?? '';
-          const currentText = current?.textContent?.trim() ?? '';
+          const pricing = document.querySelector('.svc-price-band');
+          const label = pricing?.querySelector('.svc-price-band-label');
+          const amount = pricing?.querySelector('.svc-price-band-amount');
           return {
             colors,
-            hasOfferBadge: /festive offer · 50% off/i.test(pricing?.textContent ?? ''),
-            hasStandardPrice:
-              standardText === `${expected.standard} USD` &&
-              Boolean(standard?.querySelector('del')) &&
-              getComputedStyle(standard.querySelector('del')).textDecorationLine.includes(
-                'line-through',
-              ),
-            hasCurrentPrice:
-              currentText === `${expected.current} USD` &&
-              Boolean(current?.querySelector('strong')),
-            ordered: Boolean(
-              standard &&
-              current &&
-              standard.getBoundingClientRect().top < current.getBoundingClientRect().top,
-            ),
-            hasNoInternalCopy:
-              !pricing?.querySelector('.svc-promo-note, .svc-promo-label') &&
-              !/indicative pricing|current range unchanged|2\s*[×x]\s*reference|previous quote/i.test(
-                pricing?.textContent ?? '',
-              ),
+            hasPlanningLabel: label?.textContent?.trim() === 'Indicative USD planning band',
+            hasExpectedBand: amount?.textContent?.trim() === `${expectedBand} USD`,
+            hasNoComparison: !pricing?.querySelector('del, s'),
+            hasNoDiscountClaim: !/festive|50\s*%\s*off/i.test(pricing?.textContent ?? ''),
+            amountVisible: Boolean(amount?.getBoundingClientRect().width),
           };
-        }, expectedPrices[slug]);
+        }, expectedPriceBands[slug]);
         const contrasts = servicePresentation.colors.map(({ color }) =>
           contrastAgainstWhite(color),
         );
@@ -367,13 +349,13 @@ function contrastAgainstWhite(rgb) {
             : `minimum ${Math.min(...contrasts).toFixed(2)}:1 across service and price text`,
         );
         record(
-          `Daylight ${slug} festive prices are exact, ordered and clean`,
-          servicePresentation.hasOfferBadge &&
-            servicePresentation.hasStandardPrice &&
-            servicePresentation.hasCurrentPrice &&
-            servicePresentation.ordered &&
-            servicePresentation.hasNoInternalCopy,
-          `badge=${servicePresentation.hasOfferBadge}; standard=${servicePresentation.hasStandardPrice}; current=${servicePresentation.hasCurrentPrice}; order=${servicePresentation.ordered}; no internal copy=${servicePresentation.hasNoInternalCopy}`,
+          `Daylight ${slug} indicative price band is exact with no comparison claims`,
+          servicePresentation.hasPlanningLabel &&
+            servicePresentation.hasExpectedBand &&
+            servicePresentation.hasNoComparison &&
+            servicePresentation.hasNoDiscountClaim &&
+            servicePresentation.amountVisible,
+          `label=${servicePresentation.hasPlanningLabel}; expected band=${servicePresentation.hasExpectedBand}; no comparison=${servicePresentation.hasNoComparison}; no discount claim=${servicePresentation.hasNoDiscountClaim}; visible=${servicePresentation.amountVisible}`,
         );
       }
       await page.evaluate(() => {

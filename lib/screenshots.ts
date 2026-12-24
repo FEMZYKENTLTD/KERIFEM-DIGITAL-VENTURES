@@ -12,10 +12,6 @@ export const screenshots = {
   ],
   fleetWeb: [
     ['/projects/fleet-web-dashboard.webp', 'Web Edition — browser fleet operations dashboard'],
-    [
-      '/projects/fleet-web-reports.webp',
-      'Web Edition — browser reports page with the Drivers & licences report',
-    ],
   ],
   contacts: [
     ['/projects/contacts-1.webp', 'New contact form'],

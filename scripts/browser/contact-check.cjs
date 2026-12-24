@@ -51,6 +51,7 @@ const expectedBudgetBands = [
   });
   const page = await context.newPage();
   const submissionPayloads = [];
+  const analyticsEvents = [];
   let submissions = 0,
     mode = 'success';
   await context.route('**/*', async (route) => {
@@ -58,6 +59,14 @@ const expectedBudgetBands = [
       url = new URL(request.url());
     if (url.origin !== base) return route.abort();
     if (request.method() !== 'GET' && request.method() !== 'HEAD') {
+      if (url.pathname === '/api/analytics/collect') {
+        try {
+          analyticsEvents.push(JSON.parse(request.postData() || '{}'));
+        } catch {
+          analyticsEvents.push({ parseError: true });
+        }
+        return route.fulfill({ status: 204, body: '' });
+      }
       if (url.pathname === '/api/enquiry') {
         submissions++;
         submissionPayloads.push(request.postDataJSON());
@@ -75,26 +84,28 @@ const expectedBudgetBands = [
     }
     return route.continue();
   });
-  async function fill() {
+  async function fill(serviceLabel = 'Web Development', expectedRange = '$250–$4,999+') {
     await page.locator('[name=country]').fill('Testland');
     await page.locator('[name=timeline]').selectOption({ label: 'Flexible' });
     await page.locator('[name=name]').fill('Synthetic Tester');
     await page.locator('[name=email]').fill('test@example.invalid');
     await page.locator('[name=phone]').fill('+2348000000000');
-    await page.locator('[name=service]').selectOption({ label: 'Web Development' });
-    await page.waitForFunction(() =>
-      document.querySelector('.svc-promo-current')?.textContent?.includes('$250–$4,999+ USD'),
+    await page.locator('[name=service]').selectOption({ label: serviceLabel });
+    await page.waitForFunction(
+      (range) => document.querySelector('.svc-price-band-amount')?.textContent?.includes(range),
+      expectedRange,
     );
     assert.match(
-      await page.locator('.svc-promo-current').innerText(),
-      /\$250–\$4,999\+ USD/,
-      'service selection updates the displayed selling range',
+      await page.locator('.svc-price-band-label').innerText(),
+      /Indicative USD planning band/i,
+      'selected service price is labelled as an indicative planning band',
     );
-    assert.match(
-      await page.locator('.svc-promo-standard').innerText(),
-      /\$500–\$9,998\+ USD/,
-      'service selection updates the doubled standard range',
+    assert.ok(
+      (await page.locator('.svc-price-band-amount').innerText()).includes(`${expectedRange} USD`),
+      'service selection updates the displayed planning band',
     );
+    assert.equal(await page.locator('.svc-price-band del, .svc-price-band s').count(), 0);
+    assert.doesNotMatch(await page.locator('.svc-price-band').innerText(), /festive|50\s*%\s*off/i);
     await page
       .locator('[name=message]')
       .fill('This synthetic project enquiry is for local browser testing only.');
@@ -106,6 +117,7 @@ const expectedBudgetBands = [
         '/contact?utm_source=browser_qa&utm_medium=local_test&utm_campaign=pricing_cleanup&utm_content=service_bands&utm_term=indicative_usd',
       { waitUntil: 'networkidle' },
     );
+    await page.getByRole('button', { name: 'Allow optional analytics' }).click();
     await page.waitForFunction(() => window.sessionStorage.getItem('kerifem-attribution-v1'));
     const budgetCopy = await page.locator('[aria-label="Budget range"]').evaluate((group) => {
       const fieldset = group.closest('fieldset');
@@ -125,8 +137,8 @@ const expectedBudgetBands = [
     });
     assert.equal(
       budgetCopy.heading,
-      'Project Budget (USD) - Festive Offer (optional)',
-      'budget heading uses the exact festive-offer wording',
+      'Project Budget (USD) (optional)',
+      'budget heading uses neutral project-budget wording',
     );
     assert.equal(
       budgetCopy.help,
@@ -139,17 +151,17 @@ const expectedBudgetBands = [
       'budget options and descriptions remain unchanged',
     );
     assert.match(
-      await page.locator('.svc-promo-current').innerText(),
-      /\$100–\$10,000\+ USD/,
-      'the unselected form shows the existing overall selling range',
+      await page.locator('.svc-price-band-label').innerText(),
+      /Indicative USD planning band/i,
+      'the unselected form labels its overall price as an indicative band',
     );
     assert.match(
-      await page.locator('.svc-promo-standard').innerText(),
-      /\$200–\$20,000\+ USD/,
-      'the unselected form shows the doubled overall standard range',
+      await page.locator('.svc-price-band-amount').innerText(),
+      /\$100–\$10,000\+ USD/,
+      'the unselected form shows the existing overall planning band',
     );
-    assert.equal(await page.locator('.svc-promo-price del').count(), 1);
-    assert.equal(await page.locator('.svc-promo-current strong').count(), 1);
+    assert.equal(await page.locator('.svc-price-band del, .svc-price-band s').count(), 0);
+    assert.doesNotMatch(await page.locator('.svc-price-band').innerText(), /festive|50\s*%\s*off/i);
     await page.locator('form').getByRole('link', { name: 'Privacy Policy' }).waitFor();
     await page.getByRole('button', { name: 'Request a Quote' }).click();
     await page.getByText('Please complete the highlighted fields before sending.').waitFor();
@@ -203,8 +215,25 @@ const expectedBudgetBands = [
     assert.equal(submittedAttribution?.content, 'service_bands');
     assert.equal(submittedAttribution?.term, 'indicative_usd');
     assert.match(submittedAttribution?.landing ?? '', /^\/contact/);
+    assert.ok(
+      analyticsEvents.some(
+        (event) => event.event === 'form_start' && event.path === '/contact' && !event.service,
+      ),
+      'form_start records no service when the visitor begins before choosing one',
+    );
+    assert.ok(
+      analyticsEvents.some(
+        (event) =>
+          event.event === 'form_submit' && event.path === '/contact' && event.service === 'web',
+      ),
+      'successful form_submit records the service selected in the submitted values',
+    );
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(base + '/contact?service=ai', { waitUntil: 'domcontentloaded' });
+    await page.goto(
+      base +
+        '/contact?service=ai&utm_source=declined_qa&utm_medium=local_test&utm_campaign=no_optional_tracking',
+      { waitUntil: 'domcontentloaded' },
+    );
     const mobile = await page.evaluate(() => ({
       overflow: document.documentElement.scrollWidth - window.innerWidth,
       submitVisible: Boolean(
@@ -213,16 +242,52 @@ const expectedBudgetBands = [
       privacyVisible: Boolean(
         document.querySelector('form a[href="/privacy-policy"]')?.getBoundingClientRect().width,
       ),
-      currentPrice: document.querySelector('.svc-promo-current')?.textContent?.trim(),
-      standardPrice: document.querySelector('.svc-promo-standard')?.textContent?.trim(),
+      priceLabel: document.querySelector('.svc-price-band-label')?.textContent?.trim(),
+      priceBand: document.querySelector('.svc-price-band-amount')?.textContent?.trim(),
+      hasComparison: Boolean(document.querySelector('.svc-price-band del, .svc-price-band s')),
+      hasDiscountClaim: /festive|50\s*%\s*off/i.test(
+        document.querySelector('.svc-price-band')?.textContent ?? '',
+      ),
     }));
     assert.ok(mobile.overflow <= 1, `mobile contact page overflow: ${mobile.overflow}px`);
     assert.equal(mobile.submitVisible, true, 'mobile quote submit button is visible');
     assert.equal(mobile.privacyVisible, true, 'mobile privacy notice is visible');
-    assert.match(mobile.currentPrice, /\$500–\$10,000\+ USD/);
-    assert.match(mobile.standardPrice, /\$1,000–\$20,000\+ USD/);
+    assert.equal(mobile.priceLabel, 'Indicative USD planning band');
+    assert.match(mobile.priceBand, /\$500–\$10,000\+ USD/);
+    assert.equal(mobile.hasComparison, false);
+    assert.equal(mobile.hasDiscountClaim, false);
+    await page.getByRole('button', { name: 'Privacy settings' }).click();
+    await page.getByRole('button', { name: 'Decline optional analytics' }).click();
+    const declinedState = await page.evaluate(() => ({
+      consent: localStorage.getItem('kerifem-analytics-consent-v1'),
+      attribution: sessionStorage.getItem('kerifem-attribution-v1'),
+      session: sessionStorage.getItem('kerifem-analytics-session-v1'),
+      visitor: localStorage.getItem('kerifem-analytics-visitor-v1'),
+    }));
+    assert.deepEqual(declinedState, {
+      consent: 'declined',
+      attribution: null,
+      session: null,
+      visitor: null,
+    });
+    const eventsAfterDecline = analyticsEvents.length;
+    await fill('AI Integration', '$500–$10,000+');
+    await page.getByRole('button', { name: 'Request a Quote' }).click();
+    await page.waitForURL('**/contact/thank-you/**', { timeout: 30000 });
+    assert.equal(
+      submissions,
+      3,
+      'the essential enquiry form still submits after analytics is declined',
+    );
+    assert.equal(submissionPayloads[2]?.service, 'AI Integration');
+    assert.equal(submissionPayloads[2]?.attribution, undefined);
+    assert.equal(
+      analyticsEvents.length,
+      eventsAfterDecline,
+      'declined submission emits no analytics',
+    );
     console.log(
-      `PASS Chromium ${browser.version()}: price updates, budget choice, UTM attribution, validation, honeypot, mocked submission outcomes, privacy notice and 390px mobile layout`,
+      `PASS Chromium ${browser.version()}: selected-service form_start/form_submit attribution, UTM submission, decline cleanup, analytics gating, essential form success without tracking, validation, honeypot, mocked failure, and 390px mobile layout`,
     );
   } finally {
     await browser.close();
