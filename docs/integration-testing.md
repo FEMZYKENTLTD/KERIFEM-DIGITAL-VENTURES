@@ -26,9 +26,9 @@ Supabase project/branch with the service role:
 
 ### Status: ⛔ BLOCKED — not run
 
-- Supabase **branching is unavailable on the current plan** (HTTP 402 `entitlement_required`, verified 2026-11-30 via the connector) — no safe preview database exists for this project.
-- The production project must not be used as a test sandbox, and no real customer communications may be sent.
-- **Owner action to unblock** (choose one): upgrade/enable Supabase branching, or provision a throwaway preview project, then run
+- Supabase **branching is unavailable on the current plan** (HTTP 402 `entitlement_required`, verified 2026-11-30 via the connector). A subsequent read-only branch listing still showed only the production project's default `main`; no Preview branch exists.
+- No owner-approved Preview target or authorization to create one is recorded here. The production project must not be used as a test sandbox, and no real customer communications may be sent.
+- **Owner action to unblock** (choose one and explicitly approve it): enable branching on a plan that supports it, or provision a separate disposable Preview project. Do not create a branch/project or use production credentials without that approval. Then run
   `KERIFEM_PREVIEW_SUPABASE_URL=… KERIFEM_PREVIEW_SUPABASE_SECRET_KEY=… npm run test:integration`
   with ALL migrations (including the four pending PR #35 migrations, if approved) applied.
 

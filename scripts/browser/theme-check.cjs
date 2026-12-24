@@ -94,6 +94,14 @@ async function checkHero(page, viewportName, palette) {
           : `text="${actual.slice(0, 100)}" size=${rect.width.toFixed(0)}x${rect.height.toFixed(0)} visibility=${style.visibility} opacity=${style.opacity}`,
       };
     });
+    const homepageText = (document.body.innerText || '').replace(/\s+/g, ' ');
+    const replyDeadline =
+      /\b(?:repl(?:y|ies)|respond(?:s|ing)?|response)\b[\s\S]{0,80}\b(?:within|in|under)\s+(?:24\s*(?:hours?|hrs?|h)|one\s+day|a\s+business\s+day)\b/i;
+    checks.push({
+      name: 'homepage does not promise an unverified reply deadline',
+      ok: !replyDeadline.test(homepageText),
+      detail: replyDeadline.test(homepageText) ? 'response-time commitment is present' : '',
+    });
     const control = document.querySelector('.immersive-motion-control')?.getBoundingClientRect();
     const meta = document.querySelector('.studio-hero-meta')?.getBoundingClientRect();
     if (control && meta) {

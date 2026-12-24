@@ -124,7 +124,30 @@ check(intentId('do you work with usa clients') === 'international_work', 'usa cl
 check(intentId('What projects have you completed?') === 'portfolio_projects', 'portfolio');
 check(intentId('How do I contact the business?') === 'contact_channels', 'contact');
 check(intentId('What is GrowthOS?') === 'growthos_internal', 'growthos');
-check(intentId('how fast do you respond') === 'hours_response', 'response time');
+const responseTimeAnswer = classifyIntent('how fast do you respond');
+check(responseTimeAnswer?.intent.id === 'hours_response', 'response time');
+const responsePromise =
+  /\b(?:repl(?:y|ies)|respond(?:s|ing)?|response)\b[\s\S]{0,80}\b(?:within|in|under)\s+(?:\d+\s*(?:minutes?|hours?|days?)|one\s+day|a\s+business\s+day)\b/i;
+check(
+  !!responseTimeAnswer && !responsePromise.test(responseTimeAnswer.intent.answer),
+  'response-time answer does not promise a reply deadline',
+);
+check(
+  !!responseTimeAnswer && /Request a Quote/.test(responseTimeAnswer.intent.answer),
+  'response-time answer gives a contact route',
+);
+const contactAnswer = classifyIntent('How do I contact the business?');
+check(
+  !!contactAnswer &&
+    !responsePromise.test(contactAnswer.intent.answer) &&
+    !/\bfastest\b/i.test(contactAnswer.intent.answer),
+  'contact answer makes no response-time or speed promise',
+);
+const quoteAnswer = classifyIntent('How do I request a quote?');
+check(
+  !!quoteAnswer && !responsePromise.test(quoteAnswer.intent.answer),
+  'quote instructions make no response-time promise',
+);
 check(intentId('where are you based') === 'location_base', 'location');
 
 /* 9. Typos still resolve. */

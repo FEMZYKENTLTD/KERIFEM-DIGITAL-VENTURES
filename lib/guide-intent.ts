@@ -437,7 +437,7 @@ export const guideIntents: readonly GuideIntentDefinition[] = [
   },
   {
     id: 'quote_request',
-    answer: `Use Request a Quote: pick the service, describe the goal, timeline and (optionally) budget and a reference link, choose how you prefer to be contacted, and submit. You will see a private summary with a reference number — it is not a final quote. Kerifem reviews the brief and follows up, usually within 24 hours.`,
+    answer: `Use Request a Quote: pick the service, describe the goal, timeline and (optionally) budget and a reference link, choose how you prefer to be contacted, and submit. You will see a private summary with a reference number — it is not a final quote.`,
     href: '/contact',
     label: 'Open Request a Quote',
     phrases: [
@@ -624,7 +624,7 @@ export const guideIntents: readonly GuideIntentDefinition[] = [
   },
   {
     id: 'contact_channels',
-    answer: `Email ${CONTACT.email.primary} (or ${CONTACT.email.secondary}), or message ${CONTACT.whatsapp.primary.display} on WhatsApp. Kerifem typically responds within ${CONTACT.responseTime}. For project enquiries, Request a Quote is the fastest route.`,
+    answer: `Email ${CONTACT.email.primary} (or ${CONTACT.email.secondary}), or message ${CONTACT.whatsapp.primary.display} on WhatsApp. For project enquiries, use Request a Quote to share your scope and preferred contact method.`,
     href: '/contact',
     label: 'Contact Kerifem',
     phrases: [
@@ -698,7 +698,7 @@ export const guideIntents: readonly GuideIntentDefinition[] = [
   },
   {
     id: 'hours_response',
-    answer: `Kerifem typically responds within ${CONTACT.responseTime}. The fastest routes are Request a Quote (for project work) or WhatsApp (${CONTACT.whatsapp.primary.display}).`,
+    answer: `No response-time estimate is published here. For project enquiries, use Request a Quote; you can also email ${CONTACT.email.primary} or message ${CONTACT.whatsapp.primary.display} on WhatsApp.`,
     href: '/contact',
     label: 'Contact Kerifem',
     phrases: [
