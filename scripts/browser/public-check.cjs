@@ -134,6 +134,16 @@ function contrastAgainstWhite(rgb) {
     });
     let fleetImagesLoaded = false;
     try {
+      // Next/Image marks these gallery captures lazy by default. Scroll each
+      // one into view before waiting so Firefox's shorter lazy-load threshold
+      // does not leave below-the-fold images intentionally unrequested.
+      await page.evaluate(async () => {
+        const images = [...document.querySelectorAll('.kv-edition-gallery img')];
+        for (const image of images) {
+          image.scrollIntoView({ behavior: 'instant', block: 'center' });
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+        }
+      });
       await page.waitForFunction(
         () => {
           const images = [...document.querySelectorAll('.kv-edition-gallery img')];
