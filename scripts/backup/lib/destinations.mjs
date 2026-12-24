@@ -192,6 +192,110 @@ const githubReleasesAdapter = {
     return { ok: true, repo, visibility: 'private', unauthenticatedStatus: anon.status };
   },
   /**
+   * One-time, fail-closed bootstrap for the dedicated private backup repository.
+   * It writes only a minimal README to a repository with no refs and no tags;
+   * it never edits, deletes, or overwrites existing content. This seeds the
+   * empty default branch so GitHub Releases can create the `backups` release.
+   */
+  async ensurePrivateBackupRepoInitialized() {
+    const expectedRepo = 'FEMZYKENTLTD/kerifem-backups';
+    const repo = this.repo();
+    if (repo.toLowerCase() !== expectedRepo.toLowerCase()) {
+      throw new Error(`refusing to initialize ${repo}; expected ${expectedRepo}`);
+    }
+
+    await this.assertBackupRepoSafe();
+    const metaResponse = await this.api(`/repos/${repo}`);
+    const meta = await metaResponse.json();
+    const branch = meta.default_branch;
+    if (!branch || !/^[A-Za-z0-9._-]+$/.test(branch)) {
+      throw new Error('refusing to initialize: GitHub did not report a simple default branch name');
+    }
+
+    const branchRefPath = `/repos/${repo}/git/ref/heads/${encodeURIComponent(branch)}`;
+    try {
+      const existing = await this.api(branchRefPath);
+      const ref = await existing.json();
+      return { initialized: false, branch, commit: ref.object?.sha ?? null };
+    } catch (error) {
+      if (!String(error.message).includes('GitHub API 404')) throw error;
+    }
+
+    const [headsResponse, tagsResponse, releasesResponse] = await Promise.all([
+      this.api(`/repos/${repo}/git/matching-refs/heads/`),
+      this.api(`/repos/${repo}/git/matching-refs/tags/`),
+      this.api(`/repos/${repo}/releases?per_page=100`),
+    ]);
+    const [heads, tags, releases] = await Promise.all([
+      headsResponse.json(),
+      tagsResponse.json(),
+      releasesResponse.json(),
+    ]);
+    if (!Array.isArray(heads) || !Array.isArray(tags) || !Array.isArray(releases)) {
+      throw new Error('refusing to initialize: GitHub returned an invalid repository listing');
+    }
+    if (heads.length > 0 || tags.length > 0 || releases.length > 0) {
+      throw new Error(
+        'refusing to initialize: the default branch is missing but the repository contains refs or releases; inspect it manually',
+      );
+    }
+
+    const readme = [
+      '# KERIFEM Backup Archive',
+      '',
+      'Private repository for encrypted KERIFEM backup release assets.',
+      '',
+      '- Backup artifacts are stored as private GitHub Release assets, not in Git history.',
+      '- Keep this repository private and restrict access to authorized backup operators.',
+      '- Never commit credentials, encryption keys, customer data, or plaintext backups.',
+      '',
+    ].join('\n');
+    const blobResponse = await this.api(`/repos/${repo}/git/blobs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: readme, encoding: 'utf-8' }),
+    });
+    const blob = await blobResponse.json();
+    const treeResponse = await this.api(`/repos/${repo}/git/trees`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tree: [{ path: 'README.md', mode: '100644', type: 'blob', sha: blob.sha }],
+      }),
+    });
+    const tree = await treeResponse.json();
+    const commitResponse = await this.api(`/repos/${repo}/git/commits`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: 'Initialize private backup repository',
+        tree: tree.sha,
+        parents: [],
+      }),
+    });
+    const commit = await commitResponse.json();
+    await this.api(`/repos/${repo}/git/refs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: commit.sha }),
+    });
+
+    const [refResponse, contentsResponse] = await Promise.all([
+      this.api(branchRefPath),
+      this.api(`/repos/${repo}/contents/README.md?ref=${encodeURIComponent(branch)}`),
+    ]);
+    const [createdRef, contents] = await Promise.all([refResponse.json(), contentsResponse.json()]);
+    const readback =
+      contents?.encoding === 'base64'
+        ? Buffer.from(String(contents.content).replace(/\s/g, ''), 'base64').toString('utf8')
+        : null;
+    if (createdRef.object?.sha !== commit.sha || readback !== readme) {
+      throw new Error('backup repository bootstrap read-back verification failed');
+    }
+
+    return { initialized: true, branch, commit: commit.sha };
+  },
+  /**
    * F9 post-upload verification — proves the named asset cannot be downloaded
    * without credentials. Throws (fail-closed) when it can be.
    */

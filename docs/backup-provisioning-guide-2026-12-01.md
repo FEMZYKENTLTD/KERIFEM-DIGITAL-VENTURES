@@ -186,3 +186,14 @@ Caveats, stated plainly:
 ## Do-not list (until you say otherwise)
 
 - No cron re-enablement, no production backup via the workflow, no `--retention-apply`, no deletion of any asset, no migration application, no Vercel promotion, no **creating/modifying** the `kerifem-backups` repository by the assistant (verification-only, Part 1), no credential generation by the assistant, no merging of the follow-up PR without owner approval.
+
+## Superseding execution authority — PR #61 (2026-12-06)
+
+The owner's final execution mandate for PR #61 supersedes the matching restrictions above for **one manual destination initialization and one manually dispatched backup run**, if the repository and existing credentials pass all fail-closed checks. It does not authorize scheduled backups, retention deletion, a database migration, a production data/permission change, or a production deployment before all release gates pass. No credentials are created or displayed.
+
+The workflow now exposes two opt-in controls, both defaulting to `false`:
+
+- `initialize_destination` may seed only `FEMZYKENTLTD/kerifem-backups` after its configured fine-grained token verifies the repository is private and not anonymously accessible, and GitHub confirms there are no branches, tags, or releases. It writes one minimal README commit, then verifies the branch reference and README read-back. Existing content, public repositories, a different destination, or uncertain metadata cause a safe refusal.
+- `skip_run_ledger` unsets `BACKUP_RUNS_REST_URL` for that run. Use it for the mandated strictly read-only production backup so the job does not insert a `growth_backup_runs` row into Supabase. The backup still reads production with `pg_dump`/read-only probes and Storage GETs; the workflow's retention setting remains dry-run unless explicitly changed.
+
+Any live run outcome must be recorded separately with its Actions run URL, destination visibility gate, artifact checksums, encrypted read-back/decrypt/manifest result, anonymous-access result, and retention status. The schedule remains disabled.

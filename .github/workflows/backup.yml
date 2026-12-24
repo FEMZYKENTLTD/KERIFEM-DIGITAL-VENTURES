@@ -5,8 +5,9 @@ name: KERIFEM Backup
 #   1. a real destination has been provisioned (dedicated PRIVATE backup repo),
 #   2. credentials are configured in GitHub secrets, and
 #   3. one successful off-site backup has been verified end-to-end.
-# Manual workflow_dispatch remains available for isolated development
-# environments and drills. Re-enable the schedule only by owner decision.
+# Manual workflow_dispatch is the only live path. A production run is
+# operator-triggered; initialization, ledger writes, and retention deletion
+# remain explicit opt-ins. Re-enable the schedule only by owner decision.
 on:
   workflow_dispatch:
     inputs:
@@ -27,6 +28,16 @@ on:
         default: false
       no_storage:
         description: 'Database only (skip Storage snapshot)'
+        required: false
+        type: boolean
+        default: false
+      initialize_destination:
+        description: 'One-time: initialize the verified empty private GitHub backup repository'
+        required: false
+        type: boolean
+        default: false
+      skip_run_ledger:
+        description: 'Do not write this run to the Supabase backup ledger (production read-only run)'
         required: false
         type: boolean
         default: false
@@ -69,6 +80,19 @@ jobs:
           if [ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]; then echo "::warning::SUPABASE_SERVICE_ROLE_KEY not set — Storage snapshot will be skipped, database dump still runs"; fi
           exit $missing
 
+      - name: Validate destination bootstrap selection
+        if: inputs.initialize_destination && inputs.destination != 'github-releases'
+        run: |
+          echo "::error::Destination initialization is supported only for github-releases. No destination changes were made."
+          exit 1
+
+      - name: Initialize verified empty private destination
+        if: inputs.initialize_destination && inputs.destination == 'github-releases'
+        env:
+          BACKUP_GITHUB_TOKEN: ${{ secrets.BACKUP_GITHUB_TOKEN }}
+          BACKUP_GITHUB_REPO: ${{ secrets.BACKUP_GITHUB_REPO }}
+        run: node scripts/backup/provision-github-releases.mjs
+
       - name: Verify encryption key format (no plaintext fallback exists)
         env:
           BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
@@ -90,8 +114,12 @@ jobs:
           BACKUP_GITHUB_TOKEN: ${{ secrets.BACKUP_GITHUB_TOKEN }}
           BACKUP_GITHUB_REPO: ${{ secrets.BACKUP_GITHUB_REPO }}
           BACKUP_RUNS_REST_URL: ${{ secrets.BACKUP_RUNS_REST_URL }}
+          SKIP_RUN_LEDGER: ${{ inputs.skip_run_ledger }}
         run: |
           set -eo pipefail
+          # This keeps the production database strictly read-only when the
+          # operator explicitly selects the skip_run_ledger input.
+          if [ "${SKIP_RUN_LEDGER}" = "true" ]; then unset BACKUP_RUNS_REST_URL; fi
           args=(--destination "${BACKUP_DESTINATION}")
           if [ '${{ inputs.retention_apply }}' = 'true' ]; then args+=(--retention-apply); fi
           if [ '${{ inputs.no_storage }}' = 'true' ]; then args+=(--no-storage); fi
