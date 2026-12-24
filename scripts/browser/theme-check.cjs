@@ -65,11 +65,7 @@ async function checkHero(page, viewportName, palette) {
       ['Design link', '.studio-hero-points a[href="/services/design"]', 'Design'],
       ['Writing link', '.studio-hero-points a[href="/services/writing"]', 'Writing'],
       ['Training link', '.studio-hero-points a[href="/services/training"]', 'Training'],
-      [
-        'brand meta',
-        '.studio-hero-meta',
-        'FEMZYK since 2023 · KERIFEM DIGITAL VENTURES today · Replies within 24 hours',
-      ],
+      ['brand meta', '.studio-hero-meta', 'FEMZYK since 2023 · KERIFEM DIGITAL VENTURES today'],
     ];
     const checks = expected.map(([name, selector, text]) => {
       const element = document.querySelector(selector);
