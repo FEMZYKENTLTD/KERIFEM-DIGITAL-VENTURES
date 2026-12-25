@@ -73,7 +73,8 @@ export const UNAPPLIED_MIGRATIONS = [
   '20261220130325_20261201000009_anon_privilege_hardening',
   '20261220130352_20261201000010_default_privilege_hardening',
   '20261220130436_20261206000000_growthos_c1_actor_kind',
-  '20261220130500_growthos_ads_campaign_management',
+  '20261225181921_growthos_ads_campaign_management',
+  '20261225181922_ads_credential_pattern_repair',
 ];
 
 /** Archived read-only values recorded 2026-12-12; not a fresh live production query. */
