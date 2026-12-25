@@ -56,13 +56,13 @@ const INTENTIONAL = {
     'postgres set; it does not model supabase_admin. The current live defaults are different ' +
     'after migration 000010 and are recorded in the production execution report.',
   objects:
-    'The fixture builds the repository migration set, including C1. The baseline encodes a ' +
-    'pre-C1/pre-hardening object state; separate current production evidence records the ' +
-    'later ledger and catalog observations. This fixture does not establish live parity or ' +
-    'execution chronology. The five historical Enquiries entries are now represented by ' +
-    'the first five canonical repository migrations and reused by the shaped fixture. ' +
-    'Objects that differ from the captured baseline are listed as KNOWN_GAPS below rather ' +
-    'than hidden.',
+    'The fixture builds the repository migration set, including C1 and the later Ads ' +
+    'migration. The baseline encodes a pre-C1/pre-hardening/pre-Ads object state; separate ' +
+    'current production evidence records the later ledger and catalog observations. This ' +
+    'fixture does not establish live parity or execution chronology. The five historical ' +
+    'Enquiries entries are now represented by the first five canonical repository migrations ' +
+    'and reused by the shaped fixture. Objects that differ from the captured baseline are ' +
+    'listed as KNOWN_GAPS below rather than hidden.',
   forceRls: 'Neither side uses FORCE ROW LEVEL SECURITY; asserted equal, not assumed.',
 };
 
@@ -204,13 +204,16 @@ const facts = (
 // because those workflows run through confirmed owner sessions, not the server key.
 // The parity that matters is that the fixture revokes on the SAME relations -- not
 // that some table is reachable.
+const fixtureOnlyAdsRelations = new Set(['growth_ads_connections', 'growth_ads_events']);
 const fxRevoked = (
   await db.query(
     `select c.relname from pg_class c join pg_namespace n2 on n2.oid=c.relnamespace
     where n2.nspname='public' and c.relkind='r' and not has_table_privilege('service_role', c.oid, 'SELECT')
     order by 1`,
   )
-).rows.map((r) => r.relname);
+).rows
+  .map((r) => r.relname)
+  .filter((name) => !fixtureOnlyAdsRelations.has(name));
 const prodRevoked = [...(baseline.privilege_facts.service_role_revoked_tables ?? [])].sort();
 check(
   'service_role is revoked on exactly the same relations as the captured baseline',
@@ -262,6 +265,13 @@ const fixtureOnlyExpected = [
   // C1 was absent from the 2026-12-10 baseline; this historical fixture contains it.
   // Current production has since applied C1 (see the execution report).
   'growth_c1_actor_id',
+  // These functions were added after the historical baseline by the pending Ads migration.
+  'growth_ads_connect',
+  'growth_ads_connection_status',
+  'growth_ads_credential',
+  'growth_ads_disconnect',
+  'growth_ads_recent_events',
+  'growth_ads_record_event',
 ];
 
 const fxPinned = (
@@ -320,7 +330,7 @@ check(
     baseline.privilege_facts.enquiries_force_rls === false,
 );
 
-// --- 6. the one divergence that cannot be fixed, stated plainly -----------
+// --- 6. known divergences that cannot be fixed by changing the fixture -----------
 /**
  * KNOWN GAPS: fixture state that differs from production and is NOT corrected.
  * Anything listed here is a place where a fixture-only result must not be reported as
@@ -351,8 +361,13 @@ const KNOWN_GAPS = [
     impact:
       'this is a fixture-versus-historical-baseline difference only. The owner decision recorded 2026-12-06 authorized C1, and separate execution/catalog evidence supports application; this test does not establish event timing or live production parity.',
   },
+  {
+    what: 'The current repository contains the later owner-only Ads migration, adding growth_ads_connections, growth_ads_events, and six Ads RPCs that were absent from the 2026-12-10 baseline.',
+    impact:
+      'the baseline comparison excludes only these declared Ads-specific tables/functions; the separate Ads migration, owner-authorization, RLS/ACL, and schema-contract checks validate their current local behavior without implying production deployment.',
+  },
 ];
-check('every known gap is declared', KNOWN_GAPS.length === 5, `${KNOWN_GAPS.length} gaps declared`);
+check('every known gap is declared', KNOWN_GAPS.length === 6, `${KNOWN_GAPS.length} gaps declared`);
 
 const failed = results.filter((r) => !r.ok);
 console.log(
