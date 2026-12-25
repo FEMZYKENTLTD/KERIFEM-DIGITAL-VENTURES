@@ -3,6 +3,7 @@ import {
   Activity,
   ArrowLeft,
   BarChart3,
+  BadgeDollarSign,
   Bell,
   ContactRound,
   FileText,
@@ -35,6 +36,7 @@ export default async function GrowthLayout({ children }: { children: React.React
     ['/admin/growth-os/tasks', 'Follow-up tasks', ListTodo],
     ['/admin/growth-os/notifications', 'Notifications', Inbox],
     ['/admin/growth-os/campaigns', 'Campaigns', Megaphone],
+    ['/admin/growth-os/ads', 'Paid ads', BadgeDollarSign],
     ['/admin/growth-os/analytics', 'Analytics', BarChart3],
     ['/admin/growth-os/settings', 'Connections & safety', Settings2],
   ] as const;

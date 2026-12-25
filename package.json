@@ -15,6 +15,7 @@
     "test:admin-authorization": "node scripts/e2e/admin-authorization-check.mjs",
     "test:admin-permissions": "tsx scripts/admin-permissions-check.ts",
     "test:analytics": "tsx scripts/analytics-check.ts",
+    "test:ads": "NODE_OPTIONS=--conditions=react-server tsx scripts/growthos-ads-check.ts && node scripts/growthos-ads-db-check.mjs",
     "test:assistant": "tsx scripts/assistant-check.ts",
     "test:backup": "node scripts/backup/test/crypto.test.mjs && node scripts/backup/test/retention.test.mjs && node scripts/backup/test/manifest.test.mjs && node scripts/backup/test/storage.test.mjs && node scripts/backup/test/provenance.test.mjs && node scripts/backup/test/github-releases.test.mjs && node scripts/backup/test/provision-github-releases.test.mjs && node scripts/backup/test/restore-failures.test.mjs && node scripts/backup/test/pg-compat.test.mjs",
     "test:backup:full": "node scripts/backup/test/full-storage-pg.test.mjs",

@@ -2047,3 +2047,181 @@ body:has(.growth-shell) {
   :is(.growth-footer, .muted, .growth-top, .side-label) {
   color: #43516a !important;
 }
+
+/* Paid-media workspace: provider state, constrained creation and audit history. */
+.ads-provider-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+  margin-top: 20px;
+}
+.ads-provider-card {
+  min-width: 0;
+}
+.ads-provider-card .panel-heading {
+  align-items: flex-start;
+}
+.ads-account-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border: 1px solid var(--g-line, #30312c);
+  border-radius: 8px;
+  padding: 12px;
+  color: #79c995;
+  background: var(--g-panel-2, #141d42);
+}
+.ads-account-status > div {
+  min-width: 0;
+}
+.ads-account-status strong,
+.ads-account-status small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.ads-account-status small {
+  margin-top: 4px;
+  color: var(--g-muted, #a0a298);
+  font-size: 11px;
+}
+.ads-campaign-list,
+.ads-event-list {
+  display: grid;
+  gap: 9px;
+  margin: 12px 0 16px;
+}
+.ads-campaign-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 9px 12px;
+  align-items: center;
+  border: 1px solid var(--g-line, #30312c);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--g-panel-2, #141d42);
+}
+.ads-campaign-summary {
+  min-width: 0;
+}
+.ads-campaign-summary strong,
+.ads-campaign-summary small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.ads-campaign-summary strong {
+  font-size: 12px;
+}
+.ads-campaign-summary small {
+  margin-top: 5px;
+  color: var(--g-muted, #a0a298);
+  font-size: 10px;
+}
+.ads-pause-details,
+.ads-disconnect-details {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--g-line, #30312c);
+  padding-top: 9px;
+}
+.ads-pause-details summary,
+.ads-disconnect-details summary {
+  width: fit-content;
+  color: var(--gold, #d1b47a);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+}
+.ads-pause-details .profile-form,
+.ads-disconnect-details .profile-form {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+  padding: 10px 0 0;
+}
+.ads-pause-details .profile-form button,
+.ads-disconnect-details .profile-form button {
+  min-height: 42px;
+}
+.ads-create-form {
+  border-top: 1px solid var(--g-line, #30312c);
+  margin-top: 14px;
+  padding-top: 16px;
+}
+.ads-create-form label small {
+  display: block;
+  margin-top: 5px;
+  color: var(--g-muted, #a0a298);
+  font-size: 10px;
+  line-height: 1.6;
+}
+.ads-storage-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+.ads-storage-alert svg {
+  flex: none;
+  margin-top: 2px;
+}
+.ads-audit-panel {
+  margin-top: 18px;
+}
+.ads-event-list > div {
+  display: flex;
+  gap: 11px;
+  border-top: 1px solid var(--g-line, #30312c);
+  padding: 11px 0;
+}
+.ads-event-list > div > div {
+  min-width: 0;
+}
+.ads-event-list strong,
+.ads-event-list small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.ads-event-list strong {
+  font-size: 11px;
+}
+.ads-event-list small {
+  margin-top: 4px;
+  color: var(--g-muted, #a0a298);
+  font-size: 10px;
+  line-height: 1.5;
+}
+.ads-footer-note {
+  margin: 18px 0 0;
+}
+.ads-footer-note a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--gold, #d1b47a);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+:root[data-palette='stage'] #main .growth-shell :is(.ads-campaign-row, .ads-account-status) {
+  background: #f3f6fb;
+  border-color: #cbd5e1;
+}
+@media (max-width: 1050px) {
+  .ads-provider-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 560px) {
+  .ads-campaign-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ads-pause-details,
+  .ads-disconnect-details {
+    grid-column: auto;
+  }
+  .ads-pause-details .profile-form,
+  .ads-disconnect-details .profile-form {
+    grid-template-columns: 1fr;
+  }
+  .ads-campaign-row > .badge {
+    width: fit-content;
+  }
+}
