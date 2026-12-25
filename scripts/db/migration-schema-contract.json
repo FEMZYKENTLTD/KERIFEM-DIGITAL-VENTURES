@@ -1,8 +1,8 @@
 {
   "note": "Local regression contract for the final public schema produced by replaying every canonical migration in filename order. This is not a production catalog capture.",
-  "migrationFileCount": 28,
-  "tableCount": 34,
-  "tableColumnCount": 301,
+  "migrationFileCount": 29,
+  "tableCount": 36,
+  "tableColumnCount": 316,
   "viewCount": 1,
   "viewColumnCount": 4,
   "tables": {
@@ -24,6 +24,25 @@
       "detail",
       "created_at",
       "actor_kind"
+    ],
+    "growth_ads_connections": [
+      "provider",
+      "account_id",
+      "account_name",
+      "currency_code",
+      "encrypted_credential",
+      "credential_expires_at",
+      "connected_by",
+      "updated_at"
+    ],
+    "growth_ads_events": [
+      "id",
+      "provider",
+      "account_id",
+      "action",
+      "campaign_id",
+      "actor_id",
+      "created_at"
     ],
     "growth_agent_runs": [
       "id",
