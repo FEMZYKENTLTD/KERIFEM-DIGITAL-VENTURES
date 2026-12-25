@@ -78,15 +78,15 @@ assert.equal(mappedByVersion.size, mappedEvidence.length, 'duplicate mapped ledg
 const historicalByVersion = new Map(historical.entries.map((entry) => [entry.version, entry]));
 assert.equal(historicalByVersion.size, 5, 'expected five historical Enquiries entries');
 
-const migrationFiles = readdirSync(MIGRATIONS_DIR)
-  .filter((file) => file.endsWith('.sql'))
-  .sort();
-const expectedFiles = fingerprints.map((entry) => `${entry.version}_${entry.name}.sql`).sort();
-assert.equal(migrationFiles.length, 28, 'canonical migration file count mismatch');
+// Replay exactly the historical files represented by the archived production ledger.
+// New pending migrations may exist alongside this immutable 28-entry history.
+const availableFiles = new Set(readdirSync(MIGRATIONS_DIR).filter((file) => file.endsWith('.sql')));
+const migrationFiles = fingerprints.map((entry) => `${entry.version}_${entry.name}.sql`).sort();
+assert.equal(migrationFiles.length, 28, 'archived migration manifest count mismatch');
 assert.deepEqual(
-  migrationFiles,
-  expectedFiles,
-  'canonical migration filenames must match the archived ledger version/name map',
+  migrationFiles.filter((file) => !availableFiles.has(file)),
+  [],
+  'archived migration filenames must remain present in the repository',
 );
 
 let exactStoredMatches = 0;
@@ -225,13 +225,15 @@ assert.deepEqual(
   'canonical supabase/migrations files changed during the rehearsal',
 );
 
-console.log('PASS canonical migration manifest: 28 files match all 28 archived version/name pairs');
+console.log(
+  'PASS archived migration manifest: all 28 version/name pairs remain present in the repository',
+);
 console.log('PASS historical Enquiries SQL: all five files match the archived statements verbatim');
 console.log('PASS mapped SQL: 23 repository fingerprints verified; 21 match stored hashes');
 console.log(
   'PASS documented differences: Gmail statement grouping and document-event predicate only',
 );
-console.log('PASS disposable replay: all 28 canonical files apply in order in PGlite');
+console.log('PASS disposable replay: all 28 archived migrations apply in order in PGlite');
 console.log(
   'PASS Enquiries result: columns, constraints, indexes, RLS, ACL, and final metrics match the archived capture',
 );

@@ -13,8 +13,9 @@ import { fileURLToPath } from 'node:url';
  * Archived evidence captured the earlier state: 9 shared migrations had different VERSION
  * strings, and 5 Enquiries ledger entries had no repository file. The repository now carries
  * the applied version/name mapping and the five historical Enquiries files. This suite keeps
- * the original observation intact while checking the current canonical manifest and the
- * preserved SQL rather than enforcing the superseded filename layout.
+ * the original observation intact while checking that every archived version/name pair
+ * remains present alongside newer pending migrations, and validates preserved SQL rather than
+ * enforcing the superseded filename layout.
  *
  * The 2026-12-06 comparison normalized both sides and compared hashes: 11 of the 12 shared
  * migrations were statement-identical, while growthos_gmail_connection had the documented
@@ -158,7 +159,7 @@ test('the one text difference is statement grouping, NOT a privilege difference'
   );
 });
 
-test('canonical migration filenames match the archived 28-entry version/name manifest', () => {
+test('the archived 28-entry migration manifest remains alongside pending migrations', () => {
   const capture = JSON.parse(
     readFileSync(
       path.join(
@@ -171,9 +172,7 @@ test('canonical migration filenames match the archived 28-entry version/name man
   const expected = capture.ledger.row_fingerprints
     .map((entry) => `${entry.version}_${entry.name}.sql`)
     .sort();
-  const actual = readdirSync(MIGRATIONS)
-    .filter((file) => file.endsWith('.sql'))
-    .sort();
+  const actual = new Set(readdirSync(MIGRATIONS).filter((file) => file.endsWith('.sql')));
 
   assert.equal(expected.length, 28, 'the archived manifest must contain 28 ledger rows');
   assert.equal(
@@ -182,9 +181,9 @@ test('canonical migration filenames match the archived 28-entry version/name man
     'the archived manifest has duplicate filenames',
   );
   assert.deepEqual(
-    actual,
-    expected,
-    'the canonical migration directory must match the archived version/name manifest exactly',
+    expected.filter((file) => !actual.has(file)),
+    [],
+    'all archived migration filenames must remain present alongside newer pending migrations',
   );
 });
 

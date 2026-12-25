@@ -58,7 +58,7 @@ export const measured = [
   ['test:production-fidelity', 'replays the archived production snapshot; proves pending-migration ordering'],
   ['test:default-privilege-owners', 'migration 10 halves the default-privilege hole; residual proven'],
   ['test:schema-inventory', 'objects outside the migration chain, ratcheted'],
-  ['test:ledger-integrity', 'archived ledger evidence plus exact current 28-file migration manifest'],
+  ['test:ledger-integrity', 'archived ledger evidence plus retained 28-file manifest alongside pending migrations'],
   ['test:backup', 'backup crypto, retention, manifest, storage, provenance'],
   ['test:e2e', 'full workflow (in-process)'],
   ['test:e2e-isolation', 'harness isolation: ports, timeouts, retry, cleanup'],

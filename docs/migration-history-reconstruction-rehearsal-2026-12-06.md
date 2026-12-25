@@ -7,7 +7,11 @@ migration replay or a ledger repair.
 
 ## Canonical migration directory
 
-The current `supabase/migrations/` directory contains **28 canonical files**:
+At the time of this reconstruction record, `supabase/migrations/` contained **28 canonical
+history files** matching the archived ledger. A later owner-only Ads migration was added as a new
+pending migration; the directory now contains 29 SQL files. The history rehearsal continues to
+validate only the immutable archived 28-file set, while the current schema contract and
+production-fidelity pending-migration suite include the Ads migration.
 
 | Change                                                             |  Count | Detail                                                                                                |
 | ------------------------------------------------------------------ | -----: | ----------------------------------------------------------------------------------------------------- |
@@ -30,35 +34,36 @@ npm run test:migration-history-rehearsal
 npm run test:migration-schema-contract
 ```
 
-The history rehearsal checks the current canonical filenames and SQL against archived version,
-name, and normalized-SQL evidence, then applies all 28 files in order to a disposable in-memory
-PGlite database. It verifies the Enquiries catalog details against the archived capture and
-confirms a subsequent DDL statement still applies. It reads the canonical migration directory;
-it does not build a temporary candidate or support a `--plan` mode.
+The history rehearsal verifies that the archived version/name files remain present and match
+normalized-SQL evidence, then applies only that archived 28-file set in order to a disposable
+in-memory PGlite database. Newer pending migrations are not part of the historical ledger replay.
+The test verifies Enquiries catalog details against the archived capture and confirms a
+subsequent DDL statement still applies. It reads the canonical migration directory; it does not
+build a temporary candidate or support a `--plan` mode.
 
-The schema-contract test independently replays all canonical files and compares the resulting
-public relation/column names with `scripts/db/migration-schema-contract.json`. The checked-in
-contract records the full local migration output: **34 public tables with 301 columns**, plus
-**one view with four columns**. This is an exact table/column-name check, not a type/default/ACL
-contract and not a production catalog capture. It also verifies the 23 literal Supabase
-relation references found under `app/` and `lib/` resolve to replayed relations. The test
-intentionally excludes Supabase-managed `auth`/`storage` objects and the separately staged
-manager-access model.
+The schema-contract test independently replays all current canonical files and compares the
+resulting public relation/column names with `scripts/db/migration-schema-contract.json`. The
+current contract records **36 public tables with 316 columns**, plus **one view with four
+columns**. This is an exact table/column-name check, not a type/default/ACL contract and not a
+production catalog capture. It also verifies the 23 literal Supabase relation references found
+under `app/` and `lib/` resolve to replayed relations. The test intentionally excludes
+Supabase-managed `auth`/`storage` objects and the separately staged manager-access model.
 
-Recorded validation results:
+Recorded validation results for the archived 28-file snapshot:
 
-- 28 canonical filenames match all 28 archived version/name pairs.
+- All 28 archived filenames match the 28 saved version/name pairs.
 - All five historical Enquiries migration files match the archived SQL statements verbatim.
 - All 23 mapped repository SQL fingerprints match their archived normalized evidence; 21 also
   match the archived stored-body fingerprints. The two documented text differences are Gmail
   statement grouping and a document-event trigger predicate.
-- All 28 canonical migrations replay in order in PGlite; the Enquiries catalog checks pass.
-- The complete replay creates the contract's 34 public tables/301 columns and the attribution
-  view/4 columns.
+- The 28 archived migrations replay in order in PGlite; the Enquiries catalog checks pass.
+- That historical replay created 34 public tables/301 columns and the attribution view/4
+  columns before the later Ads migration was added.
 - A later smoke-test DDL statement succeeds after the reconstructed history.
-- The local ledger reconciliation found 17/17 captured production rows to be exact filename and
-  SQL-evidence matches; 11 repository migrations were classified as not present in that archived
-  ledger capture. This is archived, read-only evidence, not a live query performed by this test.
+- The archived reconciliation found 17/17 captured production rows to be exact filename and
+  SQL-evidence matches; 11 then-current repository migrations were not present in that snapshot.
+  The later Ads migration is also pending, bringing the current repo-only pending count to 12.
+  This is archived, read-only evidence, not a live query performed by this test.
 
 These results verify local replayability and the recorded schema shape. They do **not** establish
 that the archived capture is current, that the live database has this schema, that Supabase
