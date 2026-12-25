@@ -1,6 +1,6 @@
 {
   "note": "Local regression contract for the final public schema produced by replaying every canonical migration in filename order. This is not a production catalog capture.",
-  "migrationFileCount": 29,
+  "migrationFileCount": 30,
   "tableCount": 36,
   "tableColumnCount": 316,
   "viewCount": 1,
