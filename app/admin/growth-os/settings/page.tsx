@@ -63,6 +63,29 @@ export default async function SettingsPage({
       note: 'Optional. Sending remains disabled regardless of this being set.',
     },
     {
+      name: 'Google Ads API',
+      configured: Boolean(
+        process.env.GROWTHOS_ADS_MANAGEMENT_ENABLED === 'true' &&
+        process.env.GROWTHOS_GOOGLE_ADS_CLIENT_ID &&
+        process.env.GROWTHOS_GOOGLE_ADS_CLIENT_SECRET &&
+        process.env.GROWTHOS_GOOGLE_ADS_REDIRECT_URI &&
+        process.env.GROWTHOS_GOOGLE_ADS_DEVELOPER_TOKEN &&
+        process.env.GROWTHOS_ADS_ENCRYPTION_KEY,
+      ),
+      note: 'Server-only OAuth, developer token and encryption key; creates paused Search campaigns only.',
+    },
+    {
+      name: 'Meta Marketing API',
+      configured: Boolean(
+        process.env.GROWTHOS_ADS_MANAGEMENT_ENABLED === 'true' &&
+        process.env.GROWTHOS_META_ADS_APP_ID &&
+        process.env.GROWTHOS_META_ADS_APP_SECRET &&
+        process.env.GROWTHOS_META_ADS_REDIRECT_URI &&
+        process.env.GROWTHOS_ADS_ENCRYPTION_KEY,
+      ),
+      note: 'Server-only app credentials and encryption key; creates paused campaigns only.',
+    },
+    {
       name: 'Public site URL',
       configured: Boolean(process.env.NEXT_PUBLIC_SITE_URL),
       note: 'Used for absolute links and canonical metadata.',

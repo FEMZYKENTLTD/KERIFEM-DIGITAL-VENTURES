@@ -222,6 +222,7 @@ async function startApp() {
       SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_mock_e2e',
       BREVO_API_KEY: '',
       BREVO_SENDER_EMAIL: '',
+      GROWTHOS_ADS_MANAGEMENT_ENABLED: 'false',
       NEXT_PUBLIC_SITE_URL: APP,
       VERCEL_ENV: 'preview',
     },
@@ -738,6 +739,7 @@ try {
     ['/admin/growth-os/proposals', 'proposals list'],
     ['/admin/growth-os/tasks', 'tasks'],
     ['/admin/growth-os/campaigns', 'campaigns'],
+    ['/admin/growth-os/ads', 'paid ads workspace'],
     ['/admin/growth-os/discovery', 'discovery'],
     ['/admin/growth-os/settings', 'settings'],
   ]) {

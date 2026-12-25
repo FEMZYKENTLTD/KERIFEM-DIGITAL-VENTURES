@@ -257,17 +257,17 @@ await fixture.db.close();
 const { UNAPPLIED_MIGRATIONS, APPLIED_REPO_MIGRATIONS, measure } =
   await import('./production-fidelity.test.mjs');
 
-await check('inventory: repo has 28 migrations, split 17 archived-applied / 11 later', () => {
+await check('inventory: repo has 29 migrations, split 17 archived-applied / 12 later', () => {
   // The five historical Enquiries entries are first-class migrations now, replacing the
   // consolidated pseudo-baseline. This count is checked against the archived 17-row fixture;
   // it does not assert the current live ledger state or authorize a production replay.
   const total = readdirSync(path.join(repoRoot, 'supabase/migrations')).filter((f) =>
     f.endsWith('.sql'),
   ).length;
-  if (total !== 28) throw new Error(`expected 28 migration files, found ${total}`);
-  if (APPLIED_REPO_MIGRATIONS.length !== 17 || UNAPPLIED_MIGRATIONS.length !== 11) {
+  if (total !== 29) throw new Error(`expected 29 migration files, found ${total}`);
+  if (APPLIED_REPO_MIGRATIONS.length !== 17 || UNAPPLIED_MIGRATIONS.length !== 12) {
     throw new Error(
-      `expected 17 archived-applied and 11 later repo migrations, got ` +
+      `expected 17 archived-applied and 12 later repo migrations, got ` +
         `${APPLIED_REPO_MIGRATIONS.length} applied / ${UNAPPLIED_MIGRATIONS.length} later`,
     );
   }
