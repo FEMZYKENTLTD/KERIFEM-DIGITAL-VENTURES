@@ -60,7 +60,7 @@ export const APPLIED_REPO_MIGRATIONS = [
   '20261130173246_growthos_lifecycle',
 ];
 
-/** The 12 later repository files, in dependency/version order, for the disposable fixture. */
+/** The 13 later repository files, in dependency/version order, for the disposable fixture. */
 export const UNAPPLIED_MIGRATIONS = [
   '20261220124909_20261201000001_attribution_view_service_role',
   '20261220124951_task_assignment_notifications',
@@ -226,7 +226,7 @@ if (isMain) {
     );
   });
 
-  await test('all twelve later migrations apply, in order, with no failures', async () => {
+  await test('all thirteen later migrations apply, in order, with no failures', async () => {
     const { db, failures } = await productionPlusPending();
     await db.close();
     assert.deepEqual(
