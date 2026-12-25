@@ -1,6 +1,6 @@
 import { BRAND } from './site';
 
-export const LEGAL_LAST_UPDATED = '22 November 2026';
+export const LEGAL_LAST_UPDATED = '6 December 2026';
 
 export type LegalSection = {
   heading: string;
@@ -34,6 +34,7 @@ export const PRIVACY_POLICY: LegalDoc = {
         'Enquiry details submitted through the website form: full name, email address, phone or WhatsApp number, country, service required, optional project title and reference link, preferred timeline, project description, optional budget range, and preferred contact method.',
         'Messages you send us by email or WhatsApp, including any files you attach.',
         'Basic technical data recorded automatically by our hosting provider for security and diagnostics (IP address, user agent, referring URL, timestamp).',
+        'Optional site analytics, only if you opt in: random first-party session and visitor identifiers, page paths, referring host, campaign parameters, service category, scroll milestones, engagement time and performance measurements. Enquiry names, contact details and message contents are not sent as analytics events.',
       ],
     },
     {
@@ -43,7 +44,7 @@ export const PRIVACY_POLICY: LegalDoc = {
         'To prepare a project scope, timeline, and quotation when you request one.',
         'To deliver, maintain, and support work you have engaged us for.',
         'To keep records of correspondence for administrative, legal, and accounting purposes.',
-        'To improve the accuracy and performance of our website.',
+        'To understand aggregate site usage and performance, only when you have opted in to optional analytics.',
       ],
       paragraphs: [
         'We do not use your information for automated decision-making, we do not operate marketing mailing lists, and we do not sell or rent your data to anyone.',
@@ -56,7 +57,7 @@ export const PRIVACY_POLICY: LegalDoc = {
       ],
       bullets: [
         'Supabase — private enquiry storage. Brevo — reference-only email notifications.',
-        'Vercel Web Analytics and Speed Insights — measure page visits and browser performance on the production deployment. The site removes query strings and fragments from event page URLs and does not send enquiry form contents to these services.',
+        'Optional KERIFEM first-party analytics and Vercel Web Analytics/Speed Insights (the Vercel services are loaded on production only) — enabled only after you opt in through the privacy choice panel. The site removes query strings and fragments from event page URLs and does not send enquiry form contents as analytics events. Declining or withdrawing consent stops optional analytics and campaign attribution.',
         'Hosting provider (Vercel if deployed there) — content delivery and security logging.',
         'WhatsApp (Meta Platforms) and Gmail — communication channels you may choose to use with us.',
       ],
@@ -64,7 +65,7 @@ export const PRIVACY_POLICY: LegalDoc = {
     {
       heading: '4. Cookies',
       paragraphs: [
-        'This website does not set advertising, analytics, or profiling cookies of its own. See our Cookie Policy for details about browser storage and cookieless measurement.',
+        'This website does not set advertising, analytics or profiling cookies. It stores your colour-palette preference and privacy choice in browser storage. First-party analytics identifiers and campaign attribution are stored only after you opt in; use Privacy settings in the footer to withdraw or change that choice. See our Cookie Policy for details.',
       ],
     },
     {
@@ -88,6 +89,7 @@ export const PRIVACY_POLICY: LegalDoc = {
         'Ask us to correct anything inaccurate or incomplete.',
         'Ask us to delete your data where we have no legal basis to retain it.',
         'Object to, or ask us to restrict, a particular use of your data.',
+        'Decline optional analytics or change/withdraw that choice at any time using Privacy settings in the website footer.',
         'Withdraw consent at any time where consent is the basis for processing.',
       ],
       paragraphs: [
@@ -245,12 +247,15 @@ export const COOKIE_POLICY: LegalDoc = {
     },
     {
       heading: '2. What we use today',
-      paragraphs: ['This website does not set advertising, remarketing, or profiling cookies.'],
+      paragraphs: [
+        'This website does not set advertising, remarketing, or profiling cookies. Optional analytics are off until you actively choose Allow.',
+      ],
       bullets: [
         'Strictly necessary: nothing persistent is required for the site to work; the enquiry form operates without cookies from our own servers.',
-        'Functional: the site saves your colour palette preference in browser local storage.',
-        'Analytics: Vercel Web Analytics and Speed Insights measure traffic and performance on production without setting analytics cookies.',
-        'Advertising: none, now or by plan.',
+        'Functional: the site saves your colour-palette preference and analytics choice in browser local storage.',
+        'Optional analytics: only after you opt in, the site uses random first-party visitor/session identifiers, campaign parameters and scroll milestones in local/session storage. It sends page paths, referring host and limited engagement/performance events; enquiry form contents are not analytics events.',
+        'Vercel Analytics and Speed Insights: loaded on production only after opt-in; page URL parameters and fragments are stripped from analytics page URLs.',
+        'Advertising: no advertising, remarketing or profiling pixels are installed.',
       ],
     },
     {
@@ -262,9 +267,10 @@ export const COOKIE_POLICY: LegalDoc = {
       ],
     },
     {
-      heading: '4. Managing cookies',
+      heading: '4. Managing cookies and analytics choices',
       paragraphs: [
-        'You can block or delete cookies in your browser settings (Chrome, Firefox, Safari, and Edge all provide per-site controls). Blocking strictly necessary or platform security cookies may stop the enquiry form or the page itself from working correctly.',
+        'Use Privacy settings in the website footer to allow or decline optional analytics, or to change your choice later. Withdrawing consent stops further optional analytics and campaign attribution and removes the first-party analytics identifiers and attribution stored by this site. The page and enquiry form continue to work.',
+        'You can also block or delete browser storage and cookies in your browser settings (Chrome, Firefox, Safari, and Edge provide per-site controls). Blocking platform security or functional storage may affect some site preferences or provider features.',
       ],
     },
     {

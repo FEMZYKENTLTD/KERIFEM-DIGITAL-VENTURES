@@ -1,9 +1,7 @@
 import React from 'react';
-import { doublePriceBand, FESTIVE_PRICING_BADGE } from '@/lib/service-pricing';
 
 type PriceValuesProps = {
-  currentPrice: string;
-  standardPrice?: string;
+  budgetBand: string;
 };
 
 type Props = {
@@ -12,35 +10,27 @@ type Props = {
   serviceLabel?: string;
 };
 
-export function ServicePriceValues({ currentPrice, standardPrice }: PriceValuesProps) {
-  const standard = standardPrice ?? doublePriceBand(currentPrice);
-
+export function ServicePriceValues({ budgetBand }: PriceValuesProps) {
   return (
-    <>
-      <p className="svc-promo-standard">
-        <del>{standard} USD</del>
-      </p>
-      <p className="svc-promo-current">
-        <strong>{currentPrice} USD</strong>
-      </p>
-    </>
+    <p className="svc-price-band-amount">
+      <strong>{budgetBand} USD</strong>
+    </p>
   );
 }
 
 export default function ServicePricing({ budgetBand, compact = false, serviceLabel }: Props) {
-  const standardPrice = doublePriceBand(budgetBand);
   const groupLabel = serviceLabel
-    ? `Festive service pricing for ${serviceLabel}, in US dollars`
-    : 'Festive service pricing in US dollars';
+    ? `Indicative USD planning band for ${serviceLabel}`
+    : 'Indicative USD planning band across services';
 
   return (
     <div
-      className={compact ? 'svc-promo-price svc-promo-price--compact' : 'svc-promo-price'}
+      className={compact ? 'svc-price-band svc-price-band--compact' : 'svc-price-band'}
       role="group"
       aria-label={groupLabel}
     >
-      <p className="svc-promo-kicker">{FESTIVE_PRICING_BADGE}</p>
-      <ServicePriceValues currentPrice={budgetBand} standardPrice={standardPrice} />
+      <p className="svc-price-band-label">Indicative USD planning band</p>
+      <ServicePriceValues budgetBand={budgetBand} />
     </div>
   );
 }

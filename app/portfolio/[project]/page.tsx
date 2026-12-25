@@ -17,6 +17,26 @@ export async function generateMetadata({ params }: Props) {
   const { project, study } = load((await params).project);
   return pageMetadata(project.title, project.copy, `/portfolio/${study.id}`);
 }
+function ScreenshotGrid({ shots }: { shots: readonly (readonly [string, string])[] }) {
+  return (
+    <div className="kv-shot-grid">
+      {shots.map(([src, caption]) => (
+        <figure key={src}>
+          <a href={src} className="kv-project-image">
+            <Image
+              src={src}
+              alt={caption}
+              fill
+              sizes="(max-width: 760px) 90vw, 44vw"
+              style={{ objectFit: 'contain' }}
+            />
+          </a>
+          <figcaption>{caption}</figcaption>
+        </figure>
+      ))}
+    </div>
+  );
+}
 export default async function CasePage({ params }: Props) {
   const { project, study } = load((await params).project);
   return (
@@ -41,28 +61,34 @@ export default async function CasePage({ params }: Props) {
         </section>
       </div>
       {/* A project with no verified screenshot renders no image frame at all —
-          an empty grid would read as a missing image. */}
-      {project.shots.length > 0 && (
-        <div className="kv-shot-grid">
-          {project.shots.map(([src, caption]) => (
-            <figure key={src}>
-              <a href={src} className="kv-project-image">
-                <Image
-                  src={src}
-                  alt={caption}
-                  fill
-                  sizes="(max-width: 760px) 90vw, 400px"
-                  style={{ objectFit: 'contain' }}
-                />
-              </a>
-              <figcaption>{caption}</figcaption>
-            </figure>
+          an empty gallery would read as a missing image. */}
+      {project.shotGroups ? (
+        <div className="kv-project-galleries">
+          {project.shotGroups.map((group, index) => (
+            <section
+              key={group.label}
+              className="kv-edition-gallery"
+              aria-labelledby={`${study.id}-edition-${index}`}
+            >
+              <h2 id={`${study.id}-edition-${index}`}>{group.label}</h2>
+              <ScreenshotGrid shots={group.shots} />
+            </section>
           ))}
         </div>
+      ) : (
+        project.shots.length > 0 && <ScreenshotGrid shots={project.shots} />
       )}
       <div className="kv-links">
-        <a href={project.repo}>Source repository</a>
-        {'live' in study && <a href={study.live}>Visit the Fleet web edition</a>}
+        {project.repo && (
+          <a href={project.repo} target="_blank" rel="noopener noreferrer">
+            Source repository
+          </a>
+        )}
+        {'unverifiedDeploymentUrl' in study && (
+          <a href={study.unverifiedDeploymentUrl} target="_blank" rel="noopener noreferrer">
+            Web Edition reference (deployment not verified)
+          </a>
+        )}
         <Link href="/portfolio">All projects</Link>
         <Quote />
       </div>

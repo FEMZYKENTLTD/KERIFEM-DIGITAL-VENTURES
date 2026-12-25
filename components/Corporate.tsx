@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, Code2, Mail, MessageCircle } from 'lucide-react';
 import { services } from '@/lib/services';
 import { work } from '@/lib/corporate';
+import { PrivacySettingsButton } from '@/components/AnalyticsConsentProvider';
 import { BRAND, CONTACT } from '@/lib/site';
 
 export function Quote() {
@@ -69,6 +70,8 @@ export function CorporateFooter() {
             <Link href="/privacy-policy">Privacy</Link>
             <Link href="/terms-of-service">Terms</Link>
             <Link href="/cookie-policy">Cookies</Link>
+            <PrivacySettingsButton />
+            <Link href="/admin/sign-in">Admin sign in</Link>
           </div>
         </div>
       </div>
@@ -96,6 +99,20 @@ export function Capabilities() {
     </div>
   );
 }
+function ProjectScreenshotFigures({ shots }: { shots: readonly (readonly [string, string])[] }) {
+  return (
+    <>
+      {shots.map(([src, caption]) => (
+        <figure key={src}>
+          <a className="kv-project-image" href={src} aria-label={`Open screenshot: ${caption}`}>
+            <Image src={src} alt={caption} fill sizes="(max-width: 760px) 90vw, 390px" />
+          </a>
+          <figcaption>{caption}</figcaption>
+        </figure>
+      ))}
+    </>
+  );
+}
 export function Work({ expanded = false }: { expanded?: boolean }) {
   return (
     <div className={expanded ? 'kv-gallery' : 'kv-grid'}>
@@ -120,20 +137,31 @@ export function Work({ expanded = false }: { expanded?: boolean }) {
               Case study <ArrowUpRight size={15} aria-hidden />
             </Link>
           </div>
-          <div className={expanded ? 'kv-shot-grid' : ''}>
-            {project.shots.slice(0, expanded ? project.shots.length : 1).map(([src, caption]) => (
-              <figure key={src}>
-                <a
-                  className="kv-project-image"
-                  href={src}
-                  aria-label={`Open screenshot: ${caption}`}
-                >
-                  <Image src={src} alt={caption} fill sizes="(max-width: 760px) 90vw, 390px" />
-                </a>
-                <figcaption>{caption}</figcaption>
-              </figure>
-            ))}
-          </div>
+          {expanded && project.shotGroups ? (
+            <div className="kv-project-galleries">
+              {project.shotGroups.map((group, groupIndex) => {
+                const galleryId = `${project.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-edition-${groupIndex}`;
+                return (
+                  <section
+                    key={group.label}
+                    className="kv-edition-gallery"
+                    aria-labelledby={galleryId}
+                  >
+                    <h4 id={galleryId}>{group.label}</h4>
+                    <div className="kv-shot-grid">
+                      <ProjectScreenshotFigures shots={group.shots} />
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+          ) : (
+            <div className={expanded ? 'kv-shot-grid' : ''}>
+              <ProjectScreenshotFigures
+                shots={project.shots.slice(0, expanded ? project.shots.length : 1)}
+              />
+            </div>
+          )}
         </article>
       ))}
     </div>

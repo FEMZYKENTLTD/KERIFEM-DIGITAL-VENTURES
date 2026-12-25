@@ -10,6 +10,7 @@
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { SCROLL_KEY, serviceFromPath, track } from '@/lib/analytics/client';
+import { useAnalyticsConsent } from '@/components/AnalyticsConsentProvider';
 
 const DEPTHS = [25, 50, 75, 100] as const;
 const HEARTBEAT_MS = 15000;
@@ -51,15 +52,16 @@ function isInternalAdmin(path: string) {
 
 export default function AnalyticsTracker() {
   const pathname = usePathname();
+  const analyticsEnabled = useAnalyticsConsent();
 
   useEffect(() => {
-    if (isInternalAdmin(pathname)) return;
+    if (!analyticsEnabled || isInternalAdmin(pathname)) return;
     const service = serviceFromPath(pathname);
     track({ event: 'pageview', path: pathname, service });
-  }, [pathname]);
+  }, [analyticsEnabled, pathname]);
 
   useEffect(() => {
-    if (isInternalAdmin(pathname)) return;
+    if (!analyticsEnabled || isInternalAdmin(pathname)) return;
     let sent = readScrollSent(pathname);
     const onScroll = () => {
       const depth = currentScrollDepth();
@@ -79,10 +81,10 @@ export default function AnalyticsTracker() {
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
     return () => window.removeEventListener('scroll', onScroll);
-  }, [pathname]);
+  }, [analyticsEnabled, pathname]);
 
   useEffect(() => {
-    if (isInternalAdmin(pathname)) return;
+    if (!analyticsEnabled || isInternalAdmin(pathname)) return;
     let visibleSince = document.visibilityState === 'visible' ? Date.now() : 0;
     let pending = 0;
     const flush = (final: boolean) => {
@@ -110,9 +112,10 @@ export default function AnalyticsTracker() {
       window.removeEventListener('pagehide', onPageHide);
       flush(true);
     };
-  }, [pathname]);
+  }, [analyticsEnabled, pathname]);
 
   useEffect(() => {
+    if (!analyticsEnabled) return;
     const onClick = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
       if (!target || isInternalAdmin(window.location.pathname)) return;
@@ -134,7 +137,7 @@ export default function AnalyticsTracker() {
     };
     document.addEventListener('click', onClick, { capture: true });
     return () => document.removeEventListener('click', onClick, { capture: true });
-  }, []);
+  }, [analyticsEnabled]);
 
   return null;
 }

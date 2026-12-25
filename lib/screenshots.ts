@@ -7,8 +7,11 @@ export const screenshots = {
     ['/projects/klc-5.webp', 'Student exam interface'],
   ],
   fleet: [
-    ['/projects/fleet-1.webp', 'Fleet dashboard'],
-    ['/projects/fleet-2.webp', 'Fleet reporting workspace'],
+    ['/projects/fleet-1.webp', 'Java Desktop Edition — fleet operations dashboard'],
+    ['/projects/fleet-2.webp', 'Java Desktop Edition — fleet reporting workspace'],
+  ],
+  fleetWeb: [
+    ['/projects/fleet-web-dashboard.webp', 'Web Edition — browser fleet operations dashboard'],
   ],
   contacts: [
     ['/projects/contacts-1.webp', 'New contact form'],

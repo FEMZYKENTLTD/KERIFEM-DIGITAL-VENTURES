@@ -14,6 +14,15 @@
 
 **The repository is NOT provisioned.** "Created" ≠ "verified" ≠ "validated" ≠ "authorised". Part 5 PASS + recorded evidence is the only state in which a production backup may even be requested.
 
+**Failure note — empty destination repository:** GitHub Actions backup run `51132751699` reached the GitHub Releases upload stage and received HTTP 422 `Repository is empty`. The release upload did not complete and read-back verification was not reached. This is an empty-repository initialization failure, not a checksum/decryption or retention result. No destination was seeded, no retention settings were changed, and no retry was made. The run does not authorize another attempt.
+
+**Safe owner-only next steps (documentation only; no provisioning performed here):**
+
+1. In the GitHub owner UI, verify the exact dedicated destination `FEMZYKENTLTD/kerifem-backups`, its **Private** visibility, and that it contains no unexpected content or releases. Stop if the repository identity, privacy, or contents are uncertain.
+2. If and only if the verified private repository is genuinely empty, initialize its default branch with a minimal, non-sensitive README using the GitHub owner UI. This is repository initialization only: do not put backup data, credentials, customer data, or test artifacts in Git, and do not create a release or upload an asset manually.
+3. Reconfirm the private visibility and default branch; keep the repository separate from the application repository and retain the least-privilege access described below. Do not broaden access or make it public to work around the 422.
+4. Do not rerun the backup until the owner explicitly authorizes it in writing and the owner has reviewed destination privacy and required credentials. Any later authorized run must retain the existing retention dry-run default (`retention_apply=false`); changing retention or applying deletions is a separate owner decision.
+
 **Verification status as of 2026-12-02 (read-only, from the owner's automation integration):**
 
 - Anonymous `https://github.com/FEMZYKENTLTD/kerifem-backups` → **HTTP 404** (same response for `…/releases`). Consistent with a **private** repository — GitHub deliberately hides private repos — but equally consistent with non-existence; **existence and privacy cannot be proven from here**.
@@ -29,8 +38,8 @@
 The owner created `FEMZYKENTLTD/kerifem-backups`. **Do not create another repository. Do not change any setting in Part 1.** Confirm, and record, each step:
 
 1. In an **incognito** window (logged out): `https://github.com/FEMZYKENTLTD/kerifem-backups` → expect **HTTP 404**. Repeat for `https://github.com/FEMZYKENTLTD/kerifem-backups/releases` and for the `api.github.com/repos/FEMZYKENTLTD/kerifem-backups` endpoint → expect **404**. Any **200**/**302**-to-content anywhere = the repository is PUBLIC: treat as an incident (make it private immediately / delete exposed assets; the artifacts are compromised) — stop and record.
-2. In the org UI (as an owner): confirm **full name** `FEMZYKENTLTD/kerifem-backups` exactly, **visibility Private**, **default branch** (record which — expected `main`), and that **no Releases or assets exist yet** (Part 5 will create the first). If a `backups` release/tag or `.kern` assets already exist, record their names and `sha256` sidecars — do not delete anything; report to the owner channel before Part 5.
-3. **Contents:** the default branch should contain only the initial README (one line). Any source code, database dumps, `.env` files, keys or unfamiliar files/commits = stop and report; do not proceed on top of them.
+2. In the org UI (as an owner): confirm **full name** `FEMZYKENTLTD/kerifem-backups` exactly, **visibility Private**, **default branch** (record which — expected `main`), and whether releases/assets exist. If a `backups` release/tag or `.kern` assets already exist, record their names and `sha256` sidecars — do not delete anything; report to the owner channel before Part 5.
+3. **Contents (read-only):** the default branch should contain only the minimal, non-sensitive README (one line) described in the failure note above. If the repository is still empty, stop and complete the separate owner-only initialization step there, then restart Part 1. Any source code, database dumps, `.env` files, keys or unfamiliar files/commits = stop and report; do not proceed on top of them.
 4. **Objects format:** expect GitHub's **standard format (SHA-1)** — GitHub hosts no SHA-256 object-format repositories (see `docs/backup-sha256-repo-compatibility-2026-12-01.md`). If you see any SHA-256/format notices, stop and report; do not migrate formats.
 5. **Settings (view only):** "Template repository" off · "Allow forking" off · Wikis/Discussions/Projects disabled (or consciously kept — owner's call) · **no other Actions workflows** exist in this repo · **no branch protection weakening** has appeared unexpectedly. If anything here is wrong, fix it now (settings are the owner's) — fixing settings is owner work, and is the only permitted write in Part 1.
 6. **Membership:** only FEMZYKENTLTD org owners/members with a need; no outside collaborators; no deploy keys; **no additional PATs/tokens** scoped to this repo beyond the Part 2 token (Part 2 authorises exactly one).
@@ -177,3 +186,14 @@ Caveats, stated plainly:
 ## Do-not list (until you say otherwise)
 
 - No cron re-enablement, no production backup via the workflow, no `--retention-apply`, no deletion of any asset, no migration application, no Vercel promotion, no **creating/modifying** the `kerifem-backups` repository by the assistant (verification-only, Part 1), no credential generation by the assistant, no merging of the follow-up PR without owner approval.
+
+## Superseding execution authority — PR #61 (2026-12-06)
+
+The owner's final execution mandate for PR #61 supersedes the matching restrictions above for **one manual destination initialization and one manually dispatched backup run**, if the repository and existing credentials pass all fail-closed checks. It does not authorize scheduled backups, retention deletion, a database migration, a production data/permission change, or a production deployment before all release gates pass. No credentials are created or displayed.
+
+The workflow now exposes two opt-in controls, both defaulting to `false`:
+
+- `initialize_destination` may seed only `FEMZYKENTLTD/kerifem-backups` after its configured fine-grained token verifies the repository is private and not anonymously accessible, and GitHub confirms there are no branches, tags, or releases. It writes one minimal README commit, then verifies the branch reference and README read-back. Existing content, public repositories, a different destination, or uncertain metadata cause a safe refusal.
+- `skip_run_ledger` unsets `BACKUP_RUNS_REST_URL` for that run. Use it for the mandated strictly read-only production backup so the job does not insert a `growth_backup_runs` row into Supabase. The backup still reads production with `pg_dump`/read-only probes and Storage GETs; the workflow's retention setting remains dry-run unless explicitly changed.
+
+Any live run outcome must be recorded separately with its Actions run URL, destination visibility gate, artifact checksums, encrypted read-back/decrypt/manifest result, anonymous-access result, and retention status. The schedule remains disabled.

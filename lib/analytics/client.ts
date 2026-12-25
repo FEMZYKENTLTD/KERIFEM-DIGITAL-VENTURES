@@ -2,10 +2,12 @@
 
 /**
  * First-party analytics client. Anonymous, privacy-conscious:
+ * - no events or identifiers are created/sent before explicit analytics opt-in
  * - session id: random, 30-minute rolling window, sessionStorage only
  * - visitor id: random first-party id, localStorage only, no fingerprinting
- * - no IP collection, no third-party calls
+ * - no IP collection by this client, no third-party calls from this endpoint
  */
+import { ANALYTICS_CONSENT_CHANGE_EVENT, analyticsConsentGranted } from './consent';
 export const SESSION_KEY = 'kerifem-analytics-session-v1';
 export const VISITOR_KEY = 'kerifem-analytics-visitor-v1';
 export const SCROLL_KEY = 'kerifem-analytics-scroll-v1';
@@ -19,6 +21,15 @@ const id = () =>
 
 let memorySession: { id: string; lastActive: number } | null = null;
 let memoryVisitor: string | null = null;
+
+if (typeof window !== 'undefined') {
+  window.addEventListener(ANALYTICS_CONSENT_CHANGE_EVENT, (event) => {
+    if ((event as CustomEvent<string>).detail === 'declined') {
+      memorySession = null;
+      memoryVisitor = null;
+    }
+  });
+}
 
 export function getSessionId(now = Date.now()): string {
   try {
@@ -100,7 +111,7 @@ export type AnalyticsPayload = {
 };
 
 export function track(payload: AnalyticsPayload): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || !analyticsConsentGranted()) return;
   const path = payload.path.startsWith('/') ? payload.path : '/';
   const body = {
     event: payload.event,

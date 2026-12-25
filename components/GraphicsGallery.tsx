@@ -19,7 +19,9 @@ import {
  * to do — routing them through it only re-encodes them and, with `unoptimized`,
  * forbids the `srcSet` that lets the browser pick a 320px file for a 240px slot.
  * Using <img> keeps the responsive selection and avoids the multi-megabyte
- * originals: the largest request here is the 960px variant.
+ * originals. Candidates use the 320/640/960/1440 breakpoints plus each smaller
+ * source's largest pre-generated variant, so lightboxes stay sharp without
+ * sending the original multi-megabyte PNG/JPEG.
  */
 function GalleryThumb({
   item,

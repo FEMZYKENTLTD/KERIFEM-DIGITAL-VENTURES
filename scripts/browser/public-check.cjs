@@ -6,8 +6,10 @@
  * Playwright install with its browser downloaded (CI). See scripts/browser/launch.cjs.
  */
 const fs = require('node:fs');
+const path = require('node:path');
 const { createLauncher } = require('./launch.cjs');
 const base = process.env.LOCAL_BASE_URL || 'http://127.0.0.1:3001';
+const screenshotDir = process.env.SCREENSHOT_DIR || 'docs/qa-2026-12-06';
 // Chromium is the default engine. BROWSER_ENGINE=firefox|webkit runs the same
 // assertions against a real second engine, which is the only way the
 // cross-browser claim is ever backed by evidence.
@@ -38,14 +40,14 @@ function contrastAgainstWhite(rgb) {
   const record = (name, ok, detail = '') =>
     results.push({ name, status: ok ? 'PASS' : 'FAIL', detail });
   const slugs = ['software', 'web', 'ai', 'automation', 'design', 'writing', 'training'];
-  const expectedPrices = {
-    software: { standard: '$2,000–$19,998+', current: '$1,000–$9,999+' },
-    web: { standard: '$500–$9,998+', current: '$250–$4,999+' },
-    ai: { standard: '$1,000–$20,000+', current: '$500–$10,000+' },
-    automation: { standard: '$1,000–$20,000+', current: '$500–$10,000+' },
-    design: { standard: '$500–$998+', current: '$250–$499+' },
-    writing: { standard: '$500–$998+', current: '$250–$499+' },
-    training: { standard: '$200–$598+', current: '$100–$299+' },
+  const expectedPriceBands = {
+    software: '$1,000–$9,999+',
+    web: '$250–$4,999+',
+    ai: '$500–$10,000+',
+    automation: '$500–$10,000+',
+    design: '$250–$499+',
+    writing: '$250–$499+',
+    training: '$100–$299+',
   };
   async function protect(context) {
     await context.route('**/*', (route) => {
@@ -126,6 +128,146 @@ function contrastAgainstWhite(rgb) {
         record(`${name} ${route}`, false, String(err.message).slice(0, 300));
       }
     }
+    const fleetResponse = await page.goto(base + '/portfolio/femzyk-fleet', {
+      waitUntil: 'domcontentloaded',
+      timeout: 60000,
+    });
+    let fleetImagesLoaded = false;
+    try {
+      // Next/Image marks these gallery captures lazy by default. Scroll each
+      // one into view before waiting so Firefox's shorter lazy-load threshold
+      // does not leave below-the-fold images intentionally unrequested.
+      await page.evaluate(async () => {
+        const images = [...document.querySelectorAll('.kv-edition-gallery img')];
+        for (const image of images) {
+          image.scrollIntoView({ behavior: 'instant', block: 'center' });
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+        }
+      });
+      await page.waitForFunction(
+        () => {
+          const images = [...document.querySelectorAll('.kv-edition-gallery img')];
+          return (
+            images.length === 3 && images.every((image) => image.complete && image.naturalWidth > 0)
+          );
+        },
+        null,
+        { timeout: 15000 },
+      );
+      fleetImagesLoaded = true;
+    } catch {}
+    const fleetGallery = await page.evaluate(() => {
+      const groups = [...document.querySelectorAll('.kv-edition-gallery')].map((section) => {
+        const heading = section.querySelector(':scope > h2, :scope > h4');
+        return {
+          label: heading?.textContent?.trim() ?? '',
+          labelled: Boolean(heading?.id && section.getAttribute('aria-labelledby') === heading.id),
+          sources: [...section.querySelectorAll('.kv-shot-grid a[href]')].map((link) =>
+            link.getAttribute('href'),
+          ),
+        };
+      });
+      const images = [...document.querySelectorAll('.kv-edition-gallery img')].map((image) => {
+        const link = image.closest('a[href]');
+        const srcset = image.getAttribute('srcset') ?? '';
+        const sizes = image.getAttribute('sizes') ?? '';
+        let optimized = false;
+        try {
+          const current = new URL(image.currentSrc);
+          optimized =
+            current.pathname === '/_next/image' &&
+            current.searchParams.get('url') === link?.getAttribute('href');
+        } catch {}
+        return {
+          alt: image.getAttribute('alt') ?? '',
+          responsive:
+            srcset.split(',').length > 1 && /\d+w(?:,|$)/.test(srcset) && /vw(?:,|$)/.test(sizes),
+          optimized,
+          loaded: image.complete && image.naturalWidth > 0,
+          width: image.getBoundingClientRect().width,
+        };
+      });
+      return {
+        groups,
+        images,
+        h1Count: document.querySelectorAll('h1').length,
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+        deploymentNotice: document.querySelector('.kv-story')?.textContent ?? '',
+        webEditionLink:
+          [...document.querySelectorAll('.kv-links a')]
+            .find((link) => link.getAttribute('href') === 'https://femzyk-fleet.vercel.app')
+            ?.textContent?.trim() ?? '',
+      };
+    });
+    const expectedFleetGalleries = [
+      {
+        label: 'Java Desktop Edition',
+        sources: ['/projects/fleet-1.webp', '/projects/fleet-2.webp'],
+      },
+      {
+        label: 'Web Edition',
+        sources: ['/projects/fleet-web-dashboard.webp'],
+      },
+    ];
+    record(
+      `${name} Fleet desktop and web galleries stay distinct`,
+      fleetResponse?.status() === 200 &&
+        JSON.stringify(fleetGallery.groups.map(({ label, sources }) => ({ label, sources }))) ===
+          JSON.stringify(expectedFleetGalleries) &&
+        fleetGallery.groups.every((group) => group.labelled),
+      `HTTP ${fleetResponse?.status()}; ${JSON.stringify(fleetGallery.groups)}`,
+    );
+    record(
+      `${name} Fleet images load with responsive Next.js variants`,
+      fleetImagesLoaded &&
+        fleetGallery.images.length === 3 &&
+        fleetGallery.images.every((image) => image.loaded && image.responsive && image.optimized),
+      `${fleetGallery.images.filter((image) => image.loaded).length}/3 loaded; ${fleetGallery.images.filter((image) => image.responsive && image.optimized).length}/3 responsive and optimized`,
+    );
+    record(
+      `${name} Fleet case accessibility and deployment wording`,
+      fleetGallery.h1Count === 1 &&
+        fleetGallery.images.every((image) => image.alt.trim()) &&
+        /static source-repository capture.*do not verify a current public deployment/i.test(
+          fleetGallery.deploymentNotice,
+        ) &&
+        /deployment not verified/i.test(fleetGallery.webEditionLink),
+      `h1=${fleetGallery.h1Count}; missing image alts=${fleetGallery.images.filter((image) => !image.alt.trim()).length}; static-capture notice present=${/static source-repository capture.*do not verify a current public deployment/i.test(fleetGallery.deploymentNotice)}; deployment-not-verified link=${/deployment not verified/i.test(fleetGallery.webEditionLink)}`,
+    );
+    record(
+      `${name} Fleet case has no horizontal overflow`,
+      fleetGallery.overflow <= 1 && fleetGallery.images.every((image) => image.width > 0),
+      `horizontal overflow ${fleetGallery.overflow}px; image widths ${fleetGallery.images.map((image) => Math.round(image.width)).join(', ')}`,
+    );
+    await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
+    const adminFooterLink = page.locator('.kv-footer-bottom a[href="/admin/sign-in"]');
+    const adminFooterCount = await adminFooterLink.count();
+    let footerLinkDetails = { label: '', visible: false, inViewport: false };
+    if (adminFooterCount === 1) {
+      await adminFooterLink.scrollIntoViewIfNeeded();
+      footerLinkDetails = await adminFooterLink.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return {
+          label: element.textContent?.trim() ?? '',
+          visible:
+            style.display !== 'none' &&
+            style.visibility !== 'hidden' &&
+            rect.width > 0 &&
+            rect.height > 0,
+          inViewport: rect.left >= 0 && rect.right <= window.innerWidth + 1,
+        };
+      });
+    }
+    record(
+      `${name} footer Admin sign in link`,
+      adminFooterCount === 1 &&
+        footerLinkDetails.label === 'Admin sign in' &&
+        footerLinkDetails.visible &&
+        footerLinkDetails.inViewport,
+      `count=${adminFooterCount}; href=/admin/sign-in; visible=${footerLinkDetails.visible}; within viewport=${footerLinkDetails.inViewport}`,
+    );
+    await page.goto(base + '/portfolio', { waitUntil: 'domcontentloaded' });
     if (name === 'desktop') {
       await page.goto(base + '/services', { waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(200);
@@ -179,48 +321,30 @@ function contrastAgainstWhite(rgb) {
       for (const slug of slugs) {
         await page.goto(base + `/services/${slug}`, { waitUntil: 'domcontentloaded' });
         await page.waitForTimeout(200);
-        const servicePresentation = await page.evaluate((expected) => {
+        const servicePresentation = await page.evaluate((expectedBand) => {
           const selectors = [
             ['service title', '.svc-hero h1'],
             ['back link', '.svc-back'],
             ['service description', '.svc-hero-copy'],
-            ['offer badge', '.svc-promo-kicker'],
-            ['standard price', '.svc-promo-standard'],
-            ['current price', '.svc-promo-current strong'],
+            ['planning-band label', '.svc-price-band-label'],
+            ['planning-band amount', '.svc-price-band-amount'],
           ];
           const colors = selectors.map(([label, selector]) => {
             const element = document.querySelector(selector);
             return { label, color: element ? getComputedStyle(element).color : '' };
           });
-          const pricing = document.querySelector('.svc-promo-price');
-          const standard = pricing?.querySelector('.svc-promo-standard');
-          const current = pricing?.querySelector('.svc-promo-current');
-          const standardText = standard?.textContent?.trim() ?? '';
-          const currentText = current?.textContent?.trim() ?? '';
+          const pricing = document.querySelector('.svc-price-band');
+          const label = pricing?.querySelector('.svc-price-band-label');
+          const amount = pricing?.querySelector('.svc-price-band-amount');
           return {
             colors,
-            hasOfferBadge: /festive offer · 50% off/i.test(pricing?.textContent ?? ''),
-            hasStandardPrice:
-              standardText === `${expected.standard} USD` &&
-              Boolean(standard?.querySelector('del')) &&
-              getComputedStyle(standard.querySelector('del')).textDecorationLine.includes(
-                'line-through',
-              ),
-            hasCurrentPrice:
-              currentText === `${expected.current} USD` &&
-              Boolean(current?.querySelector('strong')),
-            ordered: Boolean(
-              standard &&
-              current &&
-              standard.getBoundingClientRect().top < current.getBoundingClientRect().top,
-            ),
-            hasNoInternalCopy:
-              !pricing?.querySelector('.svc-promo-note, .svc-promo-label') &&
-              !/indicative pricing|current range unchanged|2\s*[×x]\s*reference|previous quote/i.test(
-                pricing?.textContent ?? '',
-              ),
+            hasPlanningLabel: label?.textContent?.trim() === 'Indicative USD planning band',
+            hasExpectedBand: amount?.textContent?.trim() === `${expectedBand} USD`,
+            hasNoComparison: !pricing?.querySelector('del, s'),
+            hasNoDiscountClaim: !/festive|50\s*%\s*off/i.test(pricing?.textContent ?? ''),
+            amountVisible: Boolean(amount?.getBoundingClientRect().width),
           };
-        }, expectedPrices[slug]);
+        }, expectedPriceBands[slug]);
         const contrasts = servicePresentation.colors.map(({ color }) =>
           contrastAgainstWhite(color),
         );
@@ -235,13 +359,13 @@ function contrastAgainstWhite(rgb) {
             : `minimum ${Math.min(...contrasts).toFixed(2)}:1 across service and price text`,
         );
         record(
-          `Daylight ${slug} festive prices are exact, ordered and clean`,
-          servicePresentation.hasOfferBadge &&
-            servicePresentation.hasStandardPrice &&
-            servicePresentation.hasCurrentPrice &&
-            servicePresentation.ordered &&
-            servicePresentation.hasNoInternalCopy,
-          `badge=${servicePresentation.hasOfferBadge}; standard=${servicePresentation.hasStandardPrice}; current=${servicePresentation.hasCurrentPrice}; order=${servicePresentation.ordered}; no internal copy=${servicePresentation.hasNoInternalCopy}`,
+          `Daylight ${slug} indicative price band is exact with no comparison claims`,
+          servicePresentation.hasPlanningLabel &&
+            servicePresentation.hasExpectedBand &&
+            servicePresentation.hasNoComparison &&
+            servicePresentation.hasNoDiscountClaim &&
+            servicePresentation.amountVisible,
+          `label=${servicePresentation.hasPlanningLabel}; expected band=${servicePresentation.hasExpectedBand}; no comparison=${servicePresentation.hasNoComparison}; no discount claim=${servicePresentation.hasNoDiscountClaim}; visible=${servicePresentation.amountVisible}`,
         );
       }
       await page.evaluate(() => {
@@ -394,8 +518,10 @@ function contrastAgainstWhite(rgb) {
       !/^none 0px/.test(focus.outline) || Boolean(focus.text),
       focus.outline,
     );
-    if (engine === 'chromium')
-      await page.screenshot({ path: `docs/qa-2026-12-06/${name}-portfolio.png` });
+    if (engine === 'chromium') {
+      fs.mkdirSync(screenshotDir, { recursive: true });
+      await page.screenshot({ path: path.join(screenshotDir, `${name}-portfolio.png`) });
+    }
     await context.close();
     await browser.close();
   }

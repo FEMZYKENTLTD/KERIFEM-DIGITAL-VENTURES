@@ -37,5 +37,4 @@ export const CONTACT = {
     x: 'https://x.com/KeripeOluf1604',
   },
   deliveryModel: 'Remote-First, Serving Clients Globally',
-  responseTime: '24 hours',
 } as const;

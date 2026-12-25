@@ -15,18 +15,19 @@ export const cases = [
   },
   {
     id: 'femzyk-fleet',
-    status: 'Desktop implementation and separate web edition',
+    status: 'Java Desktop Edition · separate Web Edition',
     problem:
-      'Vehicle records, assignments and operating costs are difficult to reconcile when managed separately.',
+      'Fleet operators need vehicle, driver, trip and cost records to stay connected across daily operations.',
     solution:
-      'The desktop edition combines fleet records and reporting in a local database; a separate Next.js web edition is available at the project’s listed URL.',
+      'The Java Desktop Edition stores fleet records and reports locally. The separate browser-based Web Edition has its own dashboard, shown in a static source-repository capture. Screenshots document the interface only and do not verify a current public deployment.',
     contribution: 'Olufemi Benua Keripe developed the fleet system as a SIWES project.',
     features: [
       'Vehicle and driver records',
       'Trips, assignments and maintenance',
       'Fuel, expenses and reporting',
+      'Separate browser-based Web Edition with its own dashboard capture',
     ],
-    live: 'https://femzyk-fleet.vercel.app',
+    unverifiedDeploymentUrl: 'https://femzyk-fleet.vercel.app',
   },
   {
     id: 'resumerank',
@@ -82,11 +83,11 @@ export const cases = [
   },
   {
     id: 'airline-whatsapp-ai-bot',
-    status: 'Implemented automation and AI platform',
+    status: 'Repository implementation · public deployment not verified',
     problem:
       'Travellers need flight information and booking help through the messaging apps they already use, while operators need a structured admin view.',
     solution:
-      'A multi-channel service-request platform on .NET 8 that integrates WhatsApp and Telegram with airline flight search (Amadeus API plus scraping fallback), Azure OpenAI retrieval-augmented generation, a JWT-secured admin API, SQLite persistence and Dockerised deployment.',
+      'The source repository describes a .NET 8 multi-channel implementation integrating WhatsApp and Telegram with airline flight search (Amadeus API plus scraping fallback), Azure OpenAI retrieval-augmented generation, a JWT-secured admin API, SQLite and Docker. No public deployment or live provider integration has been verified for this portfolio.',
     contribution:
       'Olufemi Benua Keripe architected the multi-channel bot, wired the Amadeus and Azure OpenAI integrations, and built the JWT admin API and Docker configuration.',
     features: [
@@ -115,11 +116,11 @@ export const cases = [
   },
   {
     id: 'femzyk-market',
-    status: 'Implemented Next.js storefront',
+    status: 'Next.js implementation · local sample-data capture; production flows unverified',
     problem:
       'A modern digital store needs a performant storefront with customer accounts, guest checkout, admin tooling and flexible payment handling.',
     solution:
-      'A Next.js 15 storefront and operations app with TypeScript, Tailwind CSS and SQLite: customer accounts, guest checkout, admin console, support tickets, service-project workspaces and swappable payment-provider adapters.',
+      'A Next.js 15 storefront and operations app with TypeScript, Tailwind CSS and SQLite, including customer accounts, guest checkout, admin console, support tickets, service-project workspaces and swappable payment-provider adapters. The portfolio screenshot came from a local run with sample catalog data; production authentication, checkout, payment and admin workflows were not verified.',
     contribution:
       'Olufemi Benua Keripe developed the Next.js 15 application with admin console, payment adapters and operations tooling on Node 22 with SQLite.',
     features: [
@@ -128,6 +129,70 @@ export const cases = [
       'Service-project workspaces',
       'Payment-provider adapters',
       'Next.js 15, TypeScript, Tailwind, SQLite',
+    ],
+  },
+  {
+    id: 'civic-relay',
+    status: 'Portfolio project · synthetic event-time observatory',
+    problem:
+      'A missing or stale sensor reading should not be mistaken for a clear corridor; operators need to see both the observation and its age.',
+    solution:
+      'Civic Relay journals synthetic readings in SQLite, builds independent corridor and feed-quality projections, and replays scenarios in a browser. It has no live traffic connector or dispatch-command route.',
+    contribution:
+      'The repository credits this portfolio project to Olufemi Keripe and includes the FastAPI API, event journal, projections and replay logic.',
+    features: [
+      'Synthetic traffic scenarios and a replay timeline',
+      'Durable SQLite event journal with per-subscriber cursors',
+      'Independent corridor-state and feed-quality projections',
+      'Explicit stale, missing and unverified reading states',
+    ],
+  },
+  {
+    id: 'northline-contact-kit',
+    status: 'Fictional contact workflow and embed demo',
+    problem:
+      'A contact workflow benefits from server-side validation and a way to review a draft before it is submitted; embedding it should not require the host site to share its layout.',
+    solution:
+      'Northline provides a standalone contact desk, GET preview and POST demo receipt, plus a versioned iframe and optional resize bridge. It sends no email and stores no submissions.',
+    contribution:
+      'The repository contains the plain HTML and Node implementation, server handlers and automated checks. Example contact details are fictional.',
+    features: [
+      'Server-side validation and review-before-submit',
+      'Separate preview and demo submission responses',
+      'Versioned iframe, theme selection and optional resize bridge',
+      'No email delivery, ticket creation or database persistence',
+    ],
+  },
+  {
+    id: 'reflow-lab',
+    status: 'Responsive front-end lesson prototype',
+    problem:
+      'A dense desktop lesson can become cramped on narrow screens and make reading order harder to follow.',
+    solution:
+      'Reflow Lab pairs fluid layout with compact and wide image compositions; the lesson, transcript and lesson map reflow while the video keeps its 16:9 shape. It is a front-end prototype, not a course platform.',
+    contribution:
+      'The repository includes the original page, visual assets, transcript, browser captures and responsive verification evidence.',
+    features: [
+      'Single-column narrow layout and two-column wide layout',
+      'Responsive image selection and art direction',
+      'Video transcript and text alternative',
+      'Repository documents Chromium and Firefox checks at seven viewport widths',
+    ],
+  },
+  {
+    id: 'femzyk-weather',
+    status: 'Educational desktop project · CS 1103-01 Unit 8',
+    problem:
+      'A city search must resolve a location, present useful current and hourly weather, and handle API failures without freezing the interface.',
+    solution:
+      'The JavaFX client resolves a city through Open-Meteo, fetches current conditions and an eight-hour forecast, converts units locally, and saves recent searches on the device.',
+    contribution:
+      'The source README identifies this as a CS 1103-01 Unit 8 assignment; it is presented here as educational work, not a commercial deployment.',
+    features: [
+      'Open-Meteo geocoding and forecast requests with timeouts',
+      'Current conditions and an eight-hour forecast strip',
+      'Celsius/Fahrenheit and km/h/mph display controls',
+      'Recent-search history and typed API error handling',
     ],
   },
 ] as const;

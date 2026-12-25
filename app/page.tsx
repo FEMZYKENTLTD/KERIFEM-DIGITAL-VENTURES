@@ -68,7 +68,6 @@ export default function HomePage() {
             </ul>
             <p className="studio-hero-meta">
               <Sparkles size={14} aria-hidden /> FEMZYK since 2023 · KERIFEM DIGITAL VENTURES today
-              · Replies within 24 hours
             </p>
           </div>
           <figure className="studio-image-frame">
