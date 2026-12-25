@@ -12,6 +12,16 @@ import {
   validateAdsOAuthState,
 } from '../lib/growth/ads-oauth';
 import {
+  completeGoogleAdsOAuthCallback,
+  completeMetaAdsOAuthCallback,
+  finishAdsOAuthCallback,
+} from '../lib/growth/ads-oauth-callback';
+import {
+  persistAdsAuditEvent,
+  recordAdsMutationFailure,
+  runAdsMutationAfterAudit,
+} from '../lib/growth/ads-audit';
+import {
   AdsProviderError,
   createGooglePausedCampaign,
   createMetaPausedCampaign,
@@ -185,6 +195,270 @@ async function main() {
   );
   assert.throws(() => createAdsOAuthState('google_ads', 'invalid', OWNER, key, issuedAt));
 
+  const callbackGoogleState = createAdsOAuthState('google_ads', GOOGLE_ID, OWNER, key);
+  let googleCallbackProviderCalls = 0;
+  const googleCallbackSaves: Array<Record<string, unknown>> = [];
+  const googleCallbackDependencies = {
+    exchangeCode: async (code: string, callbackVerifier: string) => {
+      googleCallbackProviderCalls += 1;
+      assert.equal(code, 'google-callback-code');
+      assert.equal(callbackVerifier, callbackGoogleState.verifier);
+      return { accessToken: 'callback-google-access', refreshToken: 'callback-google-refresh' };
+    },
+    getAccount: async (accountId: string) => {
+      googleCallbackProviderCalls += 1;
+      assert.equal(accountId, GOOGLE_ID);
+      return { id: GOOGLE_ID, name: 'Callback Google', currencyCode: 'NGN' };
+    },
+  };
+  const googleCallbackStatus = await completeGoogleAdsOAuthCallback(
+    {
+      rawCookie: callbackGoogleState.cookie,
+      state: callbackGoogleState.state,
+      code: 'google-callback-code',
+      userId: OWNER,
+      config: google,
+      saveCredential: async (value) => {
+        googleCallbackSaves.push(value);
+        return { data: true, error: null };
+      },
+    },
+    googleCallbackDependencies,
+  );
+  assert.equal(googleCallbackStatus, 'connected');
+  assert.equal(googleCallbackProviderCalls, 2);
+  assert.equal(googleCallbackSaves.length, 1);
+  const savedGoogleCallback = googleCallbackSaves[0];
+  assert.equal(savedGoogleCallback.provider, 'google_ads');
+  assert.equal(savedGoogleCallback.accountId, GOOGLE_ID);
+  assert.equal(
+    decryptAdsCredential('google_ads', String(savedGoogleCallback.encryptedCredential), key),
+    'callback-google-refresh',
+  );
+  const invalidGoogleCallbacks = [
+    { rawCookie: undefined, state: callbackGoogleState.state, userId: OWNER },
+    { rawCookie: 'malformed-cookie', state: callbackGoogleState.state, userId: OWNER },
+    {
+      rawCookie: callbackGoogleState.cookie,
+      state: randomBytes(32).toString('base64url'),
+      userId: OWNER,
+    },
+    { rawCookie: callbackGoogleState.cookie, state: callbackGoogleState.state, userId: OTHER },
+  ];
+  for (const invalid of invalidGoogleCallbacks) {
+    const status = await completeGoogleAdsOAuthCallback(
+      {
+        ...invalid,
+        code: 'google-callback-code',
+        config: google,
+        saveCredential: async () => {
+          throw new Error('invalid OAuth state must not persist a credential');
+        },
+      },
+      googleCallbackDependencies,
+    );
+    assert.equal(status, 'failed');
+  }
+  assert.equal(googleCallbackProviderCalls, 2, 'invalid cookie/state never reaches the provider');
+  const googleExchangeFailure = await completeGoogleAdsOAuthCallback(
+    {
+      rawCookie: callbackGoogleState.cookie,
+      state: callbackGoogleState.state,
+      code: 'google-callback-code',
+      userId: OWNER,
+      config: google,
+      saveCredential: async () => {
+        throw new Error('failed exchange must not persist a credential');
+      },
+    },
+    { exchangeCode: async () => Promise.reject(new Error('mock OAuth exchange failure')) },
+  );
+  assert.equal(googleExchangeFailure, 'failed');
+  const googlePersistenceFailure = await completeGoogleAdsOAuthCallback(
+    {
+      rawCookie: callbackGoogleState.cookie,
+      state: callbackGoogleState.state,
+      code: 'google-callback-code',
+      userId: OWNER,
+      config: google,
+      saveCredential: async () => ({ data: false, error: new Error('mock RPC failure') }),
+    },
+    googleCallbackDependencies,
+  );
+  assert.equal(googlePersistenceFailure, 'failed');
+
+  const callbackMetaState = createAdsOAuthState('meta_ads', META_ID, OWNER, key);
+  let metaCallbackSaves = 0;
+  const metaCallbackStatus = await completeMetaAdsOAuthCallback(
+    {
+      rawCookie: callbackMetaState.cookie,
+      state: callbackMetaState.state,
+      code: 'meta-callback-code',
+      userId: OWNER,
+      config: meta,
+      saveCredential: async (value) => {
+        metaCallbackSaves += 1;
+        assert.equal(value.provider, 'meta_ads');
+        assert.equal(value.accountId, META_ID);
+        assert.equal(
+          decryptAdsCredential('meta_ads', value.encryptedCredential, key),
+          'callback-meta-access',
+        );
+        return { data: true, error: null };
+      },
+    },
+    {
+      exchangeCode: async () => ({
+        accessToken: 'callback-meta-access',
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      }),
+      getAccount: async (accountId) => ({
+        id: accountId,
+        name: 'Callback Meta',
+        currencyCode: 'NGN',
+      }),
+    },
+  );
+  assert.equal(metaCallbackStatus, 'connected');
+  assert.equal(metaCallbackSaves, 1);
+  let invalidMetaProviderCalls = 0;
+  const invalidMetaCallback = await completeMetaAdsOAuthCallback(
+    {
+      rawCookie: callbackMetaState.cookie,
+      state: randomBytes(32).toString('base64url'),
+      code: 'meta-callback-code',
+      userId: OWNER,
+      config: meta,
+      saveCredential: async () => {
+        throw new Error('invalid Meta state must not persist a credential');
+      },
+    },
+    {
+      exchangeCode: async () => {
+        invalidMetaProviderCalls += 1;
+        throw new Error('invalid Meta state reached provider');
+      },
+    },
+  );
+  assert.equal(invalidMetaCallback, 'failed');
+  assert.equal(invalidMetaProviderCalls, 0, 'invalid Meta state never reaches the provider');
+
+  let failedMetaSaves = 0;
+  const metaExchangeFailure = await completeMetaAdsOAuthCallback(
+    {
+      rawCookie: callbackMetaState.cookie,
+      state: callbackMetaState.state,
+      code: 'meta-callback-code',
+      userId: OWNER,
+      config: meta,
+      saveCredential: async () => {
+        failedMetaSaves += 1;
+        return { data: true, error: null };
+      },
+    },
+    { exchangeCode: async () => Promise.reject(new Error('mock Meta permission error')) },
+  );
+  assert.equal(metaExchangeFailure, 'failed');
+  assert.equal(failedMetaSaves, 0, 'Meta OAuth failures never persist a credential');
+
+  const failedCallbackResponse = finishAdsOAuthCallback('google_ads', 'failed', google.redirectUri);
+  assert.equal(failedCallbackResponse.status, 307);
+  assert.equal(
+    new URL(failedCallbackResponse.headers.get('location') ?? '').searchParams.get('google'),
+    'failed',
+  );
+  assert.equal(failedCallbackResponse.headers.get('cache-control'), 'no-store');
+  assert.equal(failedCallbackResponse.headers.get('referrer-policy'), 'no-referrer');
+  const clearedGoogleCookie = failedCallbackResponse.headers.get('set-cookie') ?? '';
+  assert.match(clearedGoogleCookie, /__Host-growthos-ads-google-oauth=;/);
+  assert.match(clearedGoogleCookie, /Path=\//i);
+  assert.match(clearedGoogleCookie, /Max-Age=0/i);
+  assert.match(clearedGoogleCookie, /HttpOnly/i);
+  assert.match(clearedGoogleCookie, /Secure/i);
+  assert.match(clearedGoogleCookie, /SameSite=Lax/i);
+  const failedMetaResponse = finishAdsOAuthCallback('meta_ads', 'failed', meta.redirectUri);
+  assert.equal(
+    new URL(failedMetaResponse.headers.get('location') ?? '').searchParams.get('meta'),
+    'failed',
+  );
+  assert.match(
+    failedMetaResponse.headers.get('set-cookie') ?? '',
+    /__Host-growthos-ads-meta-oauth=;.*Max-Age=0/i,
+  );
+
+  let auditGatedMutationCalls = 0;
+  const auditUnavailable = await runAdsMutationAfterAudit(
+    async () => {
+      throw new Error('mock audit persistence failure');
+    },
+    async () => {
+      auditGatedMutationCalls += 1;
+      return 'should-not-run';
+    },
+  );
+  assert.deepEqual(auditUnavailable, { started: false });
+  assert.equal(
+    auditGatedMutationCalls,
+    0,
+    'mutation is blocked when the requested audit is not durable',
+  );
+  const auditAvailable = await runAdsMutationAfterAudit(
+    async () => true,
+    async () => {
+      auditGatedMutationCalls += 1;
+      return 'single-attempt';
+    },
+  );
+  assert.deepEqual(auditAvailable, { started: true, value: 'single-attempt' });
+  assert.equal(auditGatedMutationCalls, 1);
+  assert.equal(
+    await persistAdsAuditEvent(async () => {
+      throw new Error('mock outcome audit persistence failure');
+    }),
+    false,
+  );
+  const attemptedFailureActions: string[] = [];
+  const ambiguousAuditFailure = await recordAdsMutationFailure(async (action) => {
+    attemptedFailureActions.push(action);
+    throw new Error('mock audit store unavailable');
+  }, new AdsProviderError('unknown'));
+  assert.deepEqual(ambiguousAuditFailure, {
+    action: 'campaign_action_unknown',
+    recorded: false,
+  });
+  const definiteAudit = await recordAdsMutationFailure(
+    async (action) => {
+      attemptedFailureActions.push(action);
+      return true;
+    },
+    new AdsProviderError('provider', 400),
+  );
+  assert.deepEqual(definiteAudit, { action: 'campaign_action_failed', recorded: true });
+  const preMutationNetworkAudit = await recordAdsMutationFailure(
+    async (action) => {
+      attemptedFailureActions.push(action);
+      return true;
+    },
+    new AdsProviderError('network'),
+    false,
+  );
+  assert.deepEqual(preMutationNetworkAudit, { action: 'campaign_action_failed', recorded: true });
+  const mutationNetworkAudit = await recordAdsMutationFailure(
+    async (action) => {
+      attemptedFailureActions.push(action);
+      return true;
+    },
+    new AdsProviderError('network'),
+    true,
+  );
+  assert.deepEqual(mutationNetworkAudit, { action: 'campaign_action_unknown', recorded: true });
+  assert.deepEqual(attemptedFailureActions, [
+    'campaign_action_unknown',
+    'campaign_action_failed',
+    'campaign_action_failed',
+    'campaign_action_unknown',
+  ]);
+
   const encryptedGoogle = encryptAdsCredential('google_ads', 'google-refresh-secret', key);
   assert.match(encryptedGoogle, /^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]+$/);
   assert.ok(!encryptedGoogle.includes('google-refresh-secret'));
@@ -354,6 +628,76 @@ async function main() {
     id: '55',
     resourceName: `customers/${GOOGLE_ID}/campaigns/55`,
   });
+
+  const googleMutationInput = {
+    customerId: GOOGLE_ID,
+    name: 'Mutation outcome test',
+    dailyBudgetMicros: '1000000',
+    containsEuPoliticalAdvertising: false,
+  };
+  let definiteGoogleMutationCalls = 0;
+  await assert.rejects(
+    () =>
+      createGooglePausedCampaign(googleMutationInput, 'access', google, async (_url, options) => {
+        definiteGoogleMutationCalls += 1;
+        const payload = JSON.parse(String(options?.body));
+        return payload.validateOnly
+          ? Response.json({})
+          : Response.json({ error: { message: 'rejected before mutation' } }, { status: 400 });
+      }),
+    (error: unknown) =>
+      error instanceof AdsProviderError && error.code === 'provider' && error.httpStatus === 400,
+  );
+  assert.equal(
+    definiteGoogleMutationCalls,
+    2,
+    'one validateOnly request and one definite mutation',
+  );
+
+  let ambiguousGoogleMutationCalls = 0;
+  await assert.rejects(
+    () =>
+      createGooglePausedCampaign(googleMutationInput, 'access', google, async (_url, options) => {
+        ambiguousGoogleMutationCalls += 1;
+        const payload = JSON.parse(String(options?.body));
+        return payload.validateOnly
+          ? Response.json({})
+          : Response.json({ error: { message: 'upstream timed out' } }, { status: 503 });
+      }),
+    (error: unknown) =>
+      error instanceof AdsProviderError && error.code === 'unknown' && error.httpStatus === 503,
+  );
+  assert.equal(
+    ambiguousGoogleMutationCalls,
+    2,
+    'a 503 after validation is ambiguous and is never retried',
+  );
+
+  let networkGoogleMutationCalls = 0;
+  await assert.rejects(
+    () =>
+      createGooglePausedCampaign(googleMutationInput, 'access', google, async (_url, options) => {
+        networkGoogleMutationCalls += 1;
+        const payload = JSON.parse(String(options?.body));
+        if (payload.validateOnly) return Response.json({});
+        throw new Error('simulated lost response after possible creation');
+      }),
+    (error: unknown) => error instanceof AdsProviderError && error.code === 'unknown',
+  );
+  assert.equal(networkGoogleMutationCalls, 2, 'the ambiguous real mutation is sent exactly once');
+
+  let malformedGoogleMutationCalls = 0;
+  await assert.rejects(
+    () =>
+      createGooglePausedCampaign(googleMutationInput, 'access', google, async (_url, options) => {
+        malformedGoogleMutationCalls += 1;
+        const payload = JSON.parse(String(options?.body));
+        return payload.validateOnly ? Response.json({}) : Response.json({ unexpected: true });
+      }),
+    (error: unknown) => error instanceof AdsProviderError && error.code === 'unknown',
+  );
+  assert.equal(malformedGoogleMutationCalls, 2, 'malformed success data is not retried');
+
   let preflightCalls = 0;
   await assert.rejects(
     () =>
@@ -438,22 +782,134 @@ async function main() {
     return Response.json({ results: [{}] });
   });
   assert.match(googlePauseBody, /"status":"PAUSED"/);
+  let definiteGooglePauseCalls = 0;
+  await assert.rejects(
+    () =>
+      pauseGoogleAdsCampaign(GOOGLE_ID, '55', 'access', google, async () => {
+        definiteGooglePauseCalls += 1;
+        return Response.json({ error: { message: 'campaign not mutable' } }, { status: 400 });
+      }),
+    (error: unknown) =>
+      error instanceof AdsProviderError && error.code === 'provider' && error.httpStatus === 400,
+  );
+  assert.equal(definiteGooglePauseCalls, 1);
+  let ambiguousGooglePauseCalls = 0;
+  await assert.rejects(
+    () =>
+      pauseGoogleAdsCampaign(GOOGLE_ID, '55', 'access', google, async () => {
+        ambiguousGooglePauseCalls += 1;
+        return Response.json({ error: { message: 'provider unavailable' } }, { status: 503 });
+      }),
+    (error: unknown) => error instanceof AdsProviderError && error.code === 'unknown',
+  );
+  assert.equal(ambiguousGooglePauseCalls, 1, 'ambiguous Google pause mutation is never retried');
 
   const metaExchanges: string[] = [];
   const exchangedMeta = await exchangeMetaAdsCode('meta-code', meta, async (url, options) => {
     const parsed = new URL(requestUrl(url));
-    metaExchanges.push(parsed.searchParams.get('grant_type') ?? 'short');
     assert.equal(options?.method, 'GET');
     assert.equal(options?.redirect, 'error');
+    if (parsed.pathname.endsWith('/permissions')) {
+      metaExchanges.push('permissions');
+      assert.equal(parsed.searchParams.get('fields'), 'permission,status');
+      assert.equal(new Headers(options?.headers).get('authorization'), 'Bearer meta-long');
+      return Response.json({
+        data: [
+          { permission: 'ads_management', status: 'granted' },
+          { permission: 'ads_read', status: 'granted' },
+        ],
+      });
+    }
     assert.equal(parsed.searchParams.get('client_secret'), 'meta-secret');
-    if (parsed.searchParams.get('grant_type') === 'fb_exchange_token')
+    if (parsed.searchParams.get('grant_type') === 'fb_exchange_token') {
+      metaExchanges.push('fb_exchange_token');
       return Response.json({ access_token: 'meta-long', expires_in: 5_184_000 });
+    }
+    metaExchanges.push('short');
     assert.equal(parsed.searchParams.get('code'), 'meta-code');
     return Response.json({ access_token: 'meta-short', expires_in: 3600 });
   });
-  assert.deepEqual(metaExchanges, ['short', 'fb_exchange_token']);
+  assert.deepEqual(metaExchanges, ['short', 'fb_exchange_token', 'permissions']);
   assert.equal(exchangedMeta.accessToken, 'meta-long');
   assert.ok(Date.parse(exchangedMeta.expiresAt) > Date.now());
+
+  for (const grantedPermissions of [
+    [{ permission: 'ads_management', status: 'granted' }],
+    [{ permission: 'ads_read', status: 'granted' }],
+    [
+      { permission: 'ads_management', status: 'granted' },
+      { permission: 'ads_read', status: 'declined' },
+    ],
+  ]) {
+    let permissionCalls = 0;
+    await assert.rejects(
+      () =>
+        exchangeMetaAdsCode('partial-grant-code', meta, async (url) => {
+          const parsed = new URL(requestUrl(url));
+          if (parsed.pathname.endsWith('/permissions')) {
+            permissionCalls += 1;
+            return Response.json({ data: grantedPermissions });
+          }
+          if (parsed.searchParams.get('grant_type') === 'fb_exchange_token')
+            return Response.json({ access_token: 'meta-long-partial', expires_in: 3600 });
+          return Response.json({ access_token: 'meta-short-partial', expires_in: 3600 });
+        }),
+      (error: unknown) => error instanceof AdsProviderError && error.code === 'authorization',
+    );
+    assert.equal(permissionCalls, 1, 'each partial grant is checked before callback persistence');
+  }
+  await assert.rejects(
+    () =>
+      exchangeMetaAdsCode('permission-error-code', meta, async (url) => {
+        const parsed = new URL(requestUrl(url));
+        if (parsed.pathname.endsWith('/permissions'))
+          return Response.json(
+            { error: { code: 10, message: 'Permissions error' } },
+            { status: 400 },
+          );
+        if (parsed.searchParams.get('grant_type') === 'fb_exchange_token')
+          return Response.json({ access_token: 'meta-long-error', expires_in: 3600 });
+        return Response.json({ access_token: 'meta-short-error', expires_in: 3600 });
+      }),
+    (error: unknown) => error instanceof AdsProviderError && error.code === 'authorization',
+  );
+  const partialPermissionState = createAdsOAuthState('meta_ads', META_ID, OWNER, key);
+  let partialPermissionPersistenceCalls = 0;
+  const partialPermissionCallback = await completeMetaAdsOAuthCallback(
+    {
+      rawCookie: partialPermissionState.cookie,
+      state: partialPermissionState.state,
+      code: 'partial-grant-code',
+      userId: OWNER,
+      config: meta,
+      saveCredential: async () => {
+        partialPermissionPersistenceCalls += 1;
+        return { data: true, error: null };
+      },
+    },
+    {
+      exchangeCode: (code, config) =>
+        exchangeMetaAdsCode(code, config, async (url) => {
+          const parsed = new URL(requestUrl(url));
+          if (parsed.pathname.endsWith('/permissions'))
+            return Response.json({ data: [{ permission: 'ads_read', status: 'granted' }] });
+          if (parsed.searchParams.get('grant_type') === 'fb_exchange_token')
+            return Response.json({ access_token: 'partial-long-token', expires_in: 3600 });
+          return Response.json({ access_token: 'partial-short-token', expires_in: 3600 });
+        }),
+      getAccount: async (accountId) => ({
+        id: accountId,
+        name: 'Partial Meta',
+        currencyCode: 'NGN',
+      }),
+    },
+  );
+  assert.equal(partialPermissionCallback, 'failed');
+  assert.equal(
+    partialPermissionPersistenceCalls,
+    0,
+    'partial Meta permission grants are not stored',
+  );
 
   const metaAccount = await getMetaAdsAccount(META_ID, 'meta-token', async (url, options) => {
     const parsed = new URL(requestUrl(url));
@@ -513,6 +969,65 @@ async function main() {
   assert.equal(metaCreateParams.get('status'), 'PAUSED');
   assert.equal(metaCreateParams.get('special_ad_categories'), '["HOUSING"]');
   assert.equal(metaCreateParams.get('special_ad_category_country'), '["NG"]');
+
+  const metaMutationInput = {
+    accountId: META_ID,
+    name: 'Meta mutation outcome',
+    objective: 'OUTCOME_LEADS',
+    specialAdCategory: 'NONE',
+    specialAdCategoryCountry: '',
+  };
+  let definiteMetaMutationCalls = 0;
+  await assert.rejects(
+    () =>
+      createMetaPausedCampaign(metaMutationInput, 'meta-token', async () => {
+        definiteMetaMutationCalls += 1;
+        return Response.json({ error: { code: 100, message: 'invalid request' } }, { status: 400 });
+      }),
+    (error: unknown) =>
+      error instanceof AdsProviderError && error.code === 'provider' && error.httpStatus === 400,
+  );
+  assert.equal(definiteMetaMutationCalls, 1, 'definite Meta rejection is not retried');
+
+  let ambiguousMetaMutationCalls = 0;
+  await assert.rejects(
+    () =>
+      createMetaPausedCampaign(metaMutationInput, 'meta-token', async () => {
+        ambiguousMetaMutationCalls += 1;
+        return Response.json(
+          { error: { code: 1, message: 'temporary provider failure' } },
+          {
+            status: 500,
+          },
+        );
+      }),
+    (error: unknown) =>
+      error instanceof AdsProviderError && error.code === 'unknown' && error.httpStatus === 500,
+  );
+  assert.equal(ambiguousMetaMutationCalls, 1, 'ambiguous Meta create is sent exactly once');
+
+  let networkMetaMutationCalls = 0;
+  await assert.rejects(
+    () =>
+      createMetaPausedCampaign(metaMutationInput, 'meta-token', async () => {
+        networkMetaMutationCalls += 1;
+        throw new Error('simulated lost Meta create response');
+      }),
+    (error: unknown) => error instanceof AdsProviderError && error.code === 'unknown',
+  );
+  assert.equal(networkMetaMutationCalls, 1, 'ambiguous Meta network failure is never retried');
+
+  let malformedMetaMutationCalls = 0;
+  await assert.rejects(
+    () =>
+      createMetaPausedCampaign(metaMutationInput, 'meta-token', async () => {
+        malformedMetaMutationCalls += 1;
+        return Response.json({ success: true });
+      }),
+    (error: unknown) => error instanceof AdsProviderError && error.code === 'unknown',
+  );
+  assert.equal(malformedMetaMutationCalls, 1, 'malformed Meta create success is never retried');
+
   await assert.rejects(
     () =>
       createMetaPausedCampaign(
@@ -542,6 +1057,37 @@ async function main() {
     return Response.json({ success: true });
   });
   assert.equal(metaPauseCalls, 2);
+  let definiteMetaPauseCalls = 0;
+  await assert.rejects(
+    () =>
+      pauseMetaAdsCampaign(META_ID, '73', 'meta-token', async (_url, options) => {
+        definiteMetaPauseCalls += 1;
+        if (options?.method === 'GET')
+          return Response.json({ id: '73', account_id: `act_${META_ID}` });
+        return Response.json(
+          { error: { code: 100, message: 'invalid status update' } },
+          { status: 400 },
+        );
+      }),
+    (error: unknown) =>
+      error instanceof AdsProviderError && error.code === 'provider' && error.httpStatus === 400,
+  );
+  assert.equal(definiteMetaPauseCalls, 2, 'owner lookup followed by one definite Meta update');
+  let ambiguousMetaPauseCalls = 0;
+  await assert.rejects(
+    () =>
+      pauseMetaAdsCampaign(META_ID, '73', 'meta-token', async (_url, options) => {
+        ambiguousMetaPauseCalls += 1;
+        if (options?.method === 'GET')
+          return Response.json({ id: '73', account_id: `act_${META_ID}` });
+        return Response.json(
+          { error: { code: 1, message: 'lost update result' } },
+          { status: 500 },
+        );
+      }),
+    (error: unknown) => error instanceof AdsProviderError && error.code === 'unknown',
+  );
+  assert.equal(ambiguousMetaPauseCalls, 2, 'ambiguous Meta pause update is never retried');
   let attemptedMetaUpdate = false;
   await assert.rejects(
     () =>
@@ -568,7 +1114,7 @@ async function main() {
   assert.equal(createHash('sha256').update(verifier).digest('base64url').length, 43);
 
   console.log(
-    'GrowthOS Ads OAuth, encryption, request validation and mocked-provider checks passed; no live Ads API was called.',
+    'GrowthOS Ads OAuth callback/state/cookie, permission, mutation outcome and audit checks passed; no live Ads API was called.',
   );
 }
 

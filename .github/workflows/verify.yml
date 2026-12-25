@@ -59,6 +59,11 @@ jobs:
         run: npm run test:e2e
       - run: npm run test:admin-authorization
       - run: npm run test:admin-permissions
+      # Ads OAuth callbacks, definite/ambiguous mutations, audit failure handling and ACL/RLS
+      # protections are part of the required PR gate. Provider APIs are mocked; DB checks use
+      # disposable local PGlite and require no production credentials.
+      - name: Ads OAuth, mutation and audit safety (mocked providers + PGlite)
+        run: npm run test:ads
       # Fresh-install, resulting-security-state and re-runnability of the whole
       # migration sequence, on an embedded PostgreSQL. No server needed.
       - name: Migration sequence (fresh install + resulting security state)

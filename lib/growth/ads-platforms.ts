@@ -28,7 +28,8 @@ export type AdsProviderErrorCode =
   | 'preflight'
   | 'preflight-network'
   | 'provider'
-  | 'response';
+  | 'response'
+  | 'unknown';
 
 export class AdsProviderError extends Error {
   constructor(
@@ -43,6 +44,7 @@ export class AdsProviderError extends Error {
 const GOOGLE_ADS_API = 'https://googleads.googleapis.com/v26';
 const MAX_GOOGLE_DAILY_BUDGET_MICROS = 1_000_000_000_000n;
 const META_GRAPH_API = 'https://graph.facebook.com/v27.0';
+const META_REQUIRED_ADS_PERMISSIONS = ['ads_management', 'ads_read'] as const;
 const fetchJsonSchema = z.record(z.string(), z.unknown());
 const tokenResult = z.object({
   access_token: z.string().min(1).max(8192),
@@ -175,12 +177,37 @@ async function requestMeta(url: string, accessToken: string, init: RequestInit, 
       error && typeof error === 'object' && 'code' in error
         ? Number((error as { code?: unknown }).code)
         : null;
-    if (response.status === 401 || response.status === 403 || graphCode === 190)
-      throw new AdsProviderError('authorization');
-    if (response.status === 404) throw new AdsProviderError('not-found');
-    throw new AdsProviderError('provider');
+    if (
+      response.status === 401 ||
+      response.status === 403 ||
+      graphCode === 10 ||
+      graphCode === 190 ||
+      graphCode === 200
+    )
+      throw new AdsProviderError('authorization', response.status);
+    if (response.status === 404) throw new AdsProviderError('not-found', response.status);
+    throw new AdsProviderError('provider', response.status);
   }
   return body;
+}
+
+function ambiguousMutationOutcome(error: unknown) {
+  if (
+    error instanceof AdsProviderError &&
+    (error.code === 'network' ||
+      error.code === 'response' ||
+      (error.code === 'provider' && (error.httpStatus ?? 0) >= 500))
+  )
+    return new AdsProviderError('unknown', error.httpStatus);
+  return error;
+}
+
+async function mutateOnce<T>(operation: () => Promise<T>): Promise<T> {
+  try {
+    return await operation();
+  } catch (error) {
+    throw ambiguousMutationOutcome(error);
+  }
 }
 
 export async function exchangeGoogleAdsCode(
@@ -427,12 +454,14 @@ export async function createGooglePausedCampaign(
     }
     throw error;
   }
-  const created = await requestGoogle(
-    endpoint,
-    accessToken,
-    config,
-    { method: 'POST', body: JSON.stringify({ mutateOperations: operations }) },
-    request,
+  const created = await mutateOnce(() =>
+    requestGoogle(
+      endpoint,
+      accessToken,
+      config,
+      { method: 'POST', body: JSON.stringify({ mutateOperations: operations }) },
+      request,
+    ),
   );
   const parsed = fetchJsonSchema.safeParse(created);
   const results = parsed.success ? parsed.data.mutateOperationResponses : null;
@@ -445,7 +474,7 @@ export async function createGooglePausedCampaign(
   const resourceName = campaignResult?.campaignResult?.resourceName ?? '';
   const id = /\/campaigns\/(\d+)$/.exec(resourceName)?.[1];
   if (!id || !resourceName.startsWith(`customers/${customerId}/campaigns/`))
-    throw new AdsProviderError('response');
+    throw new AdsProviderError('unknown');
   return { id, resourceName };
 }
 
@@ -458,25 +487,27 @@ export async function pauseGoogleAdsCampaign(
 ) {
   const customer = normalizeGoogleCustomerId(customerId);
   if (!customer || !/^\d+$/.test(campaignId)) throw new AdsProviderError('not-found');
-  await requestGoogle(
-    `${GOOGLE_ADS_API}/customers/${customer}/campaigns:mutate`,
-    accessToken,
-    config,
-    {
-      method: 'POST',
-      body: JSON.stringify({
-        operations: [
-          {
-            update: {
-              resourceName: `customers/${customer}/campaigns/${campaignId}`,
-              status: 'PAUSED',
+  await mutateOnce(() =>
+    requestGoogle(
+      `${GOOGLE_ADS_API}/customers/${customer}/campaigns:mutate`,
+      accessToken,
+      config,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          operations: [
+            {
+              update: {
+                resourceName: `customers/${customer}/campaigns/${campaignId}`,
+                status: 'PAUSED',
+              },
+              updateMask: 'status',
             },
-            updateMask: 'status',
-          },
-        ],
-      }),
-    },
-    request,
+          ],
+        }),
+      },
+      request,
+    ),
   );
 }
 
@@ -541,6 +572,32 @@ export async function exchangeMetaAdsCode(
   }
   const longToken = tokenResult.safeParse(longRaw);
   if (!longToken.success || !longToken.data.expires_in) throw new AdsProviderError('authorization');
+
+  const permissionsUrl = new URL(`${META_GRAPH_API}/me/permissions`);
+  permissionsUrl.searchParams.set('fields', 'permission,status');
+  const permissionsBody = await requestMeta(
+    permissionsUrl.toString(),
+    longToken.data.access_token,
+    { method: 'GET' },
+    request,
+  );
+  const parsedPermissions = fetchJsonSchema.safeParse(permissionsBody);
+  const rows = parsedPermissions.success ? parsedPermissions.data.data : null;
+  const granted = new Set(
+    Array.isArray(rows)
+      ? rows.flatMap((item) => {
+          const row = fetchJsonSchema.safeParse(item);
+          return row.success &&
+            typeof row.data.permission === 'string' &&
+            row.data.status === 'granted'
+            ? [row.data.permission]
+            : [];
+        })
+      : [],
+  );
+  if (!META_REQUIRED_ADS_PERMISSIONS.every((permission) => granted.has(permission)))
+    throw new AdsProviderError('authorization');
+
   return {
     accessToken: longToken.data.access_token,
     expiresAt: new Date(Date.now() + longToken.data.expires_in * 1000).toISOString(),
@@ -653,15 +710,17 @@ export async function createMetaPausedCampaign(
   if (input.specialAdCategory !== 'NONE') {
     body.set('special_ad_category_country', JSON.stringify([specialAdCategoryCountry]));
   }
-  const result = await requestMeta(
-    url.toString(),
-    accessToken,
-    { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body },
-    request,
+  const result = await mutateOnce(() =>
+    requestMeta(
+      url.toString(),
+      accessToken,
+      { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body },
+      request,
+    ),
   );
   const parsed = fetchJsonSchema.safeParse(result);
   const id = parsed.success ? parsed.data.id : null;
-  if (typeof id !== 'string' || !/^\d+$/.test(id)) throw new AdsProviderError('response');
+  if (typeof id !== 'string' || !/^\d+$/.test(id)) throw new AdsProviderError('unknown');
   return id;
 }
 
@@ -684,13 +743,15 @@ export async function pauseMetaAdsCampaign(
     throw new AdsProviderError('not-found');
   const update = new URL(`${META_GRAPH_API}/${campaignId}`);
   const body = new URLSearchParams({ status: 'PAUSED' });
-  const result = await requestMeta(
-    update.toString(),
-    accessToken,
-    { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body },
-    request,
+  const result = await mutateOnce(() =>
+    requestMeta(
+      update.toString(),
+      accessToken,
+      { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body },
+      request,
+    ),
   );
   const parsedResult = fetchJsonSchema.safeParse(result);
   if (!parsedResult.success || parsedResult.data.success !== true)
-    throw new AdsProviderError('response');
+    throw new AdsProviderError('unknown');
 }

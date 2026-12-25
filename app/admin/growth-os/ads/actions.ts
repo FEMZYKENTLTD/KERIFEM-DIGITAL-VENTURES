@@ -20,6 +20,11 @@ import {
   pauseMetaAdsCampaign,
   refreshGoogleAdsAccessToken,
 } from '@/lib/growth/ads-platforms';
+import {
+  persistAdsAuditEvent,
+  recordAdsMutationFailure,
+  runAdsMutationAfterAudit,
+} from '@/lib/growth/ads-audit';
 
 const googleCampaignName = z.string().trim().min(2).max(128);
 const metaCampaignName = z.string().trim().min(2).max(120);
@@ -106,16 +111,14 @@ async function logAdEvent(
   action: string,
   campaignId: string | null,
 ) {
-  try {
+  return persistAdsAuditEvent(async () => {
     const { data, error } = await db.rpc('growth_ads_record_event', {
       p_provider: provider,
       p_action: action,
       p_campaign_id: campaignId,
     });
     return !error && data === true;
-  } catch {
-    return false;
-  }
+  });
 }
 
 const noticePath = (provider: 'google' | 'meta', notice: string) =>
@@ -125,6 +128,7 @@ function failureNotice(error: unknown, externalMutationStarted = true) {
   if (error instanceof AdsProviderError && error.code === 'preflight') return 'validation-failed';
   if (error instanceof AdsProviderError && error.code === 'preflight-network')
     return 'provider-unavailable';
+  if (error instanceof AdsProviderError && error.code === 'unknown') return 'unknown';
   if (error instanceof AdsProviderError && error.code === 'network')
     return externalMutationStarted ? 'unknown' : 'provider-unavailable';
   if (error instanceof AdsProviderError && error.code === 'authorization') return 'reauthorize';
@@ -138,11 +142,11 @@ async function recordFailedAttempt(
   error: unknown,
   externalActionStarted = true,
 ) {
-  const action =
-    externalActionStarted && error instanceof AdsProviderError && error.code === 'network'
-      ? 'campaign_action_unknown'
-      : 'campaign_action_failed';
-  await logAdEvent(db, provider, action, campaignId);
+  await recordAdsMutationFailure(
+    (action) => logAdEvent(db, provider, action, campaignId),
+    error,
+    externalActionStarted,
+  );
 }
 
 export async function createGoogleCampaign(fields: FormData) {
@@ -168,33 +172,34 @@ export async function createGoogleCampaign(fields: FormData) {
     redirect(noticePath('google', 'credential-error'));
   }
   if (!stored) redirect(noticePath('google', 'not-connected'));
-  const requested = await logAdEvent(db, 'google_ads', 'campaign_create_requested', null);
-  if (!requested) redirect(noticePath('google', 'audit-unavailable'));
-
-  let accessToken: string;
+  let externalMutationStarted = false;
+  let requestAudited = true;
+  let campaign: { id: string; resourceName: string } | null = null;
   try {
-    accessToken = await refreshGoogleAdsAccessToken(stored.credential, config);
-  } catch (error) {
-    await recordFailedAttempt(db, 'google_ads', null, error, false);
-    redirect(noticePath('google', failureNotice(error, false)));
-  }
-
-  let campaign: { id: string; resourceName: string };
-  try {
-    campaign = await createGooglePausedCampaign(
-      {
-        customerId: stored.accountId,
-        name: parsed.data.name,
-        dailyBudgetMicros,
-        containsEuPoliticalAdvertising: parsed.data.eu_political === 'yes',
+    const attempt = await runAdsMutationAfterAudit(
+      () => logAdEvent(db, 'google_ads', 'campaign_create_requested', null),
+      async () => {
+        const accessToken = await refreshGoogleAdsAccessToken(stored.credential, config);
+        externalMutationStarted = true;
+        return createGooglePausedCampaign(
+          {
+            customerId: stored.accountId,
+            name: parsed.data.name,
+            dailyBudgetMicros,
+            containsEuPoliticalAdvertising: parsed.data.eu_political === 'yes',
+          },
+          accessToken,
+          config,
+        );
       },
-      accessToken,
-      config,
     );
+    if (!attempt.started) requestAudited = false;
+    else campaign = attempt.value;
   } catch (error) {
-    await recordFailedAttempt(db, 'google_ads', null, error);
-    redirect(noticePath('google', failureNotice(error)));
+    await recordFailedAttempt(db, 'google_ads', null, error, externalMutationStarted);
+    redirect(noticePath('google', failureNotice(error, externalMutationStarted)));
   }
+  if (!requestAudited || !campaign) redirect(noticePath('google', 'audit-unavailable'));
   const audited = await logAdEvent(db, 'google_ads', 'campaign_created_paused', campaign.id);
   revalidatePath('/admin/growth-os/ads');
   redirect(noticePath('google', audited ? 'created' : 'created-audit-warning'));
@@ -216,25 +221,33 @@ export async function createMetaCampaign(fields: FormData) {
   }
   if (!stored) redirect(noticePath('meta', 'not-connected'));
   if (!futureCredential(stored.expiresAt)) redirect(noticePath('meta', 'reauthorize'));
-  const requested = await logAdEvent(db, 'meta_ads', 'campaign_create_requested', null);
-  if (!requested) redirect(noticePath('meta', 'audit-unavailable'));
-
-  let campaignId: string;
+  let externalMutationStarted = false;
+  let requestAudited = true;
+  let campaignId: string | null = null;
   try {
-    campaignId = await createMetaPausedCampaign(
-      {
-        accountId: stored.accountId,
-        name: parsed.data.name,
-        objective: parsed.data.objective,
-        specialAdCategory: parsed.data.special_ad_category,
-        specialAdCategoryCountry: parsed.data.special_ad_category_country?.toUpperCase() ?? '',
+    const attempt = await runAdsMutationAfterAudit(
+      () => logAdEvent(db, 'meta_ads', 'campaign_create_requested', null),
+      () => {
+        externalMutationStarted = true;
+        return createMetaPausedCampaign(
+          {
+            accountId: stored.accountId,
+            name: parsed.data.name,
+            objective: parsed.data.objective,
+            specialAdCategory: parsed.data.special_ad_category,
+            specialAdCategoryCountry: parsed.data.special_ad_category_country?.toUpperCase() ?? '',
+          },
+          stored.credential,
+        );
       },
-      stored.credential,
     );
+    if (!attempt.started) requestAudited = false;
+    else campaignId = attempt.value;
   } catch (error) {
-    await recordFailedAttempt(db, 'meta_ads', null, error);
-    redirect(noticePath('meta', failureNotice(error)));
+    await recordFailedAttempt(db, 'meta_ads', null, error, externalMutationStarted);
+    redirect(noticePath('meta', failureNotice(error, externalMutationStarted)));
   }
+  if (!requestAudited || !campaignId) redirect(noticePath('meta', 'audit-unavailable'));
   const audited = await logAdEvent(db, 'meta_ads', 'campaign_created_paused', campaignId);
   revalidatePath('/admin/growth-os/ads');
   redirect(noticePath('meta', audited ? 'created' : 'created-audit-warning'));
@@ -254,22 +267,23 @@ export async function pauseGoogleCampaign(campaignId: string, fields: FormData) 
     redirect(noticePath('google', 'credential-error'));
   }
   if (!stored) redirect(noticePath('google', 'not-connected'));
-  const requested = await logAdEvent(db, 'google_ads', 'campaign_pause_requested', campaignId);
-  if (!requested) redirect(noticePath('google', 'audit-unavailable'));
-
-  let accessToken: string;
+  let externalMutationStarted = false;
+  let requestAudited = true;
   try {
-    accessToken = await refreshGoogleAdsAccessToken(stored.credential, config);
+    const attempt = await runAdsMutationAfterAudit(
+      () => logAdEvent(db, 'google_ads', 'campaign_pause_requested', campaignId),
+      async () => {
+        const accessToken = await refreshGoogleAdsAccessToken(stored.credential, config);
+        externalMutationStarted = true;
+        await pauseGoogleAdsCampaign(stored.accountId, campaignId, accessToken, config);
+      },
+    );
+    if (!attempt.started) requestAudited = false;
   } catch (error) {
-    await recordFailedAttempt(db, 'google_ads', campaignId, error, false);
-    redirect(noticePath('google', failureNotice(error, false)));
+    await recordFailedAttempt(db, 'google_ads', campaignId, error, externalMutationStarted);
+    redirect(noticePath('google', failureNotice(error, externalMutationStarted)));
   }
-  try {
-    await pauseGoogleAdsCampaign(stored.accountId, campaignId, accessToken, config);
-  } catch (error) {
-    await recordFailedAttempt(db, 'google_ads', campaignId, error);
-    redirect(noticePath('google', failureNotice(error)));
-  }
+  if (!requestAudited) redirect(noticePath('google', 'audit-unavailable'));
   const audited = await logAdEvent(db, 'google_ads', 'campaign_paused', campaignId);
   revalidatePath('/admin/growth-os/ads');
   redirect(noticePath('google', audited ? 'paused' : 'paused-audit-warning'));
@@ -289,14 +303,22 @@ export async function pauseMetaCampaign(campaignId: string, fields: FormData) {
   }
   if (!stored) redirect(noticePath('meta', 'not-connected'));
   if (!futureCredential(stored.expiresAt)) redirect(noticePath('meta', 'reauthorize'));
-  const requested = await logAdEvent(db, 'meta_ads', 'campaign_pause_requested', campaignId);
-  if (!requested) redirect(noticePath('meta', 'audit-unavailable'));
+  let externalMutationStarted = false;
+  let requestAudited = true;
   try {
-    await pauseMetaAdsCampaign(stored.accountId, campaignId, stored.credential);
+    const attempt = await runAdsMutationAfterAudit(
+      () => logAdEvent(db, 'meta_ads', 'campaign_pause_requested', campaignId),
+      async () => {
+        externalMutationStarted = true;
+        await pauseMetaAdsCampaign(stored.accountId, campaignId, stored.credential);
+      },
+    );
+    if (!attempt.started) requestAudited = false;
   } catch (error) {
-    await recordFailedAttempt(db, 'meta_ads', campaignId, error);
-    redirect(noticePath('meta', failureNotice(error)));
+    await recordFailedAttempt(db, 'meta_ads', campaignId, error, externalMutationStarted);
+    redirect(noticePath('meta', failureNotice(error, externalMutationStarted)));
   }
+  if (!requestAudited) redirect(noticePath('meta', 'audit-unavailable'));
   const audited = await logAdEvent(db, 'meta_ads', 'campaign_paused', campaignId);
   revalidatePath('/admin/growth-os/ads');
   redirect(noticePath('meta', audited ? 'paused' : 'paused-audit-warning'));
