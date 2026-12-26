@@ -1,9 +1,18 @@
 import { restStore, enquiryStoreConfigured } from '@/lib/enquiry-store';
 import { isLikelyBot } from '@/lib/analytics/server';
 import { EVENT_ALLOWLIST } from '@/lib/analytics/aggregate';
+import {
+  isSafeAnalyticsId,
+  isSafeAnalyticsPath,
+  sanitizeCampaignValue,
+  sanitizeReferrerHost,
+  type CampaignField,
+} from '@/lib/analytics/privacy';
+import { services } from '@/lib/services';
 
 const MAX_BODY = 4096;
 const ALLOWED_EVENTS = EVENT_ALLOWLIST;
+const ALLOWED_SERVICES = new Set<string>(services.map(([id]) => id));
 
 const str = (value: unknown, max: number): string | null => {
   if (typeof value !== 'string') return null;
@@ -39,20 +48,29 @@ export async function POST(request: Request) {
   }
   let body: Record<string, unknown>;
   try {
-    body = JSON.parse(text) as Record<string, unknown>;
+    const parsed: unknown = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return empty();
+    body = parsed as Record<string, unknown>;
   } catch {
     return empty();
   }
   const event = str(body.event, 40);
   const sessionId = str(body.sessionId, 64);
+  const visitorId = str(body.visitorId, 64);
   const path = str(body.path, 300);
-  if (!event || !sessionId || !path || !ALLOWED_EVENTS.has(event)) return empty();
-  if (!path.startsWith('/')) return empty();
+  if (
+    !event ||
+    !ALLOWED_EVENTS.has(event) ||
+    !isSafeAnalyticsId(sessionId) ||
+    !isSafeAnalyticsId(visitorId) ||
+    !isSafeAnalyticsPath(path)
+  ) {
+    return empty();
+  }
   if (!enquiryStoreConfigured()) return empty();
 
-  const visitorId = str(body.visitorId, 64);
-  const referrerHost = str(body.referrerHost, 120);
-  const utm = (key: string) => str(body[key], 120);
+  const referrerHost = sanitizeReferrerHost(str(body.referrerHost, 120));
+  const utm = (key: string, field: CampaignField) => sanitizeCampaignValue(body[key], 120, field);
   const scrollDepth =
     typeof body.scrollDepth === 'number' && Number.isFinite(body.scrollDepth)
       ? Math.min(100, Math.max(0, Math.round(body.scrollDepth)))
@@ -61,7 +79,9 @@ export async function POST(request: Request) {
     typeof body.engagementMs === 'number' && Number.isFinite(body.engagementMs)
       ? Math.min(3600000, Math.max(0, Math.round(body.engagementMs)))
       : null;
-  const service = str(body.service, 60);
+  const requestedService = str(body.service, 60);
+  const service =
+    requestedService && ALLOWED_SERVICES.has(requestedService) ? requestedService : null;
 
   // Dedupe key: same session + event + path within the same minute is stored once.
   const minute = new Date();
@@ -74,11 +94,11 @@ export async function POST(request: Request) {
     visitor_id: visitorId,
     path,
     referrer_host: referrerHost,
-    utm_source: utm('utmSource'),
-    utm_medium: utm('utmMedium'),
-    utm_campaign: utm('utmCampaign'),
-    utm_content: utm('utmContent'),
-    utm_term: utm('utmTerm'),
+    utm_source: utm('utmSource', 'source'),
+    utm_medium: utm('utmMedium', 'medium'),
+    utm_campaign: utm('utmCampaign', 'campaign'),
+    utm_content: utm('utmContent', 'content'),
+    utm_term: utm('utmTerm', 'term'),
     scroll_depth: scrollDepth,
     engagement_ms: engagementMs,
     service,
@@ -95,9 +115,9 @@ export async function POST(request: Request) {
       session_id: sessionId,
       last_seen: new Date().toISOString(),
       referrer_host: referrerHost,
-      utm_source: utm('utmSource'),
-      utm_medium: utm('utmMedium'),
-      utm_campaign: utm('utmCampaign'),
+      utm_source: utm('utmSource', 'source'),
+      utm_medium: utm('utmMedium', 'medium'),
+      utm_campaign: utm('utmCampaign', 'campaign'),
       entry_path: path,
     };
     // Upsert is best-effort; a conflict on session_id updates last_seen.

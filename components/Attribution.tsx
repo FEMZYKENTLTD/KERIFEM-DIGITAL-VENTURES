@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { ATTRIBUTION_KEY, parseAttribution } from '@/lib/attribution';
+import { ATTRIBUTION_KEY, parseAttribution, sanitizeStoredAttribution } from '@/lib/attribution';
 import { useAnalyticsConsent } from '@/components/AnalyticsConsentProvider';
 
 /**
@@ -22,11 +22,21 @@ export default function Attribution() {
   useEffect(() => {
     if (!analyticsEnabled) return;
     try {
-      if (window.sessionStorage.getItem(ATTRIBUTION_KEY)) return;
-      const attribution = parseAttribution(
-        Object.fromEntries(searchParams.entries()),
-        `${pathname}${searchParams.toString() ? `?${searchParams.toString()}` : ''}`,
-      );
+      const stored = window.sessionStorage.getItem(ATTRIBUTION_KEY);
+      if (stored) {
+        let sanitized: ReturnType<typeof sanitizeStoredAttribution>;
+        try {
+          sanitized = sanitizeStoredAttribution(JSON.parse(stored));
+        } catch {
+          sanitized = undefined;
+        }
+        if (sanitized) {
+          window.sessionStorage.setItem(ATTRIBUTION_KEY, JSON.stringify(sanitized));
+          return;
+        }
+        window.sessionStorage.removeItem(ATTRIBUTION_KEY);
+      }
+      const attribution = parseAttribution(Object.fromEntries(searchParams.entries()), pathname);
       if (attribution) window.sessionStorage.setItem(ATTRIBUTION_KEY, JSON.stringify(attribution));
     } catch {
       // Storage blocked — attribution is best-effort and never blocks navigation.

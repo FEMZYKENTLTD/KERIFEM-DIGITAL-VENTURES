@@ -117,8 +117,25 @@ const expectedBudgetBands = [
         '/contact?utm_source=browser_qa&utm_medium=local_test&utm_campaign=pricing_cleanup&utm_content=service_bands&utm_term=indicative_usd',
       { waitUntil: 'networkidle' },
     );
+    const preConsent = await page.evaluate(() => ({
+      session: sessionStorage.getItem('kerifem-analytics-session-v1'),
+      visitor: localStorage.getItem('kerifem-analytics-visitor-v1'),
+      attribution: sessionStorage.getItem('kerifem-attribution-v1'),
+    }));
+    assert.deepEqual(
+      preConsent,
+      { session: null, visitor: null, attribution: null },
+      'no analytics identifiers or attribution are stored before opt-in',
+    );
+    assert.equal(analyticsEvents.length, 0, 'no analytics request is sent before opt-in');
     await page.getByRole('button', { name: 'Allow optional analytics' }).click();
     await page.waitForFunction(() => window.sessionStorage.getItem('kerifem-attribution-v1'));
+    const firstTouch = await page.evaluate(() =>
+      JSON.parse(sessionStorage.getItem('kerifem-attribution-v1')),
+    );
+    assert.equal(firstTouch.landing, '/contact', 'first-touch landing stores only the pathname');
+    assert.equal(firstTouch.source, 'browser_qa');
+    assert.equal(firstTouch.campaign, 'pricing_cleanup');
     const budgetCopy = await page.locator('[aria-label="Budget range"]').evaluate((group) => {
       const fieldset = group.closest('fieldset');
       return {
@@ -256,6 +273,10 @@ const expectedBudgetBands = [
     assert.match(mobile.priceBand, /\$500–\$10,000\+ USD/);
     assert.equal(mobile.hasComparison, false);
     assert.equal(mobile.hasDiscountClaim, false);
+    await page.evaluate(() => {
+      localStorage.setItem('kerifem-analytics-scroll-v1', 'synthetic-local');
+      sessionStorage.setItem('kerifem-analytics-scroll-v1', 'synthetic-session');
+    });
     await page.getByRole('button', { name: 'Privacy settings' }).click();
     await page.getByRole('button', { name: 'Decline optional analytics' }).click();
     const declinedState = await page.evaluate(() => ({
@@ -263,12 +284,16 @@ const expectedBudgetBands = [
       attribution: sessionStorage.getItem('kerifem-attribution-v1'),
       session: sessionStorage.getItem('kerifem-analytics-session-v1'),
       visitor: localStorage.getItem('kerifem-analytics-visitor-v1'),
+      scrollSession: sessionStorage.getItem('kerifem-analytics-scroll-v1'),
+      scrollLocal: localStorage.getItem('kerifem-analytics-scroll-v1'),
     }));
     assert.deepEqual(declinedState, {
       consent: 'declined',
       attribution: null,
       session: null,
       visitor: null,
+      scrollSession: null,
+      scrollLocal: null,
     });
     const eventsAfterDecline = analyticsEvents.length;
     await fill('AI Integration', '$500–$10,000+');

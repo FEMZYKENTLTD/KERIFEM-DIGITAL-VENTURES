@@ -6,6 +6,28 @@ import {
   resolvePeriod,
   type AnalyticsEventRow,
 } from '../lib/analytics/aggregate';
+import { cases } from '../lib/cases';
+import { QUOTE_EDITION_SLUGS } from '../lib/quote-editions';
+import { services } from '../lib/services';
+import {
+  attributionSchema,
+  parseAttribution,
+  readClientAttribution,
+  sanitizeStoredAttribution,
+} from '../lib/attribution';
+import {
+  ANALYTICS_CONSENT_KEY,
+  analyticsConsentGranted,
+  readAnalyticsConsent,
+  saveAnalyticsConsent,
+} from '../lib/analytics/consent';
+import {
+  isSafeAnalyticsId,
+  isSafeAnalyticsPath,
+  sanitizeAnalyticsUrl,
+  sanitizeCampaignValue,
+  sanitizeReferrerHost,
+} from '../lib/analytics/privacy';
 
 let passed = 0;
 const check = (condition: unknown, message: string) => {
@@ -37,6 +59,207 @@ const row = (overrides: Partial<AnalyticsEventRow>): AnalyticsEventRow => ({
 });
 
 console.log('— Analytics checks —\n');
+
+/* Tracking-data privacy boundaries */
+check(isSafeAnalyticsPath('/'), 'homepage path is eligible for analytics');
+check(isSafeAnalyticsPath('/services/software'), 'known public service paths are eligible');
+check(isSafeAnalyticsPath('/portfolio/knowledge-land-cbt'), 'known public case paths are eligible');
+check(
+  !isSafeAnalyticsPath('/contact/thank-you/open-brief'),
+  'quote receipt routes that encode budget choices are excluded from analytics',
+);
+check(
+  cases.every(({ id }) => isSafeAnalyticsPath(`/portfolio/${id}`)),
+  'analytics route allowlist matches every current public case',
+);
+check(
+  services.every(([slug]) => isSafeAnalyticsPath(`/services/${slug}`)),
+  'analytics route allowlist matches every current public service',
+);
+check(
+  QUOTE_EDITION_SLUGS.every((slug) => !isSafeAnalyticsPath(`/contact/thank-you/${slug}`)),
+  'no budget-specific quote receipt edition is stored as an analytics path',
+);
+check(
+  !isSafeAnalyticsPath('/contact?email=person@example.com'),
+  'query strings are rejected from analytics page paths',
+);
+check(!isSafeAnalyticsPath('/portfolio/person@example.com'), 'identifier paths are not tracked');
+check(
+  !isSafeAnalyticsPath('/portfolio/customer-record-123'),
+  'unknown portfolio slugs are not tracked',
+);
+check(
+  !isSafeAnalyticsPath('/services/customer-record-123'),
+  'unknown service slugs are not tracked',
+);
+check(!isSafeAnalyticsPath('/admin/analytics'), 'admin routes are never tracked');
+check(
+  sanitizeAnalyticsUrl(
+    'https://example.test/contact?email=person@example.com#form',
+    'https://example.test',
+  ) === 'https://example.test/contact',
+  'third-party analytics URLs drop both query strings and fragments',
+);
+check(
+  sanitizeAnalyticsUrl(
+    'https://example.test/contact/thank-you/extended-scope',
+    'https://example.test',
+  ) === null,
+  'third-party analytics excludes budget-coded quote receipt paths',
+);
+check(
+  sanitizeAnalyticsUrl('https://other.test/contact', 'https://example.test') === null,
+  'third-party analytics cannot send another origin as a page URL',
+);
+check(
+  sanitizeAnalyticsUrl(
+    'https://example.test/admin/../contact?token=private',
+    'https://example.test',
+  ) === 'https://example.test/contact',
+  'third-party analytics uses the canonical eligible path only',
+);
+check(
+  isSafeAnalyticsId('00000000-0000-4000-8000-000000000001'),
+  'generated UUID analytics identifiers are accepted',
+);
+check(
+  isSafeAnalyticsId('my4sp46u-2wh89g841r'),
+  'generated fallback analytics identifiers are accepted',
+);
+check(!isSafeAnalyticsId('person@example.com'), 'personal text is not accepted as an analytics ID');
+check(
+  !isSafeAnalyticsId('e2e-session-001'),
+  'arbitrary session labels are not accepted as analytics IDs',
+);
+check(
+  sanitizeReferrerHost('www.google.com') === 'google.com',
+  'known referrers are reduced to the approved root host',
+);
+check(
+  sanitizeReferrerHost('customer-12345678.example.test') === 'other',
+  'unknown referrer hosts are collapsed instead of stored verbatim',
+);
+check(
+  sanitizeCampaignValue('launch-2026') === 'launch-2026',
+  'short campaign slugs remain available for attribution',
+);
+check(
+  sanitizeCampaignValue('person@example.com') === null,
+  'email-shaped campaign values are discarded',
+);
+check(
+  sanitizeCampaignValue('+234-802-123-4567') === null,
+  'phone-shaped campaign values are discarded',
+);
+check(
+  sanitizeCampaignValue('customer-12345678') === null,
+  'long digit runs embedded in campaign slugs are discarded',
+);
+check(
+  sanitizeCampaignValue('spring campaign') === null,
+  'campaign values outside the slug format are discarded',
+);
+check(
+  sanitizeCampaignValue('00000000-0000-4000-8000-000000000001') === null,
+  'opaque UUID-like campaign values are discarded',
+);
+check(
+  sanitizeCampaignValue('a'.repeat(48)) === null,
+  'opaque token-like campaign values are discarded',
+);
+const safeAttribution = attributionSchema.parse({
+  source: 'google',
+  medium: 'cpc',
+  campaign: 'spring_launch_2026',
+  content: 'person@example.com',
+  term: 'John Doe',
+  landing: '/contact?email=person@example.com&token=private',
+  capturedAt: '2026-12-06T12:00:00Z',
+});
+check(safeAttribution.source === 'google', 'safe campaign source is retained');
+check(safeAttribution.content === undefined, 'personal query values are dropped from attribution');
+check(safeAttribution.term === undefined, 'free-form search terms are dropped from attribution');
+check(safeAttribution.landing === '/contact', 'attribution landing stores only the pathname');
+const migratedAttribution = sanitizeStoredAttribution({
+  source: 'google',
+  content: 'private customer note',
+  landing: '/contact?email=person@example.com&token=private',
+  reference: 'https://example.test/private',
+});
+check(
+  migratedAttribution?.landing === '/contact',
+  'legacy stored landing queries are stripped before reuse',
+);
+check(
+  migratedAttribution?.content === undefined &&
+    !Object.hasOwn(migratedAttribution ?? {}, 'reference'),
+  'unsafe and unknown legacy attribution fields are removed',
+);
+const parsedAttribution = parseAttribution(
+  {
+    utm_source: 'linkedin',
+    utm_medium: 'social',
+    utm_campaign: 'launch-2026',
+    utm_term: 'person@example.com',
+  },
+  '/services/software?email=person@example.com',
+);
+check(parsedAttribution?.term === undefined, 'PII-like UTM terms are not retained');
+check(
+  parsedAttribution?.landing === '/services/software',
+  'landing query is stripped before storage',
+);
+
+/* Consent withdrawal remains effective when localStorage cannot replace stale acceptance. */
+const consentStorage = new Map<string, string>([[ANALYTICS_CONSENT_KEY, 'accepted']]);
+const sessionStorage = new Map<string, string>([
+  ['kerifem-attribution-v1', '{"campaign":"launch-2026"}'],
+]);
+let rejectConsentWrite = false;
+const fakeStorage = (values: Map<string, string>, local = false) =>
+  ({
+    get length() {
+      return values.size;
+    },
+    clear: () => values.clear(),
+    getItem: (key: string) => values.get(key) ?? null,
+    key: (index: number) => [...values.keys()][index] ?? null,
+    removeItem: (key: string) => values.delete(key),
+    setItem: (key: string, value: string) => {
+      if (local && rejectConsentWrite && key === ANALYTICS_CONSENT_KEY) {
+        throw new Error('simulated storage quota failure');
+      }
+      values.set(key, String(value));
+    },
+  }) as Storage;
+const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+Object.defineProperty(globalThis, 'window', {
+  configurable: true,
+  value: {
+    localStorage: fakeStorage(consentStorage, true),
+    sessionStorage: fakeStorage(sessionStorage),
+    dispatchEvent: () => true,
+  } as unknown as Window,
+});
+try {
+  check(analyticsConsentGranted(), 'stored analytics acceptance is read normally');
+  rejectConsentWrite = true;
+  saveAnalyticsConsent('declined');
+  check(
+    readAnalyticsConsent() === 'declined' && !analyticsConsentGranted(),
+    'failed consent writes cannot leave stale acceptance active',
+  );
+  check(
+    readClientAttribution() === undefined && !sessionStorage.has('kerifem-attribution-v1'),
+    'failed consent withdrawal blocks attribution and clears its stored value',
+  );
+} finally {
+  rejectConsentWrite = false;
+  if (previousWindow) Object.defineProperty(globalThis, 'window', previousWindow);
+  else Reflect.deleteProperty(globalThis, 'window');
+  readAnalyticsConsent('declined');
+}
 
 /* Period resolution */
 check(

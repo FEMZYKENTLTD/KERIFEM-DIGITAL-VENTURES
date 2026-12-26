@@ -11,7 +11,9 @@ import {
 } from 'react';
 import { usePathname } from 'next/navigation';
 import {
+  ANALYTICS_CONSENT_CHANGE_EVENT,
   ANALYTICS_CONSENT_KEY,
+  clearAnalyticsTrackingData,
   readAnalyticsConsent,
   saveAnalyticsConsent,
   type AnalyticsConsentChoice,
@@ -123,13 +125,19 @@ export default function AnalyticsConsentProvider({ children }: { children: React
 
   useEffect(() => {
     const stored = readAnalyticsConsent();
+    if (stored !== 'accepted') {
+      clearAnalyticsTrackingData();
+      window.dispatchEvent(new CustomEvent(ANALYTICS_CONSENT_CHANGE_EVENT, { detail: stored }));
+    }
     setChoice(stored);
     setOpen(stored === null);
     setReady(true);
 
     const onStorage = (event: StorageEvent) => {
       if (event.key !== ANALYTICS_CONSENT_KEY && event.key !== null) return;
-      const next = readAnalyticsConsent();
+      const next = readAnalyticsConsent(event.newValue);
+      if (next !== 'accepted') clearAnalyticsTrackingData();
+      window.dispatchEvent(new CustomEvent(ANALYTICS_CONSENT_CHANGE_EVENT, { detail: next }));
       setChoice(next);
       setOpen(next === null);
     };

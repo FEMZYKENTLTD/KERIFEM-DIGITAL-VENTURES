@@ -34,7 +34,7 @@ export const PRIVACY_POLICY: LegalDoc = {
         'Enquiry details submitted through the website form: full name, email address, phone or WhatsApp number, country, service required, optional project title and reference link, preferred timeline, project description, optional budget range, and preferred contact method.',
         'Messages you send us by email or WhatsApp, including any files you attach.',
         'Basic technical data recorded automatically by our hosting provider for security and diagnostics (IP address, user agent, referring URL, timestamp).',
-        'Optional site analytics, only if you opt in: random first-party session and visitor identifiers, page paths, referring host, campaign parameters, service category, scroll milestones, engagement time and performance measurements. Enquiry names, contact details and message contents are not sent as analytics events.',
+        'Optional site analytics, only after explicit opt-in: random first-party session and visitor identifiers, allowlisted public page paths (excluding quote-receipt paths that encode a budget choice) without query strings or fragments, referring host, screened slug-shaped campaign labels, service category, scroll milestones, engagement time, and performance measurements. Enquiry names, contact details, reference URLs, budgets, and message contents are not sent as analytics events. Campaign values outside the short-label format or matching common email, phone, UUID or token patterns are discarded. This screening cannot detect every personal identifier; do not put names or customer identifiers in campaign parameters.',
       ],
     },
     {
@@ -253,8 +253,8 @@ export const COOKIE_POLICY: LegalDoc = {
       bullets: [
         'Strictly necessary: nothing persistent is required for the site to work; the enquiry form operates without cookies from our own servers.',
         'Functional: the site saves your colour-palette preference and analytics choice in browser local storage.',
-        'Optional analytics: only after you opt in, the site uses random first-party visitor/session identifiers, campaign parameters and scroll milestones in local/session storage. It sends page paths, referring host and limited engagement/performance events; enquiry form contents are not analytics events.',
-        'Vercel Analytics and Speed Insights: loaded on production only after opt-in; page URL parameters and fragments are stripped from analytics page URLs.',
+        'Optional analytics: only after you opt in, the site uses random first-party visitor/session identifiers, screened slug-shaped campaign labels and scroll milestones in local/session storage. It sends allowlisted public page paths without query strings or fragments (budget-coded quote-receipt paths are excluded), referring host and limited engagement/performance events; enquiry form contents are not analytics events. Campaign values outside the short-label format or matching common email, phone, UUID or token patterns are discarded. This screening cannot detect every personal identifier; do not put names or customer identifiers in campaign parameters.',
+        'Vercel Analytics and Speed Insights: loaded on production only after opt-in and only on allowlisted public routes; admin, unknown, and budget-coded quote-receipt routes are excluded, and query strings and fragments are stripped from analytics page URLs.',
         'Advertising: no advertising, remarketing or profiling pixels are installed.',
       ],
     },
