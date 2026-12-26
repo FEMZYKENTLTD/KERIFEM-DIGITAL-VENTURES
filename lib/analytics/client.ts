@@ -5,9 +5,12 @@
  * - no events or identifiers are created/sent before explicit analytics opt-in
  * - session id: random, 30-minute rolling window, sessionStorage only
  * - visitor id: random first-party id, localStorage only, no fingerprinting
- * - no IP collection by this client, no third-party calls from this endpoint
+ * - no IP collection by this client; the first-party collector remains a separate destination
+ * - optional GTM forwarding is handled independently through a consent-gated sanitized dataLayer
  */
 import { ANALYTICS_CONSENT_CHANGE_EVENT, analyticsConsentGranted } from './consent';
+import { ATTRIBUTION_KEY, parseAttribution, sanitizeStoredAttribution } from '../attribution';
+import { pushGoogleTagManagerEvent } from './google-tag-manager';
 import {
   isSafeAnalyticsId,
   isSafeAnalyticsPath,
@@ -18,7 +21,7 @@ import {
 export const SESSION_KEY = 'kerifem-analytics-session-v1';
 export const VISITOR_KEY = 'kerifem-analytics-visitor-v1';
 export const SCROLL_KEY = 'kerifem-analytics-scroll-v1';
-export const ATTRIBUTION_STORAGE = 'kerifem-attribution-v1';
+export const ATTRIBUTION_STORAGE = ATTRIBUTION_KEY;
 
 const SESSION_TTL = 30 * 60 * 1000;
 const id = () =>
@@ -92,11 +95,16 @@ export function referrerHost(): string | null {
 }
 
 export function attribution(): Record<string, string | undefined> {
+  if (!analyticsConsentGranted()) return {};
   try {
     const raw = window.sessionStorage.getItem(ATTRIBUTION_STORAGE);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    const pick = (key: string, field: CampaignField) =>
+    let parsed = raw ? sanitizeStoredAttribution(JSON.parse(raw)) : undefined;
+    if (!parsed) {
+      const params = Object.fromEntries(new URLSearchParams(window.location.search).entries());
+      parsed = parseAttribution(params, window.location.pathname) ?? undefined;
+    }
+    if (!parsed) return {};
+    const pick = (key: keyof typeof parsed, field: CampaignField) =>
       sanitizeCampaignValue(parsed?.[key], 120, field) ?? undefined;
     return {
       utmSource: pick('source', 'source'),
@@ -127,17 +135,37 @@ export function track(payload: AnalyticsPayload): void {
   if (typeof window === 'undefined' || !analyticsConsentGranted()) return;
   if (!isSafeAnalyticsPath(payload.path)) return;
   const path = payload.path;
+  const campaign = attribution();
   const body = {
     event: payload.event,
     sessionId: getSessionId(),
     visitorId: getVisitorId(),
     path: path.slice(0, 300),
     referrerHost: referrerHost(),
-    ...attribution(),
+    ...campaign,
     scrollDepth: payload.scrollDepth,
     engagementMs: payload.engagementMs,
     service: payload.service ?? serviceFromPath(path),
   };
+  try {
+    pushGoogleTagManagerEvent({
+      event: payload.event,
+      path,
+      service: body.service,
+      scrollDepth: payload.scrollDepth,
+      engagementMs: payload.engagementMs,
+      referrerHost: body.referrerHost,
+      campaign: {
+        source: campaign.utmSource,
+        medium: campaign.utmMedium,
+        campaign: campaign.utmCampaign,
+        content: campaign.utmContent,
+        term: campaign.utmTerm,
+      },
+    });
+  } catch {
+    // Third-party tag failures never block the first-party collector or page.
+  }
   try {
     const blob = new Blob([JSON.stringify(body)], { type: 'application/json' });
     if (navigator.sendBeacon?.('/api/analytics/collect', blob)) return;

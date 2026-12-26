@@ -52,11 +52,18 @@ const expectedBudgetBands = [
   const page = await context.newPage();
   const submissionPayloads = [];
   const analyticsEvents = [];
+  const googleTagRequests = [];
   let submissions = 0,
     mode = 'success';
   await context.route('**/*', async (route) => {
     const request = route.request(),
       url = new URL(request.url());
+    if (
+      url.hostname === 'www.googletagmanager.com' &&
+      (url.pathname === '/gtm.js' || url.pathname === '/gtag/js')
+    ) {
+      googleTagRequests.push(url.href);
+    }
     if (url.origin !== base) return route.abort();
     if (request.method() !== 'GET' && request.method() !== 'HEAD') {
       if (url.pathname === '/api/analytics/collect') {
@@ -84,6 +91,16 @@ const expectedBudgetBands = [
     }
     return route.continue();
   });
+  const waitForPageview = (path) =>
+    page.waitForRequest((request) => {
+      if (new URL(request.url()).pathname !== '/api/analytics/collect') return false;
+      try {
+        const payload = request.postDataJSON();
+        return payload.event === 'pageview' && payload.path === path;
+      } catch {
+        return false;
+      }
+    });
   async function fill(serviceLabel = 'Web Development', expectedRange = '$250–$4,999+') {
     await page.locator('[name=country]').fill('Testland');
     await page.locator('[name=timeline]').selectOption({ label: 'Flexible' });
@@ -121,14 +138,26 @@ const expectedBudgetBands = [
       session: sessionStorage.getItem('kerifem-analytics-session-v1'),
       visitor: localStorage.getItem('kerifem-analytics-visitor-v1'),
       attribution: sessionStorage.getItem('kerifem-attribution-v1'),
+      gtmScriptCount: document.querySelectorAll('script[src*="googletagmanager.com/gtm.js"]')
+        .length,
+      hasDataLayer: Array.isArray(window.dataLayer),
     }));
     assert.deepEqual(
       preConsent,
-      { session: null, visitor: null, attribution: null },
-      'no analytics identifiers or attribution are stored before opt-in',
+      { session: null, visitor: null, attribution: null, gtmScriptCount: 0, hasDataLayer: false },
+      'no analytics identifiers, attribution, or Google tag manager state is created before opt-in',
     );
     assert.equal(analyticsEvents.length, 0, 'no analytics request is sent before opt-in');
+    assert.equal(googleTagRequests.length, 0, 'no Google tag script request is sent before opt-in');
+    const initialContactPageview = waitForPageview('/contact');
     await page.getByRole('button', { name: 'Allow optional analytics' }).click();
+    await initialContactPageview;
+    assert.equal(
+      analyticsEvents.filter((event) => event.event === 'pageview' && event.path === '/contact')
+        .length,
+      1,
+      'acceptance sends exactly one first-party pageview for the current route',
+    );
     await page.waitForFunction(() => window.sessionStorage.getItem('kerifem-attribution-v1'));
     const firstTouch = await page.evaluate(() =>
       JSON.parse(sessionStorage.getItem('kerifem-attribution-v1')),
@@ -136,6 +165,37 @@ const expectedBudgetBands = [
     assert.equal(firstTouch.landing, '/contact', 'first-touch landing stores only the pathname');
     assert.equal(firstTouch.source, 'browser_qa');
     assert.equal(firstTouch.campaign, 'pricing_cleanup');
+    const firstPageview = analyticsEvents.find(
+      (event) => event.event === 'pageview' && event.path === '/contact',
+    );
+    assert.equal(firstPageview?.utmSource, 'browser_qa');
+    assert.equal(firstPageview?.utmCampaign, 'pricing_cleanup');
+    assert.equal(firstPageview?.utmContent, 'service_bands');
+    const previewTagState = await page.evaluate(() => ({
+      gtmScriptCount: document.querySelectorAll('script[src*="googletagmanager.com/gtm.js"]')
+        .length,
+      hasDataLayer: Array.isArray(window.dataLayer),
+    }));
+    assert.deepEqual(
+      previewTagState,
+      { gtmScriptCount: 0, hasDataLayer: false },
+      'preview/local consent does not load or initialize the production GTM container',
+    );
+    assert.equal(googleTagRequests.length, 0, 'no GTM or direct gtag.js request leaves preview');
+    const servicesPageview = waitForPageview('/services');
+    await page.locator('header .kv-desktop-nav a[href="/services"]').click();
+    await servicesPageview;
+    assert.equal(new URL(page.url()).pathname, '/services');
+    assert.equal(
+      analyticsEvents.filter((event) => event.event === 'pageview' && event.path === '/services')
+        .length,
+      1,
+      'SPA navigation emits exactly one first-party pageview for the new allowlisted path',
+    );
+    const returnContactPageview = waitForPageview('/contact');
+    await page.locator('header .kv-desktop-nav a[href="/contact"]').click();
+    await returnContactPageview;
+    assert.equal(new URL(page.url()).pathname, '/contact');
     const budgetCopy = await page.locator('[aria-label="Budget range"]').evaluate((group) => {
       const fieldset = group.closest('fieldset');
       return {
@@ -222,7 +282,13 @@ const expectedBudgetBands = [
     mode = 'success';
     await page.getByRole('button', { name: 'Request a Quote' }).click();
     await page.waitForURL('**/contact/thank-you/**', { timeout: 30000 });
+    await page.waitForTimeout(100);
     assert.equal(submissions, 2);
+    assert.equal(
+      analyticsEvents.some((event) => event.path?.startsWith('/contact/thank-you')),
+      false,
+      'budget-coded quote receipt paths never emit first-party analytics events',
+    );
     assert.equal(submissionPayloads[1]?.service, 'Web Development');
     assert.equal(submissionPayloads[1]?.budget, '$500–$999');
     const submittedAttribution = submissionPayloads[1]?.attribution;
@@ -310,6 +376,11 @@ const expectedBudgetBands = [
       analyticsEvents.length,
       eventsAfterDecline,
       'declined submission emits no analytics',
+    );
+    assert.equal(
+      googleTagRequests.length,
+      0,
+      'declined consent never loads or contacts Google tags',
     );
     console.log(
       `PASS Chromium ${browser.version()}: selected-service form_start/form_submit attribution, UTM submission, decline cleanup, analytics gating, essential form success without tracking, validation, honeypot, mocked failure, and 390px mobile layout`,

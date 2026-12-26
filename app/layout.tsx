@@ -7,6 +7,7 @@ import Attribution from '@/components/Attribution';
 import SiteTelemetry from '@/components/SiteTelemetry';
 import AnalyticsTracker from '@/components/AnalyticsTracker';
 import AnalyticsConsentProvider from '@/components/AnalyticsConsentProvider';
+import GoogleTagManager from '@/components/GoogleTagManager';
 import JsonLd from '@/components/seo/JsonLd';
 import Reveal from '@/components/Reveal';
 import { pageMetadata } from '@/lib/metadata';
@@ -75,6 +76,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         />
         <AnalyticsConsentProvider>
+          <GoogleTagManager />
           <CorporateFooter />
           <AnalyticsTracker />
           <Suspense fallback={null}>
