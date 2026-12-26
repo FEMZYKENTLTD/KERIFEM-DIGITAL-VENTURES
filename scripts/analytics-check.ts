@@ -18,6 +18,7 @@ import {
 import {
   ANALYTICS_CONSENT_KEY,
   analyticsConsentGranted,
+  clearAnalyticsTrackingData,
   readAnalyticsConsent,
   saveAnalyticsConsent,
 } from '../lib/analytics/consent';
@@ -26,6 +27,7 @@ import {
   isSafeAnalyticsPath,
   sanitizeAnalyticsUrl,
   sanitizeCampaignValue,
+  sanitizeLandingPath,
   sanitizeReferrerHost,
 } from '../lib/analytics/privacy';
 
@@ -120,6 +122,23 @@ check(
   'third-party analytics uses the canonical eligible path only',
 );
 check(
+  sanitizeAnalyticsUrl(null, 'https://example.test') === null,
+  'non-string analytics URLs are rejected',
+);
+check(
+  sanitizeAnalyticsUrl('/contact', 'not a valid origin') === null,
+  'malformed analytics origins are rejected safely',
+);
+check(sanitizeLandingPath(null) === undefined, 'non-string landing paths are rejected');
+check(
+  sanitizeLandingPath('/services/customer-record-123') === undefined,
+  'unknown landing routes are not eligible for attribution',
+);
+check(
+  sanitizeReferrerHost(null) === null && sanitizeReferrerHost('   ') === null,
+  'missing and blank referrers remain absent',
+);
+check(
   isSafeAnalyticsId('00000000-0000-4000-8000-000000000001'),
   'generated UUID analytics identifiers are accepted',
 );
@@ -210,6 +229,11 @@ check(
   parsedAttribution?.landing === '/services/software',
   'landing query is stripped before storage',
 );
+
+/* Consent remains fail-closed when there is no browser storage at all. */
+clearAnalyticsTrackingData();
+saveAnalyticsConsent('accepted');
+check(!analyticsConsentGranted(), 'server-side consent storage cannot grant analytics');
 
 /* Consent withdrawal remains effective when localStorage cannot replace stale acceptance. */
 const consentStorage = new Map<string, string>([[ANALYTICS_CONSENT_KEY, 'accepted']]);
