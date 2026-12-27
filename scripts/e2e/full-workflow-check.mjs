@@ -286,8 +286,8 @@ try {
   const collect = (event, path, extra = {}) =>
     postJson('/api/analytics/collect', {
       event,
-      sessionId: 'e2e-session-001',
-      visitorId: 'e2e-visitor-001',
+      sessionId: '00000000-0000-4000-8000-000000000001',
+      visitorId: '00000000-0000-4000-8000-000000000002',
       path,
       referrerHost: 'www.google.com',
       utmSource: 'e2e',
@@ -323,6 +323,40 @@ try {
   ok(
     dupeCheck.status === 204 && events.length === eventsToSend.length,
     'duplicate within the same minute is suppressed',
+  );
+  const beforeRejected = events.length;
+  const malformedPayload = await postJson('/api/analytics/collect', null);
+  ok(
+    malformedPayload.status === 204 && events.length === beforeRejected,
+    'non-object analytics payloads are ignored safely',
+  );
+  await collect('pageview', '/contact?email=person@example.com');
+  await collect('pageview', '/services/customer-record-123');
+  await collect('pageview', '/contact/thank-you/extended-scope');
+  await collect('pageview', '/admin/analytics');
+  await collect('pageview', '/', { sessionId: 'e2e-session-001' });
+  ok(
+    events.length === beforeRejected,
+    'query-bearing, budget-coded, unknown, admin and arbitrary-ID analytics submissions are not stored',
+  );
+  await collect('pageview', '/contact', {
+    utmSource: 'person@example.com',
+    utmMedium: '+234-802-123-4567',
+    utmCampaign: 'a'.repeat(48),
+    utmContent: 'launch-2026',
+    service: 'customer-record-123',
+  });
+  const screenedEvent = events.find(
+    (event) => event.event === 'pageview' && event.path === '/contact',
+  );
+  ok(
+    screenedEvent &&
+      screenedEvent.utm_source === null &&
+      screenedEvent.utm_medium === null &&
+      screenedEvent.utm_campaign === null &&
+      screenedEvent.utm_content === 'launch-2026' &&
+      screenedEvent.service === null,
+    'collector discards screened campaign values and unrecognized service IDs',
   );
 
   console.log('\n— 2. Analytics reporting (owner dashboard) —');
@@ -362,7 +396,9 @@ try {
       source: 'e2e',
       medium: 'test',
       campaign: 'e2e_launch',
-      landing: '/?utm_campaign=e2e_launch',
+      content: 'private customer note',
+      term: 'lead@example.com',
+      landing: '/?utm_campaign=e2e_launch&token=private',
     },
   });
   const enquiryJson = await enquiryRes.json();
@@ -370,6 +406,14 @@ try {
   ok(typeof enquiryJson?.reference === 'string', 'enquiry returns a reference id');
   const reference = enquiryJson?.reference;
   ok(mock.tables.enquiries.length === 1, 'enquiry stored in (mock) database');
+  const storedAttribution = mock.tables.enquiries[0]?.payload?.attribution;
+  ok(
+    storedAttribution?.landing === '/' &&
+      storedAttribution?.campaign === 'e2e_launch' &&
+      !Object.hasOwn(storedAttribution ?? {}, 'content') &&
+      !Object.hasOwn(storedAttribution ?? {}, 'term'),
+    'enquiry attribution strips landing queries and unsafe campaign content',
+  );
 
   console.log('\n— 4. Admin inbox sees the enquiry —');
   const inbox = await getOwner('/admin/enquiries');

@@ -326,8 +326,9 @@ export default async function AdminAnalyticsPage({
             </table>
           ) : (
             <p className="admin-empty">
-              No campaign-tagged traffic in range. Add ?utm_source=…&utm_medium=…&utm_campaign=… to
-              links you distribute.
+              No campaign-tagged traffic in range. Use short, non-identifying slug-shaped UTM labels
+              on links you distribute; never include names, contact details, free text or customer
+              identifiers.
             </p>
           )}
         </div>

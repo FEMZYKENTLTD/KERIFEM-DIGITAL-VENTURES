@@ -28,13 +28,13 @@ export const PRIVACY_POLICY: LegalDoc = {
     {
       heading: '1. Information we collect',
       paragraphs: [
-        'We process information you submit and limited site usage and performance measurements. There are no advertising trackers, no profiling, and no sale of personal data.',
+        'We process information you submit and limited site usage and performance measurements. Analytics is not used for advertising, remarketing, or profiling, and personal data is not sold. The GTM container is intended to contain only the consented GA4 measurement described below; any added tags require privacy review.',
       ],
       bullets: [
         'Enquiry details submitted through the website form: full name, email address, phone or WhatsApp number, country, service required, optional project title and reference link, preferred timeline, project description, optional budget range, and preferred contact method.',
         'Messages you send us by email or WhatsApp, including any files you attach.',
         'Basic technical data recorded automatically by our hosting provider for security and diagnostics (IP address, user agent, referring URL, timestamp).',
-        'Optional site analytics, only if you opt in: random first-party session and visitor identifiers, page paths, referring host, campaign parameters, service category, scroll milestones, engagement time and performance measurements. Enquiry names, contact details and message contents are not sent as analytics events.',
+        'Optional site analytics, only after explicit opt-in: random first-party session and visitor identifiers for the private first-party collector; allowlisted public page paths (excluding quote-receipt paths that encode a budget choice) without query strings or fragments; referring host; screened slug-shaped campaign labels; service category; scroll milestones; engagement time; and performance measurements. On the official production origin, the app queues allowlisted event names, sanitized page paths, screened campaign labels, and limited service/engagement values for Google Tag Manager. Google Analytics receives those values only if the owner-approved GA4 tag is configured and published in the container. Internal visitor/session IDs, enquiry names, contact details, reference URLs, budgets, and message contents are not sent to Google. Campaign values outside the short-label format or matching common email, phone, UUID or token patterns are discarded. This screening cannot detect every personal identifier; do not put names or customer identifiers in campaign parameters.',
       ],
     },
     {
@@ -57,7 +57,7 @@ export const PRIVACY_POLICY: LegalDoc = {
       ],
       bullets: [
         'Supabase — private enquiry storage. Brevo — reference-only email notifications.',
-        'Optional KERIFEM first-party analytics and Vercel Web Analytics/Speed Insights (the Vercel services are loaded on production only) — enabled only after you opt in through the privacy choice panel. The site removes query strings and fragments from event page URLs and does not send enquiry form contents as analytics events. Declining or withdrawing consent stops optional analytics and campaign attribution.',
+        'Optional KERIFEM first-party analytics, Vercel Analytics/Speed Insights, and Google Analytics 4 through the consent-gated Google Tag Manager container (GTM-K68RVPZB) — only after you opt in. GTM is loaded only on the official production origin and an allowlisted public route. The app queues sanitized page paths, approved event names, screened campaign labels, and limited engagement/service data in GTM; a Google tag receives these fields only if the owner-approved GA4 tag is configured and published. Internal visitor/session IDs, query strings, fragments, enquiry contents, budgets, raw referrer URLs, and quote-receipt paths are not queued for Google. Google may process standard browser/device and network request metadata associated with events under its own terms; the app does not send a raw IP field. Google Analytics cookies may be set after consent when its tag is configured in the container. Advertising consent remains denied; GTM container changes are subject to privacy review.',
         'Hosting provider (Vercel if deployed there) — content delivery and security logging.',
         'WhatsApp (Meta Platforms) and Gmail — communication channels you may choose to use with us.',
       ],
@@ -65,7 +65,7 @@ export const PRIVACY_POLICY: LegalDoc = {
     {
       heading: '4. Cookies',
       paragraphs: [
-        'This website does not set advertising, analytics or profiling cookies. It stores your colour-palette preference and privacy choice in browser storage. First-party analytics identifiers and campaign attribution are stored only after you opt in; use Privacy settings in the footer to withdraw or change that choice. See our Cookie Policy for details.',
+        'Optional analytics cookies are off until you opt in. When the GA4 tag is configured and consent is active, Google Analytics may set analytics cookies such as _ga on the official production origin. The site stores its own analytics identifiers and campaign attribution only after opt-in. Use Privacy settings in the footer to withdraw or change that choice; the site stops event pushes and best-effort removes known Google Analytics cookies and stored tracking data. See our Cookie Policy for details.',
       ],
     },
     {
@@ -248,20 +248,22 @@ export const COOKIE_POLICY: LegalDoc = {
     {
       heading: '2. What we use today',
       paragraphs: [
-        'This website does not set advertising, remarketing, or profiling cookies. Optional analytics are off until you actively choose Allow.',
+        'Optional analytics are off until you actively choose Allow. The site does not intend to use advertising, remarketing, or profiling tags; its GTM container should be limited to the consented GA4 tags described here.',
       ],
       bullets: [
         'Strictly necessary: nothing persistent is required for the site to work; the enquiry form operates without cookies from our own servers.',
         'Functional: the site saves your colour-palette preference and analytics choice in browser local storage.',
-        'Optional analytics: only after you opt in, the site uses random first-party visitor/session identifiers, campaign parameters and scroll milestones in local/session storage. It sends page paths, referring host and limited engagement/performance events; enquiry form contents are not analytics events.',
-        'Vercel Analytics and Speed Insights: loaded on production only after opt-in; page URL parameters and fragments are stripped from analytics page URLs.',
-        'Advertising: no advertising, remarketing or profiling pixels are installed.',
+        'Optional first-party analytics: only after you opt in, the site uses random visitor/session identifiers, screened slug-shaped campaign labels, and scroll milestones in local/session storage. The private first-party collector receives allowlisted public page paths without query strings or fragments, referring host, and limited engagement/service events. It does not receive enquiry form contents.',
+        'Google Analytics 4 through Google Tag Manager (GTM-K68RVPZB): the container is loaded only after explicit opt-in, on the official production origin, and while on an allowlisted public route. The configured GA4 tag is intended to receive sanitized page paths, screened campaign labels, and allowlisted event/service/engagement values only; query strings, fragments, quote-receipt paths, internal visitor/session IDs, and form contents are excluded. Google Analytics cookies (for example, _ga) may be set after consent when the tag is configured. Withdrawing consent stops further event pushes and best-effort removes known Google Analytics cookies and storage.',
+        'Vercel Analytics and Speed Insights: loaded on production only after opt-in and only on allowlisted public routes; admin, unknown, and budget-coded quote-receipt routes are excluded, and query strings and fragments are stripped from analytics page URLs.',
+        'Advertising: advertising consent remains denied. The GTM container is intended to contain only the approved GA4 tags; additional advertising, remarketing, or profiling tags require privacy review.',
       ],
     },
     {
       heading: '3. Third-party technologies on this page',
       bullets: [
         'Enquiry storage and notification requests take place on our server and do not set browser cookies.',
+        'Google — Google Tag Manager and the configured Google Analytics 4 tag load only after explicit analytics opt-in; Google may set analytics cookies while consent is active.',
         'Vercel — hosting may use security cookies (for example DDoS and bot mitigation) on the site origin as configured by the platform.',
         'WhatsApp click-to-chat links — once you follow a link to wa.me, WhatsApp\u2019s own cookie policy applies to that page.',
       ],
@@ -269,7 +271,7 @@ export const COOKIE_POLICY: LegalDoc = {
     {
       heading: '4. Managing cookies and analytics choices',
       paragraphs: [
-        'Use Privacy settings in the website footer to allow or decline optional analytics, or to change your choice later. Withdrawing consent stops further optional analytics and campaign attribution and removes the first-party analytics identifiers and attribution stored by this site. The page and enquiry form continue to work.',
+        'Use Privacy settings in the website footer to allow or decline optional analytics, or to change your choice later. Withdrawing consent stops further optional analytics and campaign attribution, removes the first-party analytics identifiers and attribution stored by this site, and best-effort expires known Google Analytics cookies and removes queued GA4 event data. The page and enquiry form continue to work.',
         'You can also block or delete browser storage and cookies in your browser settings (Chrome, Firefox, Safari, and Edge provide per-site controls). Blocking platform security or functional storage may affect some site preferences or provider features.',
       ],
     },

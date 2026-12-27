@@ -8,10 +8,11 @@ migration replay or a ledger repair.
 ## Canonical migration directory
 
 At the time of this reconstruction record, `supabase/migrations/` contained **28 canonical
-history files** matching the archived ledger. A later owner-only Ads migration was added as a new
-pending migration; the directory now contains 29 SQL files. The history rehearsal continues to
-validate only the immutable archived 28-file set, while the current schema contract and
-production-fidelity pending-migration suite include the Ads migration.
+history files** matching the archived ledger. The owner-only Ads campaign migration and its
+forward credential-pattern repair were later added as pending migrations; the directory now
+contains 30 SQL files. The history rehearsal continues to validate only the immutable archived
+28-file set, while the current schema contract and production-fidelity pending-migration suite
+include both Ads migrations.
 
 | Change                                                             |  Count | Detail                                                                                                |
 | ------------------------------------------------------------------ | -----: | ----------------------------------------------------------------------------------------------------- |
@@ -62,7 +63,8 @@ Recorded validation results for the archived 28-file snapshot:
 - A later smoke-test DDL statement succeeds after the reconstructed history.
 - The archived reconciliation found 17/17 captured production rows to be exact filename and
   SQL-evidence matches; 11 then-current repository migrations were not present in that snapshot.
-  The later Ads migration is also pending, bringing the current repo-only pending count to 12.
+  The Ads campaign migration and subsequent credential-pattern repair are also pending, bringing
+  the current repo-only pending count to 13.
   This is archived, read-only evidence, not a live query performed by this test.
 
 These results verify local replayability and the recorded schema shape. They do **not** establish

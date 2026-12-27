@@ -4,7 +4,8 @@ import { PGlite } from '@electric-sql/pglite';
 
 const OWNER = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';
-const MIGRATION = 'supabase/migrations/20261220130500_growthos_ads_campaign_management.sql';
+const MIGRATION = 'supabase/migrations/20261225181921_growthos_ads_campaign_management.sql';
+const VALIDATION_FIX = 'supabase/migrations/20261225181922_ads_credential_pattern_repair.sql';
 const ENCRYPTED = 'v1.AAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAA.AA';
 const db = new PGlite();
 
@@ -40,6 +41,7 @@ try {
     grant execute on function public.growth_is_owner() to authenticated;
   `);
   await db.exec(await readFile(MIGRATION, 'utf8'));
+  await db.exec(await readFile(VALIDATION_FIX, 'utf8'));
 
   const grants = await db.query(`
     select
@@ -126,6 +128,17 @@ try {
     db.query(
       `select public.growth_ads_connect('meta_ads','123456789012345','Bad date','USD','${ENCRYPTED}',now() - interval '1 minute')`,
     ),
+  );
+  await assert.rejects(
+    () =>
+      db.query(
+        `select public.growth_ads_connect('google_ads','1234567890','Bad credential','NGN','v1x.AAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAA.AA')`,
+      ),
+    /invalid encrypted credential/,
+  );
+  assert.equal(
+    (await db.query(`select * from public.growth_ads_connection_status()`)).rows.length,
+    1,
   );
 
   await db.exec(`select set_config('request.jwt.claim.sub','${OTHER}',false);`);

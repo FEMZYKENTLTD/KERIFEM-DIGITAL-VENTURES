@@ -38,6 +38,7 @@ const notConfiguration = {
   GITHUB_RUN_ATTEMPT: 'injected by GitHub Actions',
   VERCEL_ENV: 'injected by Vercel',
   VERCEL_GIT_COMMIT_REF: 'injected by Vercel for the Git commit being deployed',
+  VERCEL_GIT_COMMIT_SHA: 'injected by Vercel for the commit SHA being deployed',
   BACKUP_WORKFLOW_RUN_ID: 'injected by GitHub Actions for the running backup workflow',
 };
 

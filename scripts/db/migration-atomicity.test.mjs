@@ -242,10 +242,10 @@ await test('wrapping that same work in a transaction leaves nothing behind', asy
   assert.equal(after, 0, `a transaction must roll back both tables, found ${after}`);
 });
 
-await test('all 24 non-historical migrations retain explicit transaction wrappers', async () => {
+await test('all 25 non-historical migrations retain explicit transaction wrappers', async () => {
   const { readdirSync } = await import('node:fs');
   const files = readdirSync(MIGRATIONS).filter((file) => file.endsWith('.sql'));
-  assert.equal(files.length, 29, `expected 29 canonical migrations, found ${files.length}`);
+  assert.equal(files.length, 30, `expected 30 canonical migrations, found ${files.length}`);
 
   const unwrappedNonHistorical = [];
   for (const file of files) {

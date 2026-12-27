@@ -5,13 +5,23 @@
  * - no events or identifiers are created/sent before explicit analytics opt-in
  * - session id: random, 30-minute rolling window, sessionStorage only
  * - visitor id: random first-party id, localStorage only, no fingerprinting
- * - no IP collection by this client, no third-party calls from this endpoint
+ * - no IP collection by this client; the first-party collector remains a separate destination
+ * - optional GTM forwarding is handled independently through a consent-gated sanitized dataLayer
  */
 import { ANALYTICS_CONSENT_CHANGE_EVENT, analyticsConsentGranted } from './consent';
+import { ATTRIBUTION_KEY, parseAttribution, sanitizeStoredAttribution } from '../attribution';
+import { pushGoogleTagManagerEvent } from './google-tag-manager';
+import {
+  isSafeAnalyticsId,
+  isSafeAnalyticsPath,
+  sanitizeCampaignValue,
+  sanitizeReferrerHost,
+  type CampaignField,
+} from './privacy';
 export const SESSION_KEY = 'kerifem-analytics-session-v1';
 export const VISITOR_KEY = 'kerifem-analytics-visitor-v1';
 export const SCROLL_KEY = 'kerifem-analytics-scroll-v1';
-export const ATTRIBUTION_STORAGE = 'kerifem-attribution-v1';
+export const ATTRIBUTION_STORAGE = ATTRIBUTION_KEY;
 
 const SESSION_TTL = 30 * 60 * 1000;
 const id = () =>
@@ -24,7 +34,7 @@ let memoryVisitor: string | null = null;
 
 if (typeof window !== 'undefined') {
   window.addEventListener(ANALYTICS_CONSENT_CHANGE_EVENT, (event) => {
-    if ((event as CustomEvent<string>).detail === 'declined') {
+    if ((event as CustomEvent<string | null>).detail !== 'accepted') {
       memorySession = null;
       memoryVisitor = null;
     }
@@ -35,11 +45,18 @@ export function getSessionId(now = Date.now()): string {
   try {
     const raw = window.sessionStorage.getItem(SESSION_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as { id: string; lastActive: number };
-      if (parsed?.id && now - (parsed.lastActive ?? 0) < SESSION_TTL) {
-        parsed.lastActive = now;
-        window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(parsed));
-        return parsed.id;
+      const parsed = JSON.parse(raw) as { id?: unknown; lastActive?: unknown };
+      const lastActive = parsed?.lastActive;
+      if (
+        isSafeAnalyticsId(parsed?.id) &&
+        typeof lastActive === 'number' &&
+        Number.isFinite(lastActive) &&
+        lastActive <= now &&
+        now - lastActive < SESSION_TTL
+      ) {
+        const active = { id: parsed.id, lastActive: now };
+        window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(active));
+        return active.id;
       }
     }
     const fresh = { id: id(), lastActive: now };
@@ -58,7 +75,7 @@ export function getSessionId(now = Date.now()): string {
 export function getVisitorId(): string {
   try {
     const existing = window.localStorage.getItem(VISITOR_KEY);
-    if (existing && existing.length <= 64) return existing;
+    if (isSafeAnalyticsId(existing)) return existing;
     const fresh = id();
     window.localStorage.setItem(VISITOR_KEY, fresh);
     return fresh;
@@ -71,26 +88,30 @@ export function getVisitorId(): string {
 export function referrerHost(): string | null {
   try {
     if (!document.referrer) return null;
-    const host = new URL(document.referrer).hostname.replace(/^www\./, '');
-    return host || null;
+    return sanitizeReferrerHost(new URL(document.referrer).hostname);
   } catch {
     return null;
   }
 }
 
 export function attribution(): Record<string, string | undefined> {
+  if (!analyticsConsentGranted()) return {};
   try {
     const raw = window.sessionStorage.getItem(ATTRIBUTION_STORAGE);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    const pick = (key: string) =>
-      typeof parsed?.[key] === 'string' ? (parsed[key] as string).slice(0, 120) : undefined;
+    let parsed = raw ? sanitizeStoredAttribution(JSON.parse(raw)) : undefined;
+    if (!parsed) {
+      const params = Object.fromEntries(new URLSearchParams(window.location.search).entries());
+      parsed = parseAttribution(params, window.location.pathname) ?? undefined;
+    }
+    if (!parsed) return {};
+    const pick = (key: keyof typeof parsed, field: CampaignField) =>
+      sanitizeCampaignValue(parsed?.[key], 120, field) ?? undefined;
     return {
-      utmSource: pick('source'),
-      utmMedium: pick('medium'),
-      utmCampaign: pick('campaign'),
-      utmContent: pick('content'),
-      utmTerm: pick('term'),
+      utmSource: pick('source', 'source'),
+      utmMedium: pick('medium', 'medium'),
+      utmCampaign: pick('campaign', 'campaign'),
+      utmContent: pick('content', 'content'),
+      utmTerm: pick('term', 'term'),
     };
   } catch {
     return {};
@@ -112,18 +133,39 @@ export type AnalyticsPayload = {
 
 export function track(payload: AnalyticsPayload): void {
   if (typeof window === 'undefined' || !analyticsConsentGranted()) return;
-  const path = payload.path.startsWith('/') ? payload.path : '/';
+  if (!isSafeAnalyticsPath(payload.path)) return;
+  const path = payload.path;
+  const campaign = attribution();
   const body = {
     event: payload.event,
     sessionId: getSessionId(),
     visitorId: getVisitorId(),
     path: path.slice(0, 300),
     referrerHost: referrerHost(),
-    ...attribution(),
+    ...campaign,
     scrollDepth: payload.scrollDepth,
     engagementMs: payload.engagementMs,
     service: payload.service ?? serviceFromPath(path),
   };
+  try {
+    pushGoogleTagManagerEvent({
+      event: payload.event,
+      path,
+      service: body.service,
+      scrollDepth: payload.scrollDepth,
+      engagementMs: payload.engagementMs,
+      referrerHost: body.referrerHost,
+      campaign: {
+        source: campaign.utmSource,
+        medium: campaign.utmMedium,
+        campaign: campaign.utmCampaign,
+        content: campaign.utmContent,
+        term: campaign.utmTerm,
+      },
+    });
+  } catch {
+    // Third-party tag failures never block the first-party collector or page.
+  }
   try {
     const blob = new Blob([JSON.stringify(body)], { type: 'application/json' });
     if (navigator.sendBeacon?.('/api/analytics/collect', blob)) return;

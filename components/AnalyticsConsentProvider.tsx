@@ -11,7 +11,9 @@ import {
 } from 'react';
 import { usePathname } from 'next/navigation';
 import {
+  ANALYTICS_CONSENT_CHANGE_EVENT,
   ANALYTICS_CONSENT_KEY,
+  clearAnalyticsTrackingData,
   readAnalyticsConsent,
   saveAnalyticsConsent,
   type AnalyticsConsentChoice,
@@ -72,9 +74,11 @@ function AnalyticsConsentPrompt({
         <p className="analytics-consent-kicker">PRIVACY CHOICE</p>
         <h2 id="analytics-consent-title">Optional analytics</h2>
         <p id="analytics-consent-description">
-          Accept to enable first-party visit and campaign measurement and, on production, Vercel
-          Analytics and Speed Insights. Decline to keep optional analytics off. The site and enquiry
-          form work either way; no advertising pixels are installed.
+          Allow to enable first-party visit and campaign measurement and, on the official production
+          site, the consent-gated Google Tag Manager container for Google Analytics 4 plus Vercel
+          Analytics and Speed Insights. Only allowlisted public paths and screened campaign labels
+          are shared; enquiry contents and budget-coded quote receipts are excluded. Decline to keep
+          optional analytics off. The site and enquiry form work either way.
         </p>
         {choice ? (
           <p className="analytics-consent-current">
@@ -123,13 +127,19 @@ export default function AnalyticsConsentProvider({ children }: { children: React
 
   useEffect(() => {
     const stored = readAnalyticsConsent();
+    if (stored !== 'accepted') {
+      clearAnalyticsTrackingData();
+      window.dispatchEvent(new CustomEvent(ANALYTICS_CONSENT_CHANGE_EVENT, { detail: stored }));
+    }
     setChoice(stored);
     setOpen(stored === null);
     setReady(true);
 
     const onStorage = (event: StorageEvent) => {
       if (event.key !== ANALYTICS_CONSENT_KEY && event.key !== null) return;
-      const next = readAnalyticsConsent();
+      const next = readAnalyticsConsent(event.newValue);
+      if (next !== 'accepted') clearAnalyticsTrackingData();
+      window.dispatchEvent(new CustomEvent(ANALYTICS_CONSENT_CHANGE_EVENT, { detail: next }));
       setChoice(next);
       setOpen(next === null);
     };

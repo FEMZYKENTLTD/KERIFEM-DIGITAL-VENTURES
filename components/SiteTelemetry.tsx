@@ -4,17 +4,17 @@ import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { useAnalyticsConsent } from '@/components/AnalyticsConsentProvider';
 import { usePathname } from 'next/navigation';
+import { isSafeAnalyticsPath, sanitizeAnalyticsUrl } from '@/lib/analytics/privacy';
 
 function stripUrlParameters<T extends { url: string }>(event: T): T | null {
-  const url = new URL(event.url, window.location.origin);
-  if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) return null;
-  return { ...event, url: event.url.replace(/[?#].*$/, '') };
+  const url = sanitizeAnalyticsUrl(event.url, window.location.origin);
+  return url ? { ...event, url } : null;
 }
 
 export default function SiteTelemetry() {
   const analyticsEnabled = useAnalyticsConsent();
   const pathname = usePathname();
-  if (!analyticsEnabled || pathname === '/admin' || pathname.startsWith('/admin/')) return null;
+  if (!analyticsEnabled || !isSafeAnalyticsPath(pathname)) return null;
 
   return (
     <>
