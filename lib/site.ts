@@ -12,10 +12,17 @@ export const BRAND = {
 /** Keep the established canonical domain on Vercel production, but never index previews. */
 const productionOrigin =
   process.env.VERCEL_ENV === 'production' ? 'https://kerifem-digital-ventures.vercel.app' : '';
-const configuredOrigin = process.env.NEXT_PUBLIC_SITE_URL || productionOrigin;
+// SITE_URL (server-side, not inlined at build time) takes precedence for
+// runtime configuration; NEXT_PUBLIC_SITE_URL is the inlined build-time
+// fallback for client-side consumers.
+const configuredOrigin =
+  process.env.SITE_URL || process.env.NEXT_PUBLIC_SITE_URL || productionOrigin;
 export const SITE_URL = (configuredOrigin || 'http://localhost:3000').replace(/\/$/, '');
-export const INDEXABLE =
-  Boolean(configuredOrigin) && (!process.env.VERCEL_ENV || process.env.VERCEL_ENV === 'production');
+// Indexable when an explicit origin is configured (SITE_URL or
+// NEXT_PUBLIC_SITE_URL) — this opts in for local runs and any deployment
+// that sets the origin. On Vercel, the production domain is only used in
+// production, so previews without an explicit origin stay unindexed.
+export const INDEXABLE = Boolean(configuredOrigin) && configuredOrigin !== 'http://localhost:3000';
 
 export const CONTACT = {
   email: {

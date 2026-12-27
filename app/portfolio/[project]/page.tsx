@@ -5,6 +5,11 @@ import { cases } from '@/lib/cases';
 import { work } from '@/lib/corporate';
 import { Intro, Quote } from '@/components/Corporate';
 import { pageMetadata } from '@/lib/metadata';
+import JsonLd from '@/components/seo/JsonLd';
+import { breadcrumbSchema } from '@/lib/schema';
+
+// Must read SITE_URL at request time (server-side env var), so no prerender.
+export const dynamic = 'force-dynamic';
 
 type Props = { params: Promise<{ project: string }> };
 export const generateStaticParams = () => cases.map(({ id }) => ({ project: id }));
@@ -41,6 +46,13 @@ export default async function CasePage({ params }: Props) {
   const { project, study } = load((await params).project);
   return (
     <div className="kv-wrap kv-bottom">
+      <JsonLd
+        data={breadcrumbSchema([
+          { name: 'Home', href: '/' },
+          { name: 'Portfolio', href: '/portfolio' },
+          { name: project.title, href: `/portfolio/${study.id}` },
+        ])}
+      />
       <Intro label={project.category} title={project.title} copy={project.copy} />
       <p className="kv-label">{study.status}</p>
       <div className="kv-story">

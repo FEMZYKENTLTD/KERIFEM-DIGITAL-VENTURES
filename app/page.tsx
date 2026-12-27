@@ -9,6 +9,15 @@ import StudioImageParallax from '@/components/StudioImageParallax';
 import ServicePricing from '@/components/ServicePricing';
 import ServicePriceGrid from '@/components/ServicePriceGrid';
 import { OVERALL_SERVICE_BUDGET_BAND } from '@/lib/service-pricing';
+import { pageMetadata } from '@/lib/metadata';
+
+export const dynamic = "force-dynamic"
+
+export const metadata = pageMetadata(
+  'Digital Solutions & Intelligent Systems',
+  'KERIFEM DIGITAL VENTURES builds custom software, websites, AI integrations, API automation and digital design for businesses and teams worldwide.',
+  '/',
+);
 
 const homeServiceLinks = [
   ['Software', 'software'],
