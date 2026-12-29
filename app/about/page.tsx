@@ -2,7 +2,7 @@ import Image from 'next/image';
 import { aboutContent, founderStudies } from '@/lib/about-content';
 import { Intro, Quote } from '@/components/Corporate';
 import { pageMetadata } from '@/lib/metadata';
-export const dynamic = "force-dynamic"
+export const dynamic = 'force-dynamic';
 
 export const metadata = pageMetadata(
   'About',

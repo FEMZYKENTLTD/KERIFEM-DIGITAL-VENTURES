@@ -34,11 +34,7 @@ function freePort(): Promise<number> {
   });
 }
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import {
-  createMcpServer,
-  MCP_SERVER_NAME,
-  MCP_TOOL_NAMES,
-} from '../lib/mcp/server';
+import { createMcpServer, MCP_SERVER_NAME, MCP_TOOL_NAMES } from '../lib/mcp/server';
 import {
   RATE_LIMIT_MAX_REQUESTS,
   createRateLimiter,
@@ -69,9 +65,7 @@ let HOST = '127.0.0.1';
 
 type MockRedis = { store: Map<string, number>; failNext: boolean };
 
-function startMockUpstash(
-  port: number,
-): Promise<{ server: Server; redis: MockRedis }> {
+function startMockUpstash(port: number): Promise<{ server: Server; redis: MockRedis }> {
   const redis: MockRedis = { store: new Map(), failNext: false };
   const server = createServer((req, res) => {
     let raw = '';
@@ -144,10 +138,7 @@ async function testInitializationAndDiscovery() {
   const { InMemoryTransport } = await import('@modelcontextprotocol/sdk/inMemory.js');
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await server.connect(serverTransport);
-  const client = new Client(
-    { name: 'mcp-test-client', version: '1.0.0' },
-    { capabilities: {} },
-  );
+  const client = new Client({ name: 'mcp-test-client', version: '1.0.0' }, { capabilities: {} });
   await client.connect(clientTransport);
 
   const initialized = await client.getServerVersion();
@@ -245,13 +236,7 @@ async function testPublicDataBoundaries() {
   }
   // Service summaries carry only allowlisted fields.
   for (const service of summaries) {
-    assert.deepEqual(Object.keys(service).sort(), [
-      'name',
-      'slug',
-      'summary',
-      'title',
-      'url',
-    ]);
+    assert.deepEqual(Object.keys(service).sort(), ['name', 'slug', 'summary', 'title', 'url']);
   }
 }
 
@@ -450,11 +435,7 @@ async function testLiveEndpoint(mock: { redis: MockRedis }) {
     { host: HOST, 'x-forwarded-for': '203.0.113.11' },
   );
   assert.equal(cached.status, 200);
-  assert.equal(
-    cached.headers.get('cache-control'),
-    'no-store',
-    'MCP responses are never cached',
-  );
+  assert.equal(cached.headers.get('cache-control'), 'no-store', 'MCP responses are never cached');
 }
 
 /* ------------------------------------------------------------------ */
@@ -480,20 +461,16 @@ async function main() {
   BASE = `http://127.0.0.1:${MCP_PORT}`;
 
   const mock = await startMockUpstash(MOCK_UPSTASH_PORT);
-  const server = spawn(
-    'npx',
-    ['next', 'start', '-p', String(MCP_PORT)],
-    {
-      cwd: process.cwd(),
-      env: {
-        ...process.env,
-        UPSTASH_REDIS_REST_URL: `http://127.0.0.1:${MOCK_UPSTASH_PORT}`,
-        UPSTASH_REDIS_REST_TOKEN: 'test-token',
-        NEXT_PUBLIC_SITE_URL: BASE,
-      },
-      stdio: 'ignore',
+  const server = spawn('npx', ['next', 'start', '-p', String(MCP_PORT)], {
+    cwd: process.cwd(),
+    env: {
+      ...process.env,
+      UPSTASH_REDIS_REST_URL: `http://127.0.0.1:${MOCK_UPSTASH_PORT}`,
+      UPSTASH_REDIS_REST_TOKEN: 'test-token',
+      NEXT_PUBLIC_SITE_URL: BASE,
     },
-  );
+    stdio: 'ignore',
+  });
   try {
     await waitForPort(MCP_PORT);
     await testLiveEndpoint(mock);

@@ -12,10 +12,7 @@ import { serviceFunnel } from '@/lib/service-funnel';
 import { BRAND, CONTACT, SITE_URL } from '@/lib/site';
 import { z } from 'zod';
 
-export const SERVICE_SLUGS = services.map(([slug]) => slug) as [
-  string,
-  ...string[],
-];
+export const SERVICE_SLUGS = services.map(([slug]) => slug) as [string, ...string[]];
 
 export const serviceSummarySchema = z.object({
   slug: z.string(),
@@ -205,13 +202,7 @@ export function searchServices(query?: string) {
   const all = listServiceSummaries();
   if (!query?.trim()) return all;
   return all.filter((service) =>
-    matches(
-      query,
-      service.name,
-      service.title,
-      service.summary,
-      service.slug,
-    ),
+    matches(query, service.name, service.title, service.summary, service.slug),
   );
 }
 
@@ -219,13 +210,6 @@ export function searchPortfolio(query?: string) {
   const all = listPortfolioEntries();
   if (!query?.trim()) return all;
   return all.filter((entry) =>
-    matches(
-      query,
-      entry.id,
-      entry.status,
-      entry.problem,
-      entry.solution,
-      entry.features.join(' '),
-    ),
+    matches(query, entry.id, entry.status, entry.problem, entry.solution, entry.features.join(' ')),
   );
 }

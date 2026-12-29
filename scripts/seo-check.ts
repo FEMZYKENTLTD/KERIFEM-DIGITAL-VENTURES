@@ -77,19 +77,13 @@ function extractJsonLd(html: string): any[] {
 }
 
 function metaContent(html: string, selector: string): string | null {
-  const pattern = new RegExp(
-    `<meta[^>]*${selector}[^>]*content="([^"]*)"`,
-    'i',
-  );
+  const pattern = new RegExp(`<meta[^>]*${selector}[^>]*content="([^"]*)"`, 'i');
   const match = pattern.exec(html);
   return match ? match[1] : null;
 }
 
 function linkHref(html: string, rel: string): string | null {
-  const pattern = new RegExp(
-    `<link[^>]*rel="${rel}"[^>]*href="([^"]*)"`,
-    'i',
-  );
+  const pattern = new RegExp(`<link[^>]*rel="${rel}"[^>]*href="([^"]*)"`, 'i');
   const match = pattern.exec(html);
   return match ? match[1] : null;
 }
@@ -122,10 +116,7 @@ async function testSitemap() {
   }
   // Every expected public page is present.
   for (const path of publicPages) {
-    assert.ok(
-      urls.includes(`${SITE_URL}${path}`),
-      `sitemap includes ${path}`,
-    );
+    assert.ok(urls.includes(`${SITE_URL}${path}`), `sitemap includes ${path}`);
   }
 }
 
@@ -170,11 +161,7 @@ async function testCanonicalsAndMetadata() {
     const description = metaContent(html, 'name="description"');
     assert.ok(description && description.length > 0, `${path} has a description`);
 
-    assert.equal(
-      titles.has(title!),
-      false,
-      `title is unique: "${title}" (${path})`,
-    );
+    assert.equal(titles.has(title!), false, `title is unique: "${title}" (${path})`);
     titles.set(title!, path);
     assert.equal(
       descriptions.has(description!),
@@ -210,11 +197,7 @@ async function testJsonLd() {
     assert.ok(types.includes('Service'), `${slug} has Service JSON-LD`);
     assert.ok(types.includes('FAQPage'), `${slug} has FAQPage JSON-LD`);
     assert.ok(types.includes('BreadcrumbList'), `${slug} has BreadcrumbList JSON-LD`);
-    assert.equal(
-      new Set(types).size,
-      types.length,
-      `${slug} has no duplicate JSON-LD blocks`,
-    );
+    assert.equal(new Set(types).size, types.length, `${slug} has no duplicate JSON-LD blocks`);
     const service = blocks.find((block) => block['@type'] === 'Service');
     assert.ok(service.provider?.name, `${slug} Service JSON-LD has a provider`);
   }
@@ -301,15 +284,11 @@ async function main() {
   SITE_URL = site.SITE_URL;
   BRAND = site.BRAND;
 
-  const server = spawn(
-    'npx',
-    ['next', 'start', '-p', String(SEO_PORT)],
-    {
-      cwd: process.cwd(),
-      env: { ...process.env, SITE_URL: BASE },
-      stdio: 'ignore',
-    },
-  );
+  const server = spawn('npx', ['next', 'start', '-p', String(SEO_PORT)], {
+    cwd: process.cwd(),
+    env: { ...process.env, SITE_URL: BASE },
+    stdio: 'ignore',
+  });
   try {
     await waitForPort(SEO_PORT);
     await testSitemap();

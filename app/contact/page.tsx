@@ -3,7 +3,7 @@ import ContactForm from '@/components/ContactForm';
 import { pageMetadata } from '@/lib/metadata';
 import { CONTACT } from '@/lib/site';
 import { services } from '@/lib/services';
-export const dynamic = "force-dynamic"
+export const dynamic = 'force-dynamic';
 
 export const metadata = pageMetadata(
   'Request a Quote',

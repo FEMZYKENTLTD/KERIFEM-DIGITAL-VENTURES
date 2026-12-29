@@ -11,7 +11,7 @@ import ServicePriceGrid from '@/components/ServicePriceGrid';
 import { OVERALL_SERVICE_BUDGET_BAND } from '@/lib/service-pricing';
 import { pageMetadata } from '@/lib/metadata';
 
-export const dynamic = "force-dynamic"
+export const dynamic = 'force-dynamic';
 
 export const metadata = pageMetadata(
   'Digital Solutions & Intelligent Systems',

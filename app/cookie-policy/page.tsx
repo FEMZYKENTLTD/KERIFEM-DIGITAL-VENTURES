@@ -2,7 +2,7 @@ import LegalPage from '@/components/ui/LegalPage';
 import { COOKIE_POLICY } from '@/lib/legal';
 import { pageMetadata } from '@/lib/metadata';
 
-export const dynamic = "force-dynamic"
+export const dynamic = 'force-dynamic';
 
 export const metadata = pageMetadata(
   COOKIE_POLICY.title,

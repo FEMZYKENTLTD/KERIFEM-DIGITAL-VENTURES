@@ -43,7 +43,11 @@ function normalizeHost(host: string): string {
 
 function allowedHosts(): string[] {
   const hosts = new Set<string>();
-  const candidates = [SITE_URL, process.env.VERCEL_URL, 'https://kerifem-digital-ventures.vercel.app'];
+  const candidates = [
+    SITE_URL,
+    process.env.VERCEL_URL,
+    'https://kerifem-digital-ventures.vercel.app',
+  ];
   for (const candidate of candidates) {
     if (!candidate) continue;
     try {
@@ -96,7 +100,10 @@ async function handleMcp(request: NextRequest): Promise<NextResponse> {
   const { client: rateLimiter, reason } = resolveRateLimiter();
   if (!rateLimiter) {
     // Fail closed: without a working distributed limiter, reject the request.
-    return jsonError(503, reason === 'not_configured' ? 'rate_limiter_unavailable' : 'rate_limiter_unavailable');
+    return jsonError(
+      503,
+      reason === 'not_configured' ? 'rate_limiter_unavailable' : 'rate_limiter_unavailable',
+    );
   }
   let decision;
   try {
