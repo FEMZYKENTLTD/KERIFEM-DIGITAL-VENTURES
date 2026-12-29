@@ -2,6 +2,8 @@ import { Intro, Work } from '@/components/Corporate';
 import { ArrowUpRight } from 'lucide-react';
 import { GraphicsGallery } from '@/components/GraphicsGallery';
 import { pageMetadata } from '@/lib/metadata';
+export const dynamic = "force-dynamic"
+
 export const metadata = pageMetadata(
   'Portfolio',
   'Explore software projects, graphics-design work and visual case studies from KERIFEM DIGITAL VENTURES.',

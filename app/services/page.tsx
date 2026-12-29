@@ -5,6 +5,8 @@ import { serviceFunnel } from '@/lib/service-funnel';
 import ServicePricing from '@/components/ServicePricing';
 import { pageMetadata } from '@/lib/metadata';
 import { OVERALL_SERVICE_BUDGET_BAND } from '@/lib/service-pricing';
+export const dynamic = "force-dynamic"
+
 export const metadata = pageMetadata(
   'Services & USD Pricing',
   'Custom software, WordPress, AI integrations, API automation, graphics, documentation and technical training.',
