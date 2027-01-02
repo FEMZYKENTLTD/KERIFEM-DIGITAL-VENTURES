@@ -1,91 +1,2551 @@
 {
-  "measuredAt": "2026-12-07T01:35:54.082Z",
-  "base": "http://127.0.0.1:3200",
+  "measuredAt": "2027-01-02T15:18:58.163Z",
+  "base": "http://127.0.0.1:3212",
   "results": [
     {
       "profile": "desktop",
       "route": "/",
-      "loadMs": 227,
-      "lcpMs": 3096,
+      "loadMs": 288,
+      "lcpMs": 748,
       "lcpElement": "span",
       "cls": 0,
-      "requests": 24,
-      "totalKB": 45,
+      "clsShifts": [],
+      "fontsReady": "loaded",
+      "playedFonts": [],
+      "revealHidden": 0,
+      "pageHeightDelta": 0,
+      "moved": [],
+      "growing": [],
+      "trace": [
+        {
+          "t": 330,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            520,
+            606,
+            -1,
+            -1,
+            6412
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 583,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            520,
+            606,
+            -1,
+            -1,
+            6412
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 847,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            520,
+            606,
+            -1,
+            -1,
+            6412
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 4827,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            520,
+            606,
+            -1,
+            -1,
+            6412
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        }
+      ],
+      "inpMs": 32,
+      "requests": 37,
+      "totalKB": 1345,
       "imageKB": 44,
-      "jsKB": 1,
-      "cssKB": 0,
+      "jsKB": 728,
+      "cssKB": 133,
       "fullSizeGraphicsLoaded": 0
     },
     {
       "profile": "desktop",
       "route": "/portfolio",
-      "loadMs": 298,
-      "lcpMs": 1068,
+      "loadMs": 252,
+      "lcpMs": 484,
       "lcpElement": "h1",
       "cls": 0,
-      "requests": 42,
-      "totalKB": 270,
-      "imageKB": 270,
-      "jsKB": 1,
-      "cssKB": 0,
+      "clsShifts": [],
+      "fontsReady": "loaded",
+      "playedFonts": [],
+      "revealHidden": 0,
+      "pageHeightDelta": 31,
+      "moved": [
+        {
+          "key": "p.kv-stack",
+          "dy": 31,
+          "dx": 0,
+          "dh": 0,
+          "from": [
+            1375,
+            123,
+            1194,
+            23
+          ],
+          "to": [
+            1406,
+            123,
+            1194,
+            23
+          ]
+        },
+        {
+          "key": "a.kv-text-link.ml-4",
+          "dy": 31,
+          "dx": 0,
+          "dh": 0,
+          "from": [
+            1415,
+            139,
+            94,
+            20
+          ],
+          "to": [
+            1446,
+            139,
+            94,
+            20
+          ]
+        },
+        {
+          "key": "div.kv-shot-grid",
+          "dy": 31,
+          "dx": 0,
+          "dh": 0,
+          "from": [
+            1457,
+            101,
+            1238,
+            392
+          ],
+          "to": [
+            1488,
+            101,
+            1238,
+            392
+          ]
+        },
+        {
+          "key": "a.kv-project-image",
+          "dy": 31,
+          "dx": 0,
+          "dh": 0,
+          "from": [
+            1457,
+            123,
+            290,
+            145
+          ],
+          "to": [
+            1488,
+            123,
+            290,
+            145
+          ]
+        },
+        {
+          "key": "div.kv-footer-signal-line",
+          "dy": 31,
+          "dx": 0,
+          "dh": 0,
+          "from": [
+            9929,
+            160,
+            1138,
+            1
+          ],
+          "to": [
+            9960,
+            160,
+            1138,
+            1
+          ]
+        },
+        {
+          "key": "div.kv-links",
+          "dy": 31,
+          "dx": 0,
+          "dh": 0,
+          "from": [
+            10023,
+            1045,
+            295,
+            20
+          ],
+          "to": [
+            10054,
+            1045,
+            295,
+            20
+          ]
+        }
+      ],
+      "growing": [
+        {
+          "key": "body.bg-ink.text-white.antialiased",
+          "dy": 0,
+          "dx": 0,
+          "dh": 31,
+          "from": [
+            0,
+            0,
+            1440,
+            10142
+          ],
+          "to": [
+            0,
+            0,
+            1440,
+            10173
+          ]
+        },
+        {
+          "key": "section.kv-section",
+          "dy": 0,
+          "dx": 0,
+          "dh": 31,
+          "from": [
+            738,
+            100,
+            1240,
+            514
+          ],
+          "to": [
+            738,
+            100,
+            1240,
+            545
+          ]
+        },
+        {
+          "key": "div.kv-wrap",
+          "dy": 0,
+          "dx": 0,
+          "dh": 30,
+          "from": [
+            84,
+            100,
+            1240,
+            9827
+          ],
+          "to": [
+            84,
+            100,
+            1240,
+            9857
+          ]
+        },
+        {
+          "key": "div.graphics-gallery-wrap",
+          "dy": 0,
+          "dx": 0,
+          "dh": 30,
+          "from": [
+            898,
+            100,
+            1240,
+            298
+          ],
+          "to": [
+            898,
+            100,
+            1240,
+            328
+          ]
+        }
+      ],
+      "trace": [
+        {
+          "t": 279,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            8594,
+            392,
+            10142
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 533,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            8594,
+            392,
+            10173
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 780,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            8594,
+            392,
+            10173
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 4719,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            8594,
+            392,
+            10173
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        }
+      ],
+      "inpMs": 24,
+      "requests": 48,
+      "totalKB": 1444,
+      "imageKB": 282,
+      "jsKB": 727,
+      "cssKB": 133,
+      "fullSizeGraphicsLoaded": 0
+    },
+    {
+      "profile": "desktop",
+      "route": "/services/design",
+      "loadMs": 212,
+      "lcpMs": 608,
+      "lcpElement": "h1",
+      "cls": 0,
+      "clsShifts": [],
+      "fontsReady": "loaded",
+      "playedFonts": [],
+      "revealHidden": 0,
+      "pageHeightDelta": 0,
+      "moved": [],
+      "growing": [],
+      "trace": [
+        {
+          "t": 263,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            366,
+            377,
+            -1,
+            -1,
+            6707
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 515,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            366,
+            377,
+            -1,
+            -1,
+            6707
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 763,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            366,
+            377,
+            -1,
+            -1,
+            6707
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 3772,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            366,
+            377,
+            -1,
+            -1,
+            6707
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        }
+      ],
+      "inpMs": 16,
+      "requests": 35,
+      "totalKB": 1346,
+      "imageKB": 20,
+      "jsKB": 728,
+      "cssKB": 133,
       "fullSizeGraphicsLoaded": 0
     },
     {
       "profile": "desktop",
       "route": "/contact",
-      "loadMs": 202,
-      "lcpMs": 1024,
+      "loadMs": 235,
+      "lcpMs": 448,
       "lcpElement": "h1",
       "cls": 0,
-      "requests": 24,
-      "totalKB": 8,
+      "clsShifts": [],
+      "fontsReady": "loaded",
+      "playedFonts": [],
+      "revealHidden": 0,
+      "pageHeightDelta": 0,
+      "moved": [],
+      "growing": [],
+      "trace": [
+        {
+          "t": 260,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            2154
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 511,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            2154
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 761,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            2154
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 1012,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            2154
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 3883,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            2154
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        }
+      ],
+      "inpMs": null,
+      "requests": 39,
+      "totalKB": 1408,
       "imageKB": 8,
-      "jsKB": 1,
-      "cssKB": 0,
+      "jsKB": 841,
+      "cssKB": 133,
       "fullSizeGraphicsLoaded": 0
     },
     {
       "profile": "mobile",
       "route": "/",
-      "loadMs": 1560,
-      "lcpMs": 1984,
+      "loadMs": 3229,
+      "lcpMs": 1184,
       "lcpElement": "span",
       "cls": 0,
-      "requests": 21,
-      "totalKB": 15,
+      "clsShifts": [],
+      "fontsReady": "loaded",
+      "playedFonts": [],
+      "revealHidden": 0,
+      "pageHeightDelta": 0,
+      "moved": [],
+      "growing": [],
+      "trace": [
+        {
+          "t": 3261,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1316,
+            1525,
+            -1,
+            -1,
+            10110
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 3511,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1316,
+            1525,
+            -1,
+            -1,
+            10110
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 3761,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1316,
+            1525,
+            -1,
+            -1,
+            10110
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 4011,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1316,
+            1525,
+            -1,
+            -1,
+            10110
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 4261,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1316,
+            1525,
+            -1,
+            -1,
+            10110
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 4512,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1316,
+            1525,
+            -1,
+            -1,
+            10110
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 4761,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1316,
+            1525,
+            -1,
+            -1,
+            10110
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 5011,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1316,
+            1525,
+            -1,
+            -1,
+            10110
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 5261,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1316,
+            1525,
+            -1,
+            -1,
+            10110
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 5511,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1316,
+            1525,
+            -1,
+            -1,
+            10110
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 5761,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1316,
+            1525,
+            -1,
+            -1,
+            10110
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 6011,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1316,
+            1525,
+            -1,
+            -1,
+            10110
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 6265,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1316,
+            1525,
+            -1,
+            -1,
+            10110
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 6511,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1316,
+            1525,
+            -1,
+            -1,
+            10110
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 6761,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1316,
+            1525,
+            -1,
+            -1,
+            10110
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 7011,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1316,
+            1525,
+            -1,
+            -1,
+            10110
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 7261,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1316,
+            1525,
+            -1,
+            -1,
+            10110
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 7511,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1316,
+            1525,
+            -1,
+            -1,
+            10110
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 7761,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1316,
+            1525,
+            -1,
+            -1,
+            10110
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 8011,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1316,
+            1525,
+            -1,
+            -1,
+            10110
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 8261,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1316,
+            1525,
+            -1,
+            -1,
+            10110
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 8511,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1316,
+            1525,
+            -1,
+            -1,
+            10110
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 8761,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1316,
+            1525,
+            -1,
+            -1,
+            10110
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 9011,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1316,
+            1525,
+            -1,
+            -1,
+            10110
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 9261,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1316,
+            1525,
+            -1,
+            -1,
+            10110
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        }
+      ],
+      "inpMs": 40,
+      "requests": 29,
+      "totalKB": 1052,
       "imageKB": 15,
-      "jsKB": 1,
-      "cssKB": 0,
+      "jsKB": 535,
+      "cssKB": 107,
       "fullSizeGraphicsLoaded": 0
     },
     {
       "profile": "mobile",
       "route": "/portfolio",
-      "loadMs": 2047,
-      "lcpMs": 1048,
-      "lcpElement": "h1",
+      "loadMs": 2425,
+      "lcpMs": 2524,
+      "lcpElement": "p",
       "cls": 0,
-      "requests": 29,
-      "totalKB": 112,
-      "imageKB": 112,
-      "jsKB": 1,
-      "cssKB": 0,
+      "clsShifts": [],
+      "fontsReady": "loaded",
+      "playedFonts": [],
+      "revealHidden": 0,
+      "pageHeightDelta": 31,
+      "moved": [
+        {
+          "key": "p.kv-stack",
+          "dy": 31,
+          "dx": 0,
+          "dh": 0,
+          "from": [
+            1424,
+            39,
+            312,
+            23
+          ],
+          "to": [
+            1455,
+            39,
+            312,
+            23
+          ]
+        },
+        {
+          "key": "a.kv-text-link.ml-4",
+          "dy": 31,
+          "dx": 0,
+          "dh": 0,
+          "from": [
+            1464,
+            55,
+            94,
+            20
+          ],
+          "to": [
+            1495,
+            55,
+            94,
+            20
+          ]
+        },
+        {
+          "key": "div.kv-shot-grid",
+          "dy": 31,
+          "dx": 0,
+          "dh": 0,
+          "from": [
+            1506,
+            17,
+            356,
+            1222
+          ],
+          "to": [
+            1537,
+            17,
+            356,
+            1222
+          ]
+        },
+        {
+          "key": "a.kv-project-image",
+          "dy": 31,
+          "dx": 0,
+          "dh": 0,
+          "from": [
+            1506,
+            39,
+            312,
+            156
+          ],
+          "to": [
+            1537,
+            39,
+            312,
+            156
+          ]
+        },
+        {
+          "key": "div.kv-footer-signal-line",
+          "dy": 31,
+          "dx": 0,
+          "dh": 0,
+          "from": [
+            12301,
+            76,
+            256,
+            1
+          ],
+          "to": [
+            12332,
+            76,
+            256,
+            1
+          ]
+        },
+        {
+          "key": "div.kv-footer-bottom",
+          "dy": 31,
+          "dx": 0,
+          "dh": 0,
+          "from": [
+            12520,
+            16,
+            358,
+            140
+          ],
+          "to": [
+            12551,
+            16,
+            358,
+            140
+          ]
+        }
+      ],
+      "growing": [
+        {
+          "key": "body.bg-ink.text-white.antialiased",
+          "dy": 0,
+          "dx": 0,
+          "dh": 31,
+          "from": [
+            0,
+            0,
+            390,
+            12661
+          ],
+          "to": [
+            0,
+            0,
+            390,
+            12692
+          ]
+        },
+        {
+          "key": "div.kv-wrap",
+          "dy": 0,
+          "dx": 0,
+          "dh": 31,
+          "from": [
+            73,
+            16,
+            358,
+            12210
+          ],
+          "to": [
+            73,
+            16,
+            358,
+            12241
+          ]
+        },
+        {
+          "key": "section.kv-section",
+          "dy": 0,
+          "dx": 0,
+          "dh": 30,
+          "from": [
+            731,
+            16,
+            358,
+            524
+          ],
+          "to": [
+            731,
+            16,
+            358,
+            554
+          ]
+        },
+        {
+          "key": "div.graphics-gallery-wrap",
+          "dy": 0,
+          "dx": 0,
+          "dh": 30,
+          "from": [
+            852,
+            16,
+            358,
+            364
+          ],
+          "to": [
+            852,
+            16,
+            358,
+            394
+          ]
+        }
+      ],
+      "trace": [
+        {
+          "t": 2442,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            10963,
+            1222,
+            12661
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 2692,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            10963,
+            1222,
+            12692
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 2942,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            10963,
+            1222,
+            12692
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 3192,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            10963,
+            1222,
+            12692
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 3442,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            10963,
+            1222,
+            12692
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 3692,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            10963,
+            1222,
+            12692
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 3942,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            10963,
+            1222,
+            12692
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 4192,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            10963,
+            1222,
+            12692
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 4442,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            10963,
+            1222,
+            12692
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 4692,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            10963,
+            1222,
+            12692
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 4942,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            10963,
+            1222,
+            12692
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 5192,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            10963,
+            1222,
+            12692
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 5442,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            10963,
+            1222,
+            12692
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 5692,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            10963,
+            1222,
+            12692
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 5942,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            10963,
+            1222,
+            12692
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 6192,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            10963,
+            1222,
+            12692
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 6442,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            10963,
+            1222,
+            12692
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 6693,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            10963,
+            1222,
+            12692
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 6942,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            10963,
+            1222,
+            12692
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 7192,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            10963,
+            1222,
+            12692
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 7442,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            10963,
+            1222,
+            12692
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 7692,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            10963,
+            1222,
+            12692
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 7942,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            10963,
+            1222,
+            12692
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 8192,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            10963,
+            1222,
+            12692
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 8442,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            10963,
+            1222,
+            12692
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "11px",
+            "lines": 1
+          }
+        }
+      ],
+      "inpMs": 104,
+      "requests": 27,
+      "totalKB": 985,
+      "imageKB": 118,
+      "jsKB": 523,
+      "cssKB": 107,
+      "fullSizeGraphicsLoaded": 0
+    },
+    {
+      "profile": "mobile",
+      "route": "/services/design",
+      "loadMs": 2432,
+      "lcpMs": 2496,
+      "lcpElement": "p",
+      "cls": 0,
+      "clsShifts": [],
+      "fontsReady": "loaded",
+      "playedFonts": [],
+      "revealHidden": 0,
+      "pageHeightDelta": 0,
+      "moved": [],
+      "growing": [],
+      "trace": [
+        {
+          "t": 2471,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1006,
+            737,
+            -1,
+            -1,
+            9464
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 2722,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1006,
+            737,
+            -1,
+            -1,
+            9464
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 2972,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1006,
+            737,
+            -1,
+            -1,
+            9464
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 3222,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1006,
+            737,
+            -1,
+            -1,
+            9464
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 3472,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1006,
+            737,
+            -1,
+            -1,
+            9464
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 3722,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1006,
+            737,
+            -1,
+            -1,
+            9464
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 3972,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1006,
+            737,
+            -1,
+            -1,
+            9464
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 4222,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1006,
+            737,
+            -1,
+            -1,
+            9464
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 4472,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1006,
+            737,
+            -1,
+            -1,
+            9464
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 4722,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1006,
+            737,
+            -1,
+            -1,
+            9464
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 4972,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1006,
+            737,
+            -1,
+            -1,
+            9464
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 5222,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1006,
+            737,
+            -1,
+            -1,
+            9464
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 5472,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1006,
+            737,
+            -1,
+            -1,
+            9464
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 5722,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1006,
+            737,
+            -1,
+            -1,
+            9464
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 5972,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1006,
+            737,
+            -1,
+            -1,
+            9464
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 6222,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1006,
+            737,
+            -1,
+            -1,
+            9464
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 6494,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1006,
+            737,
+            -1,
+            -1,
+            9464
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 6722,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1006,
+            737,
+            -1,
+            -1,
+            9464
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 6972,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1006,
+            737,
+            -1,
+            -1,
+            9464
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 7222,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1006,
+            737,
+            -1,
+            -1,
+            9464
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 7472,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1006,
+            737,
+            -1,
+            -1,
+            9464
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 7722,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1006,
+            737,
+            -1,
+            -1,
+            9464
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 7972,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1006,
+            737,
+            -1,
+            -1,
+            9464
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 8222,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1006,
+            737,
+            -1,
+            -1,
+            9464
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 8472,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            1006,
+            737,
+            -1,
+            -1,
+            9464
+          ],
+          "probe": {
+            "family": "monospace",
+            "size": "14px",
+            "lines": 1
+          }
+        }
+      ],
+      "inpMs": 16,
+      "requests": 23,
+      "totalKB": 893,
+      "imageKB": 6,
+      "jsKB": 505,
+      "cssKB": 107,
       "fullSizeGraphicsLoaded": 0
     },
     {
       "profile": "mobile",
       "route": "/contact",
-      "loadMs": 1624,
-      "lcpMs": 728,
+      "loadMs": 2151,
+      "lcpMs": 2244,
       "lcpElement": "p",
       "cls": 0,
+      "clsShifts": [],
+      "fontsReady": "loaded",
+      "playedFonts": [],
+      "revealHidden": 0,
+      "pageHeightDelta": 0,
+      "moved": [],
+      "growing": [],
+      "trace": [
+        {
+          "t": 2228,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            3517
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 2478,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            3517
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 2729,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            3517
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 2978,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            3517
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 3228,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            3517
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 3478,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            3517
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 3728,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            3517
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 3978,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            3517
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 4228,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            3517
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 4478,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            3517
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 4728,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            3517
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 4978,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            3517
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 5228,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            3517
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 5478,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            3517
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 5728,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            3517
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 5978,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            3517
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 6228,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            3517
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 6478,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            3517
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 6728,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            3517
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 6978,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            3517
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 7228,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            3517
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 7478,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            3517
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 7728,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            3517
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 7978,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            3517
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        },
+        {
+          "t": 8228,
+          "fonts": "loaded",
+          "ready": [],
+          "heights": [
+            -1,
+            -1,
+            -1,
+            -1,
+            3517
+          ],
+          "probe": {
+            "family": "Poppins, \"Poppins Fallback\", Inter, Lato, \"Liberation Sans\", Arimo, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Arial, sans-serif",
+            "size": "14px",
+            "lines": 1
+          }
+        }
+      ],
+      "inpMs": null,
       "requests": 23,
-      "totalKB": 7,
+      "totalKB": 931,
       "imageKB": 6,
-      "jsKB": 1,
-      "cssKB": 0,
+      "jsKB": 612,
+      "cssKB": 107,
       "fullSizeGraphicsLoaded": 0
     }
-  ],
-  "note": "The 2026-12-07 run also measured /services/creative-canvas. That slug is not a service page and answers 404, so its numbers described an error page; they have been removed rather than republished. perf-check now measures /services/design and aborts if any measured route is not HTTP 200. The next CI run rewrites this file."
+  ]
 }

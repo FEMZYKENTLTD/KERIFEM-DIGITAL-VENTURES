@@ -459,7 +459,9 @@ async function checkServicePricing(page, viewport, palette) {
         );
         record(
           `mobile ${selected.label} navigation menu remains usable`,
-          menuLinks.length === 5 && menuLinks.every((link) => link.visible),
+          // Six public nav entries: Home, About, Services, Portfolio, Contact
+          // and the New Year 2027 experience.
+          menuLinks.length === 6 && menuLinks.every((link) => link.visible),
           menuLinks.map((link) => link.text).join(', '),
         );
         await page.locator('.kv-mobile-menu-close').click();
