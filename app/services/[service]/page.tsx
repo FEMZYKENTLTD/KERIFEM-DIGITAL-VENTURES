@@ -11,6 +11,11 @@ import ServiceMotif from '@/components/ServiceMotif';
 import ServicePricing from '@/components/ServicePricing';
 import { pageMetadata } from '@/lib/metadata';
 import { SITE_URL } from '@/lib/site';
+import { breadcrumbSchema } from '@/lib/schema';
+import JsonLd from '@/components/seo/JsonLd';
+
+// Must read SITE_URL at request time (server-side env var), so no prerender.
+export const dynamic = 'force-dynamic';
 
 type Props = { params: Promise<{ service: string }> };
 export const generateStaticParams = () => services.map(([service]) => ({ service }));
@@ -53,6 +58,13 @@ export default async function ServiceDetail({ params }: Props) {
   };
   return (
     <div className="kv-bottom">
+      <JsonLd
+        data={breadcrumbSchema([
+          { name: 'Home', href: '/' },
+          { name: 'Services', href: '/services' },
+          { name: label, href: `/services/${id}` },
+        ])}
+      />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(serviceJsonLd) }}

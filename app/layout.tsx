@@ -75,6 +75,22 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             ...(INDEXABLE ? { url: SITE_URL } : {}),
           }}
         />
+        {INDEXABLE && (
+          <JsonLd
+            data={{
+              '@context': 'https://schema.org',
+              '@type': 'WebSite',
+              name: BRAND.name,
+              url: SITE_URL,
+              description: BRAND.description,
+              inLanguage: 'en',
+              publisher: {
+                '@type': 'Organization',
+                name: BRAND.name,
+              },
+            }}
+          />
+        )}
         <AnalyticsConsentProvider>
           <GoogleTagManager />
           <CorporateFooter />
