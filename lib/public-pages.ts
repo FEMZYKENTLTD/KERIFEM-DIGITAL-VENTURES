@@ -6,6 +6,7 @@ import { services } from './services';
 export const publicPages = [
   '/',
   '/about',
+  '/new-year-2027',
   '/services',
   ...services.map(([slug]) => `/services/${slug}`),
   '/portfolio',
