@@ -91,15 +91,30 @@ const expectedBudgetBands = [
     }
     return route.continue();
   });
-  const waitForPageview = (path) =>
-    page.waitForRequest((request) => {
-      if (new URL(request.url()).pathname !== '/api/analytics/collect') return false;
-      try {
-        const payload = request.postDataJSON();
-        return payload.event === 'pageview' && payload.path === path;
-      } catch {
-        return false;
-      }
+  // Wait until a *new* pageview has been recorded by the intercepting route handler.
+  // The beacon request is dispatched asynchronously (sendBeacon), and the route
+  // handler records it on interception — waiting on the request alone races with
+  // that recording under slower SPA navigations (e.g. force-dynamic routes).
+  // `since` snapshots the events already seen so each wait resolves on a fresh event.
+  const waitForPageview = (path, since = 0) =>
+    new Promise((resolve, reject) => {
+      const start = Date.now();
+      const tick = () => {
+        if (
+          analyticsEvents
+            .slice(since)
+            .some((event) => event.event === 'pageview' && event.path === path)
+        ) {
+          resolve();
+          return;
+        }
+        if (Date.now() - start > 10000) {
+          reject(new Error(`Timed out waiting for a pageview event for ${path}`));
+          return;
+        }
+        setTimeout(tick, 25);
+      };
+      tick();
     });
   async function fill(serviceLabel = 'Web Development', expectedRange = '$250–$4,999+') {
     await page.locator('[name=country]').fill('Testland');
@@ -182,7 +197,7 @@ const expectedBudgetBands = [
       'preview/local consent does not load or initialize the production GTM container',
     );
     assert.equal(googleTagRequests.length, 0, 'no GTM or direct gtag.js request leaves preview');
-    const servicesPageview = waitForPageview('/services');
+    const servicesPageview = waitForPageview('/services', analyticsEvents.length);
     await page.locator('header .kv-desktop-nav a[href="/services"]').click();
     await servicesPageview;
     assert.equal(new URL(page.url()).pathname, '/services');
@@ -192,7 +207,7 @@ const expectedBudgetBands = [
       1,
       'SPA navigation emits exactly one first-party pageview for the new allowlisted path',
     );
-    const returnContactPageview = waitForPageview('/contact');
+    const returnContactPageview = waitForPageview('/contact', analyticsEvents.length);
     await page.locator('header .kv-desktop-nav a[href="/contact"]').click();
     await returnContactPageview;
     assert.equal(new URL(page.url()).pathname, '/contact');
