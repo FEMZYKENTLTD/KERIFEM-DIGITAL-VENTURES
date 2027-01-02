@@ -13,7 +13,14 @@ export default function FamilyDedication() {
   const reduced = useReducedMotion();
   const v = reduced ? instantVariants : fadeUp;
   return (
-    <motion.section className="ny-dedication" variants={v} initial="hidden" whileInView="visible" viewport={{ once: true }} aria-label="Family dedication">
+    <motion.section
+      className="ny-dedication"
+      variants={v}
+      initial="hidden"
+      whileInView="visible"
+      viewport={{ once: true }}
+      aria-label="Family dedication"
+    >
       <p className="ny-eyebrow">A DEDICATION</p>
       <h2 className="ny-dedication-heading">{FAMILY_DEDICATION.heading}</h2>
       <div className="ny-dedication-body">

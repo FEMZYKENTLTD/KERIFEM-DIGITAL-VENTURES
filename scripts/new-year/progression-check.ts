@@ -193,10 +193,7 @@ test('isChapterComplete reflects completed set', () => {
 
 // --- fixed production copy --------------------------------------------------
 test('shared prayer uses the exact approved wording (collective "us")', () => {
-  assert.equal(
-    SHARED_PRAYER.heading,
-    'A NEW YEAR. A NEW CHAPTER. A NEW BEGINNING.',
-  );
+  assert.equal(SHARED_PRAYER.heading, 'A NEW YEAR. A NEW CHAPTER. A NEW BEGINNING.');
   assert.equal(
     SHARED_PRAYER.body,
     'May 2027 bring divine renewal, good health, uncommon favour and answered prayers. May God bless us and our family beyond measure, in Jesus\u2019 name. Amen.',

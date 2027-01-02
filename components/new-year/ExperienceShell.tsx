@@ -74,7 +74,10 @@ export default function ExperienceShell() {
           <span>Exit</span>
         </Link>
         {phase === 'journey' && (
-          <JourneyProgress state={state} onGotoChapter={(id) => dispatchAction({ type: 'GOTO_CHAPTER', chapterId: id })} />
+          <JourneyProgress
+            state={state}
+            onGotoChapter={(id) => dispatchAction({ type: 'GOTO_CHAPTER', chapterId: id })}
+          />
         )}
       </div>
 

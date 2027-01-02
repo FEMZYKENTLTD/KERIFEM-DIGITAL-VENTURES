@@ -6,7 +6,13 @@ import { ArrowRight } from 'lucide-react';
 import ParticleField from './ParticleField';
 import AudioController from './AudioController';
 import { INTRO_NARRATION } from '@/lib/new-year/chapters';
-import { fadeIn, fadeUp, fadeStagger, instantVariants, useReducedMotion } from '@/lib/new-year/animations';
+import {
+  fadeIn,
+  fadeUp,
+  fadeStagger,
+  instantVariants,
+  useReducedMotion,
+} from '@/lib/new-year/animations';
 
 interface IntroSequenceProps {
   audioEnabled: boolean;
@@ -22,7 +28,11 @@ interface IntroSequenceProps {
  * supporting headline. The narration breathes in, then the visitor must
  * explicitly press BEGIN THE JOURNEY — the journey never autoplays.
  */
-export default function IntroSequence({ audioEnabled, onToggleAudio, onBegin }: IntroSequenceProps) {
+export default function IntroSequence({
+  audioEnabled,
+  onToggleAudio,
+  onBegin,
+}: IntroSequenceProps) {
   const reduced = useReducedMotion();
   const [begun, setBegun] = useState(false);
   const v = reduced ? instantVariants : fadeStagger;
@@ -70,7 +80,14 @@ export default function IntroSequence({ audioEnabled, onToggleAudio, onBegin }: 
 
         {!begun && (
           <motion.div variants={reduced ? instantVariants : fadeUp} className="ny-intro-actions">
-            <button type="button" className="ny-begin" onClick={() => { setBegun(true); onBegin(); }}>
+            <button
+              type="button"
+              className="ny-begin"
+              onClick={() => {
+                setBegun(true);
+                onBegin();
+              }}
+            >
               BEGIN THE JOURNEY
               <ArrowRight size={18} aria-hidden />
             </button>

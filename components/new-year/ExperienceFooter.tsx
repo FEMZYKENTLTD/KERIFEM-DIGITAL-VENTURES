@@ -48,7 +48,13 @@ export default function ExperienceFooter({ onReplay }: ExperienceFooterProps) {
   };
 
   return (
-    <motion.footer className="ny-footer" variants={v} initial="hidden" whileInView="visible" viewport={{ once: true }}>
+    <motion.footer
+      className="ny-footer"
+      variants={v}
+      initial="hidden"
+      whileInView="visible"
+      viewport={{ once: true }}
+    >
       <p className="ny-footer-message">{FINAL_MESSAGE}</p>
 
       <div className="ny-footer-actions">
@@ -72,7 +78,8 @@ export default function ExperienceFooter({ onReplay }: ExperienceFooterProps) {
             <Check size={14} aria-hidden /> Share link ready: {EXPERIENCE_SHARE_URL}
           </>
         )}
-        {shared === 'error' && 'Could not share automatically — copy the URL from your address bar.'}
+        {shared === 'error' &&
+          'Could not share automatically — copy the URL from your address bar.'}
       </p>
 
       <div className="ny-footer-credit">

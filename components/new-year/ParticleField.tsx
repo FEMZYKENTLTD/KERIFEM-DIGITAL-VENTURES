@@ -58,7 +58,7 @@ export default function ParticleField({
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.round((width * height) / 26000 * density * 0.6) + density;
+      const count = Math.round(((width * height) / 26000) * density * 0.6) + density;
       particles = Array.from({ length: count }, () => ({
         x: Math.random() * width,
         y: Math.random() * height,

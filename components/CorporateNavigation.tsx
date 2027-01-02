@@ -61,7 +61,9 @@ export default function CorporateNavigation() {
           ))}
           <Link key={NEW_YEAR_LINK[1]} href={NEW_YEAR_LINK[1]} className="kv-nav-newyear">
             {NEW_YEAR_LINK[0]}
-            <span className="kv-nav-newyear-badge" aria-hidden="true">2027</span>
+            <span className="kv-nav-newyear-badge" aria-hidden="true">
+              2027
+            </span>
           </Link>
         </nav>
         <div className="kv-nav-actions">
@@ -138,7 +140,9 @@ export default function CorporateNavigation() {
             <Link href={NEW_YEAR_LINK[1]} onClick={closeMenu} className="kv-mobile-menu-newyear">
               <span className="kv-mobile-menu-index">06</span>
               <span>{NEW_YEAR_LINK[0]}</span>
-              <span className="kv-nav-newyear-badge" aria-hidden="true">2027</span>
+              <span className="kv-nav-newyear-badge" aria-hidden="true">
+                2027
+              </span>
               <ArrowUpRight size={19} aria-hidden />
             </Link>
           </nav>

@@ -5144,8 +5144,13 @@ body::after {
   line-height: 1;
   padding: 0.18rem 0.32rem;
   border-radius: 999px;
-  background: var(--brand-gold);
-  color: var(--brand-black);
+  /* Palette-independent: a deep badge with light gold text keeps a >= 4.5:1
+     contrast in every theme. The palette gold varies from a light gold on
+     bright themes to a dark gold on the stage theme, so a single text colour
+     on the gold background cannot meet the floor everywhere. */
+  background: #0b0b0b;
+  color: #f5d77a;
+  border: 1px solid rgba(212, 175, 55, 0.45);
 }
 .kv-mobile-menu-newyear {
   display: flex !important;

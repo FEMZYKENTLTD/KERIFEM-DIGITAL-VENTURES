@@ -27,7 +27,12 @@ interface FinalCelebrationProps {
  * Celebration: a midnight spectacle of elegant golden fireworks, atmospheric
  * particles and premium typography revealing HAPPY NEW YEAR 2027.
  */
-export default function FinalCelebration({ audioEnabled, onToggleAudio, onEnterCelebration, onEnterCompletion }: FinalCelebrationProps) {
+export default function FinalCelebration({
+  audioEnabled,
+  onToggleAudio,
+  onEnterCelebration,
+  onEnterCompletion,
+}: FinalCelebrationProps) {
   const reduced = useReducedMotion();
   const [phase, setPhase] = useState<'finale' | 'celebration'>('finale');
   const [finaleStep, setFinaleStep] = useState(0);
@@ -63,7 +68,12 @@ export default function FinalCelebration({ audioEnabled, onToggleAudio, onEnterC
         </div>
 
         <div className="ny-finale-content">
-          <motion.p variants={v} initial="hidden" animate={{ opacity: finaleStep >= 1 ? 1 : 0 }} className="ny-eyebrow">
+          <motion.p
+            variants={v}
+            initial="hidden"
+            animate={{ opacity: finaleStep >= 1 ? 1 : 0 }}
+            className="ny-eyebrow"
+          >
             AND JUST LIKE THAT...
           </motion.p>
 
@@ -86,7 +96,17 @@ export default function FinalCelebration({ audioEnabled, onToggleAudio, onEnterC
           </motion.p>
 
           {finaleStep >= 4 && (
-            <motion.button type="button" variants={fadeIn} initial="hidden" animate="visible" className="ny-begin" onClick={() => { setPhase('celebration'); onEnterCelebration(); }}>
+            <motion.button
+              type="button"
+              variants={fadeIn}
+              initial="hidden"
+              animate="visible"
+              className="ny-begin"
+              onClick={() => {
+                setPhase('celebration');
+                onEnterCelebration();
+              }}
+            >
               <Sparkles size={17} aria-hidden />
               Enter the celebration
               <ArrowRight size={18} aria-hidden />

@@ -14,8 +14,17 @@ export default function NewYearPrayer() {
   const reduced = useReducedMotion();
   const v = reduced ? instantVariants : fadeUp;
   return (
-    <motion.section className="ny-prayer" variants={v} initial="hidden" whileInView="visible" viewport={{ once: true }} aria-label="Shared New Year prayer">
-      <div className="ny-prayer-mark" aria-hidden="true">✝</div>
+    <motion.section
+      className="ny-prayer"
+      variants={v}
+      initial="hidden"
+      whileInView="visible"
+      viewport={{ once: true }}
+      aria-label="Shared New Year prayer"
+    >
+      <div className="ny-prayer-mark" aria-hidden="true">
+        ✝
+      </div>
       <p className="ny-eyebrow">A PRAYER FOR US ALL</p>
       <h2 className="ny-prayer-heading">{SHARED_PRAYER.heading}</h2>
       <blockquote className="ny-prayer-body">

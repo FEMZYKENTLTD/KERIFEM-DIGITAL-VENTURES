@@ -42,6 +42,16 @@ const waivers = {
     'SSRF guard for outbound fetches. The deny path is exercised, but the full scheme/redirect ' +
     'matrix needs real sockets. The allowlist predicate is asserted directly in ' +
     'scripts/website-research-check.ts.',
+  'lib/new-year/audio.ts':
+    'Procedural Web Audio ambient bed. Constructing an AudioContext and the audio graph requires ' +
+    'a browser/Web Audio implementation; the opt-in toggle state and the no-op fallback are ' +
+    'exercised by the New Year browser verification. The pure helper surface is asserted in ' +
+    'scripts/new-year/progression-check.ts.',
+  'lib/new-year/animations.ts':
+    'Framer Motion variant builders and the reduced-motion hook for the immersive experience. ' +
+    'These only run in the browser; the shared motion-variant constants are imported by the ' +
+    'chapter components, whose data and progression logic is covered by ' +
+    'scripts/new-year/progression-check.ts.',
 };
 
 let summary;

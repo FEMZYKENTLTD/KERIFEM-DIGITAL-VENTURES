@@ -26,7 +26,8 @@ export default function AudioController({ enabled, onToggle }: AudioControllerPr
     if (typeof window === 'undefined') return;
     const ok =
       typeof window.AudioContext !== 'undefined' ||
-      typeof (window as unknown as { webkitAudioContext?: unknown }).webkitAudioContext !== 'undefined';
+      typeof (window as unknown as { webkitAudioContext?: unknown }).webkitAudioContext !==
+        'undefined';
     setSupported(ok);
     if (!ok) return;
     audioRef.current = createAmbientAudio();
@@ -44,15 +45,12 @@ export default function AudioController({ enabled, onToggle }: AudioControllerPr
     else audio.stop();
   }, [enabled]);
 
-  const label = enabled ? 'Mute atmospheric music' : 'Enable atmospheric music';
-
   return (
     <div className="ny-audio" role="group" aria-label="Atmospheric audio controls">
       <button
         type="button"
         className="ny-audio-toggle"
         aria-pressed={enabled}
-        aria-label={label}
         onClick={() => onToggle(!enabled)}
       >
         {enabled ? <Volume2 size={18} aria-hidden /> : <VolumeX size={18} aria-hidden />}
