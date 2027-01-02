@@ -32,6 +32,7 @@
     "test:default-privilege-owners": "node scripts/db/default-privilege-owners.test.mjs",
     "test:e2e": "node scripts/e2e/full-workflow-check.mjs",
     "test:e2e-isolation": "node scripts/e2e/isolation.test.mjs",
+    "test:new-year": "tsx scripts/new-year/progression-check.ts",
     "test:env-example": "node scripts/site/env-example.mjs",
     "test:fixture-parity": "node scripts/db/fixture-parity.mjs",
     "test:free-analysis": "tsx scripts/free-analysis-check.ts",

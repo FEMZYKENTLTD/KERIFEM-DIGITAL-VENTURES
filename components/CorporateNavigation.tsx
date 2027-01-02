@@ -14,6 +14,9 @@ const NAV_LINKS = [
   ['Contact', '/contact'],
 ] as const;
 
+/** Immersive New Year 2027 experience — visually distinguished with a badge. */
+const NEW_YEAR_LINK = ['New Year 2027', '/new-year-2027'] as const;
+
 export default function CorporateNavigation() {
   const [menuOpen, setMenuOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -56,6 +59,10 @@ export default function CorporateNavigation() {
               {label}
             </Link>
           ))}
+          <Link key={NEW_YEAR_LINK[1]} href={NEW_YEAR_LINK[1]} className="kv-nav-newyear">
+            {NEW_YEAR_LINK[0]}
+            <span className="kv-nav-newyear-badge" aria-hidden="true">2027</span>
+          </Link>
         </nav>
         <div className="kv-nav-actions">
           <ThemeToggle />
@@ -128,6 +135,12 @@ export default function CorporateNavigation() {
                 <ArrowUpRight size={19} aria-hidden />
               </Link>
             ))}
+            <Link href={NEW_YEAR_LINK[1]} onClick={closeMenu} className="kv-mobile-menu-newyear">
+              <span className="kv-mobile-menu-index">06</span>
+              <span>{NEW_YEAR_LINK[0]}</span>
+              <span className="kv-nav-newyear-badge" aria-hidden="true">2027</span>
+              <ArrowUpRight size={19} aria-hidden />
+            </Link>
           </nav>
           <div className="kv-mobile-menu-actions">
             <ThemeToggle />

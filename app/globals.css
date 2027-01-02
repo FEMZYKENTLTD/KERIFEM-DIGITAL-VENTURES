@@ -5113,3 +5113,49 @@ body::after {
     grid-column: 1 / -1;
   }
 }
+
+/* -------------------------------------------------------------------------- */
+/* New Year 2027 navigation item                                              */
+/* -------------------------------------------------------------------------- */
+/* A subtle, palette-aware entry for the immersive New Year experience. It       */
+/* inherits the standard nav link styling and is distinguished only by a slim    */
+/* gold hairline and a tiny "2027" indicator — discoverable without cluttering  */
+/* the primary business navigation. No other route is affected.                 */
+.kv-nav .kv-nav-newyear {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 999px;
+  padding: 0.3rem 0.85rem 0.3rem 0.85rem;
+  color: #d4af37;
+  transition-duration: 300ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.kv-nav .kv-nav-newyear:hover {
+  border-color: rgba(212, 175, 55, 0.75);
+  background: rgba(212, 175, 55, 0.08);
+}
+.kv-nav-newyear-badge {
+  font-family: var(--font-sans);
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  padding: 0.18rem 0.32rem;
+  border-radius: 999px;
+  background: var(--brand-gold);
+  color: var(--brand-black);
+}
+.kv-mobile-menu-newyear {
+  display: flex !important;
+  align-items: center;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 14px;
+  margin-top: 0.5rem;
+  color: #d4af37;
+}
+.kv-mobile-menu-newyear:hover {
+  border-color: rgba(212, 175, 55, 0.75);
+  background: rgba(212, 175, 55, 0.08);
+}
