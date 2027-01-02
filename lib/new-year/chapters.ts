@@ -72,7 +72,7 @@ export const CHAPTERS: readonly Chapter[] = [
     headline: 'WE LOVED.',
     theme: 'Family, affection, kindness and togetherness.',
     narrative:
-      'Through the ordinary days and unexpected moments, we were reminded that love remains one of life\'s greatest blessings.\n\nSometimes it was a phone call, a helping hand, a word of encouragement or someone simply refusing to give up on us.\n\nWe discovered that the smallest expressions of love can leave the deepest impressions.',
+      "Through the ordinary days and unexpected moments, we were reminded that love remains one of life's greatest blessings.\n\nSometimes it was a phone call, a helping hand, a word of encouragement or someone simply refusing to give up on us.\n\nWe discovered that the smallest expressions of love can leave the deepest impressions.",
     interaction: 'heart',
     visual: {
       sky: ['#1f1412', '#4a2018'],
@@ -251,7 +251,7 @@ export function getChapter(id: number): Chapter | undefined {
 
 /** The approved opening narration shown on the cinematic introduction. */
 export const INTRO_NARRATION = [
-  'Before we welcome another year, let\'s take a moment to remember the one that brought us here.',
+  "Before we welcome another year, let's take a moment to remember the one that brought us here.",
   'Twelve months. Different battles. Beautiful moments. Unexpected blessings. Lessons we never planned for.',
   'There were days we smiled, days we questioned, days we prayed and days we simply had to find the strength to continue.',
   'Yet somehow, through it all, we are still here.',
@@ -259,8 +259,7 @@ export const INTRO_NARRATION = [
 ].join('\n\n');
 
 /** Production URL used for sharing. */
-export const EXPERIENCE_SHARE_URL =
-  'https://kerifem-digital-ventures.vercel.app/new-year-2027';
+export const EXPERIENCE_SHARE_URL = 'https://kerifem-digital-ventures.vercel.app/new-year-2027';
 
 /** Route path of the experience within the KERIFEM application. */
 export const EXPERIENCE_ROUTE = '/new-year-2027';
@@ -268,8 +267,7 @@ export const EXPERIENCE_ROUTE = '/new-year-2027';
 /** The exact approved shared New Year prayer. Wording is fixed — do not edit. */
 export const SHARED_PRAYER = {
   heading: 'A NEW YEAR. A NEW CHAPTER. A NEW BEGINNING.',
-  body:
-    'May 2027 bring divine renewal, good health, uncommon favour and answered prayers. May God bless us and our family beyond measure, in Jesus\u2019 name. Amen.',
+  body: 'May 2027 bring divine renewal, good health, uncommon favour and answered prayers. May God bless us and our family beyond measure, in Jesus\u2019 name. Amen.',
 };
 
 /** The exact approved family dedication. Wording is fixed — do not edit. */

@@ -52,14 +52,24 @@ export default function ChapterInteraction({ chapter, onComplete }: ChapterInter
 
   return (
     <div className={`ny-interaction ny-interaction-${chapter.interaction}`}>
-      <div className="ny-scene" style={{ '--ny-glow': chapter.visual.glow, '--ny-spark': chapter.visual.spark } as React.CSSProperties}>
+      <div
+        className="ny-scene"
+        style={
+          {
+            '--ny-glow': chapter.visual.glow,
+            '--ny-spark': chapter.visual.spark,
+          } as React.CSSProperties
+        }
+      >
         <SceneFor chapter={chapter} step={step} complete={complete} reduced={reduced} />
       </div>
 
       <div className="ny-interaction-controls">
         <div className="ny-interaction-status" aria-live="polite">
           {complete ? (
-            <span>{chapter.interaction === 'candles' ? 'All candles lit' : 'The moment is complete'}</span>
+            <span>
+              {chapter.interaction === 'candles' ? 'All candles lit' : 'The moment is complete'}
+            </span>
           ) : (
             <span>
               {config.actionLabel} · {step}/{config.maxSteps}
@@ -129,7 +139,11 @@ function SceneFor({ chapter, step, complete, reduced }: SceneProps) {
     case 'storm':
       return (
         <div className="ny-scene-storm">
-          <div className={`ny-clouds ${complete ? 'is-cleared' : ''}`} data-cleared={step} aria-hidden>
+          <div
+            className={`ny-clouds ${complete ? 'is-cleared' : ''}`}
+            data-cleared={step}
+            aria-hidden
+          >
             {[0, 1, 2].map((i) => (
               <span key={i} className="ny-cloud" style={{ '--i': i } as React.CSSProperties} />
             ))}
@@ -137,7 +151,9 @@ function SceneFor({ chapter, step, complete, reduced }: SceneProps) {
           <motion.div
             className="ny-storm-light"
             data-visible={step >= 1 || complete}
-            {...(reduced ? {} : { initial: { opacity: 0 }, animate: { opacity: step >= 1 ? 0.9 : 0.15 } })}
+            {...(reduced
+              ? {}
+              : { initial: { opacity: 0 }, animate: { opacity: step >= 1 ? 0.9 : 0.15 } })}
           />
           <p className="ny-scene-caption">Light emerging through the dark.</p>
         </div>
@@ -184,7 +200,9 @@ function SceneFor({ chapter, step, complete, reduced }: SceneProps) {
           <div className="ny-horizon-sun" />
           <motion.span
             className="ny-horizon-trail"
-            {...(reduced ? {} : { initial: { left: '10%' }, animate: { left: step >= 1 ? '82%' : '10%' } })}
+            {...(reduced
+              ? {}
+              : { initial: { left: '10%' }, animate: { left: step >= 1 ? '82%' : '10%' } })}
           />
           <div className="ny-horizon-line" />
           <p className="ny-scene-caption">Following the light toward a new day.</p>
@@ -193,7 +211,11 @@ function SceneFor({ chapter, step, complete, reduced }: SceneProps) {
     case 'grace':
       return (
         <div className="ny-scene-grace">
-          <div className={`ny-grace-rays ${complete ? 'is-revealed' : ''}`} data-revealed={step} aria-hidden>
+          <div
+            className={`ny-grace-rays ${complete ? 'is-revealed' : ''}`}
+            data-revealed={step}
+            aria-hidden
+          >
             {Array.from({ length: 7 }).map((_, i) => (
               <span key={i} className="ny-ray" style={{ '--i': i } as React.CSSProperties} />
             ))}
@@ -267,11 +289,7 @@ function SceneFor({ chapter, step, complete, reduced }: SceneProps) {
         <div className="ny-scene-candles">
           <div className="ny-candle-row">
             {Array.from({ length: 5 }).map((_, i) => (
-              <span
-                key={i}
-                className="ny-candle"
-                data-lit={step > i || complete}
-              >
+              <span key={i} className="ny-candle" data-lit={step > i || complete}>
                 <span className="ny-candle-flame" />
                 <span className="ny-candle-body" />
               </span>
@@ -287,7 +305,9 @@ function SceneFor({ chapter, step, complete, reduced }: SceneProps) {
             <motion.div
               className="ny-door"
               data-open={step >= 1 || complete}
-              {...(reduced ? {} : { initial: { rotateY: 0 }, animate: { rotateY: step >= 1 ? -78 : 0 } })}
+              {...(reduced
+                ? {}
+                : { initial: { rotateY: 0 }, animate: { rotateY: step >= 1 ? -78 : 0 } })}
             >
               <span className="ny-door-handle" />
             </motion.div>

@@ -41,7 +41,12 @@ export default function JourneyProgress({ state, onGotoChapter }: JourneyProgres
       </button>
 
       {open && (
-        <div id="ny-progress-overview" className="ny-progress-panel" role="dialog" aria-label="Journey progress">
+        <div
+          id="ny-progress-overview"
+          className="ny-progress-panel"
+          role="dialog"
+          aria-label="Journey progress"
+        >
           <div className="ny-progress-panel-head">
             <p className="ny-eyebrow">THE YEAR</p>
             <button
@@ -78,7 +83,9 @@ export default function JourneyProgress({ state, onGotoChapter }: JourneyProgres
                   >
                     <span className="ny-star-dot" />
                   </button>
-                  {index < CHAPTERS.length - 1 && <span className={`ny-link ${done ? 'is-lit' : ''}`} aria-hidden />}
+                  {index < CHAPTERS.length - 1 && (
+                    <span className={`ny-link ${done ? 'is-lit' : ''}`} aria-hidden />
+                  )}
                 </li>
               );
             })}
@@ -98,7 +105,11 @@ export default function JourneyProgress({ state, onGotoChapter }: JourneyProgres
                     <span className="ny-progress-num">{chapter.number}</span>
                     <span className="ny-progress-name">{chapter.name}</span>
                     <span className="ny-progress-headline">{chapter.headline}</span>
-                    {done && <span className="ny-progress-check" aria-hidden>✓</span>}
+                    {done && (
+                      <span className="ny-progress-check" aria-hidden>
+                        ✓
+                      </span>
+                    )}
                   </button>
                 </li>
               );

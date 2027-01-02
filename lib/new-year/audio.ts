@@ -30,7 +30,8 @@ const DETUNE_CENTS = 6; // slight chorus width
 function isWebAudioAvailable(): boolean {
   if (typeof window === 'undefined') return false;
   const hasWebkit =
-    typeof (window as unknown as { webkitAudioContext?: unknown }).webkitAudioContext !== 'undefined';
+    typeof (window as unknown as { webkitAudioContext?: unknown }).webkitAudioContext !==
+    'undefined';
   return typeof window.AudioContext !== 'undefined' || hasWebkit;
 }
 
@@ -52,7 +53,8 @@ export function createAmbientAudio(): AmbientAudio {
     if (!isWebAudioAvailable()) return null;
     if (!context) {
       const Ctor: typeof AudioContext =
-        window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        window.AudioContext ??
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       try {
         context = new Ctor();
       } catch {

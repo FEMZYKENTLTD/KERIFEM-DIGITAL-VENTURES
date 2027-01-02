@@ -128,5 +128,12 @@ export default function Fireworks({ color = '#ffd36b' }: { color?: string }) {
     };
   }, [color]);
 
-  return <canvas ref={canvasRef} className="ny-fireworks" aria-hidden="true" style={{ width: '100%', height: '100%', display: 'block' }} />;
+  return (
+    <canvas
+      ref={canvasRef}
+      className="ny-fireworks"
+      aria-hidden="true"
+      style={{ width: '100%', height: '100%', display: 'block' }}
+    />
+  );
 }

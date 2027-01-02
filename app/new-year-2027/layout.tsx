@@ -49,9 +49,5 @@ export const viewport: Viewport = {
 };
 
 export default function NewYearLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <>
-      {children}
-    </>
-  );
+  return <>{children}</>;
 }

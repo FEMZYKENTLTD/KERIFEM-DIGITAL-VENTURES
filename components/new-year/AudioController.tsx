@@ -26,7 +26,8 @@ export default function AudioController({ enabled, onToggle }: AudioControllerPr
     if (typeof window === 'undefined') return;
     const ok =
       typeof window.AudioContext !== 'undefined' ||
-      typeof (window as unknown as { webkitAudioContext?: unknown }).webkitAudioContext !== 'undefined';
+      typeof (window as unknown as { webkitAudioContext?: unknown }).webkitAudioContext !==
+        'undefined';
     setSupported(ok);
     if (!ok) return;
     audioRef.current = createAmbientAudio();

@@ -80,7 +80,10 @@ export function getProgress(state: ExperienceState): number {
   return state.completed.length / CHAPTER_COUNT;
 }
 
-export function experienceReducer(state: ExperienceState, action: ExperienceAction): ExperienceState {
+export function experienceReducer(
+  state: ExperienceState,
+  action: ExperienceAction,
+): ExperienceState {
   switch (action.type) {
     case 'START_JOURNEY': {
       if (state.started) return state;
@@ -149,7 +152,11 @@ export function experienceReducer(state: ExperienceState, action: ExperienceActi
       return { ...state, reducedMotion: action.reduced };
 
     case 'RESET':
-      return { ...INITIAL_STATE, reducedMotion: state.reducedMotion, audioEnabled: state.audioEnabled };
+      return {
+        ...INITIAL_STATE,
+        reducedMotion: state.reducedMotion,
+        audioEnabled: state.audioEnabled,
+      };
 
     default:
       return state;
@@ -171,7 +178,10 @@ export function validateChapters(): { ok: true } | { ok: false; error: string } 
   }
   for (let i = 0; i < CHAPTERS.length; i++) {
     if (CHAPTERS[i].id !== i + 1) {
-      return { ok: false, error: `Chapter at index ${i} has id ${CHAPTERS[i].id}, expected ${i + 1}` };
+      return {
+        ok: false,
+        error: `Chapter at index ${i} has id ${CHAPTERS[i].id}, expected ${i + 1}`,
+      };
     }
   }
   return { ok: true };
