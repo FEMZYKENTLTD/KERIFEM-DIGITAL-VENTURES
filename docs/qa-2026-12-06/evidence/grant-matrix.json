@@ -1,6 +1,6 @@
 {
   "generatedFrom": "npm run test:migrations (fresh install of every repo migration)",
-  "relations": 34,
+  "relations": 36,
   "rows": [
     {
       "relation": "enquiries",
@@ -12,6 +12,18 @@
       "relation": "growth_activity",
       "anon": [],
       "authenticated": ["SELECT"],
+      "service_role": []
+    },
+    {
+      "relation": "growth_ads_connections",
+      "anon": [],
+      "authenticated": [],
+      "service_role": []
+    },
+    {
+      "relation": "growth_ads_events",
+      "anon": [],
+      "authenticated": [],
       "service_role": []
     },
     {

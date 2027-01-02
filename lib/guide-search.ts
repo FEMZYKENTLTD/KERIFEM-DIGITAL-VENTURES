@@ -77,6 +77,12 @@ const rawDocuments: GuideResult[] = [
     answer:
       'Browse case studies showing the problem, implementation, and real application screenshots. Each case study describes the project context and status.',
   },
+  {
+    title: 'New Year 2027: The Year We Made It experience',
+    href: '/new-year-2027',
+    answer:
+      'An immersive interactive journey through the twelve months of 2026, one chapter at a time, ending in a Happy New Year 2027 celebration with the shared prayer and a dedication to the aunties and their families.',
+  },
   { title: 'Home: Kerifem Digital Ventures', href: '/', answer: BRAND.description },
   {
     title: 'Request a Quote: submit a project enquiry',

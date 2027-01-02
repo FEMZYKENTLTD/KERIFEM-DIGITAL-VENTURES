@@ -64,6 +64,7 @@ export const measured = [
   ['test:e2e-isolation', 'harness isolation: ports, timeouts, retry, cleanup'],
   ['test:portfolio-links', 'portfolio data invariants'],
   ['test:supabase-config', 'configuration selection (fail-closed)'],
+  ['test:new-year', 'New Year 2027 chapter data and progression reducer'],
 ];
 
 /** Suites that produce no coverage, and why. Kept explicit so the gap is auditable. */
